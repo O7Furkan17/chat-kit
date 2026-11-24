@@ -1,0 +1,32 @@
+{
+  "name": "@chat-kit/client",
+  "version": "0.0.0",
+  "description": "HTTP and streaming client for chat-kit servers.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/O7Furkan17/chat-kit.git",
+    "directory": "typescript/client"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc",
+    "publint": "publint"
+  },
+  "dependencies": {
+    "@chat-kit/core": "workspace:*"
+  }
+}
