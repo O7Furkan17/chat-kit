@@ -54,6 +54,8 @@ validators catch it.
 | `nine-actions` | A card has nine actions. |
 | `turn-queued-text-without-text-source` | chat-kit.turn_queued carries text for a turn whose source is not text. |
 | `turn-queued-text-missing` | chat-kit.turn_queued leaves out the text of a typed turn. |
+| `turn-queued-text-whitespace` | chat-kit.turn_queued carries typed text that is only whitespace. |
+| `turn-queued-text-too-long` | chat-kit.turn_queued carries typed text longer than a turn allows. |
 | `turn-queued-server-source` | chat-kit.turn_queued announces a server-initiated turn. |
 | `snake-case-key` | An event uses the Python field name message_id instead of the wire name messageId. |
 | `snake-case-metadata-key` | RUN_STARTED metadata uses the Python field name chat_kit instead of the wire key chat-kit. |

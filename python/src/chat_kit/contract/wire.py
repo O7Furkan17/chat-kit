@@ -1,6 +1,6 @@
 """Base model and shared field types for everything on the wire."""
 
-from typing import Annotated, Any, Final, Self, TypeVar
+from typing import Annotated, Any, Final, Literal, Self, TypeVar, cast, get_origin
 
 from pydantic import (
     BaseModel,
@@ -9,6 +9,7 @@ from pydantic import (
     Field,
     JsonValue,
     ValidationInfo,
+    model_validator,
 )
 from pydantic.alias_generators import to_camel
 from pydantic.config import ExtraValues
@@ -91,6 +92,23 @@ Version = Annotated[
 JsonObject = dict[str, JsonValue]
 """An app-owned JSON object, opaque to the contract."""
 
+TURN_TEXT_MAX_CHARS: Final = 4000
+"""The longest typed text a turn may carry, in code points."""
+
+# Each regex engine that reads the schema (Rust in Pydantic, ECMAScript in Ajv,
+# Python `re` in jsonschema) defines `\s` differently, so the whitespace set is
+# spelled out: Unicode White_Space plus U+FEFF.
+_NOT_ONLY_WHITESPACE: Final = (
+    r"[^\t\n\u000B\f\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F"
+    r"\u3000\uFEFF]"
+)
+
+TurnText = Annotated[
+    str,
+    Field(min_length=1, max_length=TURN_TEXT_MAX_CHARS, pattern=_NOT_ONLY_WHITESPACE),
+]
+"""The text a user typed for a turn: bounded and not whitespace only."""
+
 
 class WireModel(BaseModel):
     """Base of every wire model, in both directions.
@@ -112,6 +130,31 @@ class WireModel(BaseModel):
         extra="forbid",
         frozen=True,
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _require_literals_in_json(cls, data: object, info: ValidationInfo) -> object:
+        # A literal field such as `type` has a default so Python code need not
+        # repeat it, but the schema lists it as required; wire JSON must
+        # carry it too, or the model would accept what the schema rejects.
+        if info.mode == "json":
+            cls._check_literals_present(data)
+        return data
+
+    @classmethod
+    def _check_literals_present(cls, data: object) -> None:
+        if not isinstance(data, dict):
+            return
+        present = cast("dict[str, object]", data).keys()
+        missing = [
+            field.alias or name
+            for name, field in cls.model_fields.items()
+            if get_origin(field.annotation) is Literal
+            and not field.is_required()
+            and (field.alias or name) not in present
+        ]
+        if missing:
+            raise ValueError(f"missing wire field(s): {', '.join(missing)}")
 
     @classmethod
     def model_validate_json(

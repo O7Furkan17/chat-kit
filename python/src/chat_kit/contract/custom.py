@@ -2,12 +2,12 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Annotated, Final, Literal, Self
+from typing import Final, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import model_validator
 
 from chat_kit.contract.runs import RunInfo
-from chat_kit.contract.wire import Id, Opt, WireModel
+from chat_kit.contract.wire import Id, Opt, TurnText, WireModel
 
 RESERVED_CUSTOM_PREFIX: Final = "chat-kit."
 """The CUSTOM name and card kind prefix reserved for this contract."""
@@ -36,7 +36,7 @@ class TurnQueuedValue(WireModel):
 
     turn_id: Id
     info: RunInfo
-    text: Opt[Annotated[str, Field(min_length=1)]] = None
+    text: Opt[TurnText] = None
 
     @model_validator(mode="after")
     def _check_source(self) -> Self:

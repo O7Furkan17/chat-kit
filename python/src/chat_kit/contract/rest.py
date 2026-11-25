@@ -1,6 +1,6 @@
 """Request and response bodies of the HTTP routes."""
 
-from typing import Annotated, Final, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 from typing_extensions import TypeAliasType
@@ -17,6 +17,7 @@ from chat_kit.contract.wire import (
     Name,
     Opt,
     Scope,
+    TurnText,
     Version,
     WireModel,
 )
@@ -26,14 +27,6 @@ Seq = Annotated[int, Field(ge=0, le=MAX_SAFE_INTEGER)]
 
 Limit = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]
 """A positive limit value published by the server."""
-
-# Each regex engine that reads the schema (Rust in Pydantic, ECMAScript in Ajv,
-# Python `re` in jsonschema) defines `\s` differently, so the whitespace set is
-# spelled out: Unicode White_Space plus U+FEFF.
-_NOT_ONLY_WHITESPACE: Final = (
-    r"[^\t\n\u000B\f\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F"
-    r"\u3000\uFEFF]"
-)
 
 TurnStatus = TypeAliasType(
     "TurnStatus",
@@ -111,9 +104,7 @@ class SubmitTurn(WireModel):
     """
 
     client_turn_id: ClientTurnId
-    text: Annotated[
-        str, Field(min_length=1, max_length=4000, pattern=_NOT_ONLY_WHITESPACE)
-    ]
+    text: TurnText
     page_context: Opt[JsonObject] = None
 
 

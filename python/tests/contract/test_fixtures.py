@@ -236,6 +236,15 @@ def _check_event(stream: _Stream, index: int) -> None:
             )
             stream.open_tools.remove(event.tool_call_id)
         case ToolCallResult():
+            # Rule 15, from the result's side: it never stands alone.
+            previous = stream.at(index - 1)
+            _require(
+                previous is not None
+                and isinstance(previous.event, ToolCallEnd)
+                and previous.event.tool_call_id == event.tool_call_id,
+                record,
+                "TOOL_CALL_RESULT without its TOOL_CALL_END",
+            )
             _require(event.message_id not in stream.message_ids, record, "id reused")
             stream.message_ids.add(event.message_id)
         case ActivitySnapshot():

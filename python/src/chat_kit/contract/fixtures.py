@@ -59,6 +59,7 @@ from chat_kit.contract.runs import (
     ServerSource,
     TextSource,
 )
+from chat_kit.contract.wire import TURN_TEXT_MAX_CHARS
 
 DEFAULT_DIR: Final = Path(__file__).resolve().parents[4] / "contract" / "fixtures"
 """Where the fixtures live in a repository checkout."""
@@ -707,6 +708,28 @@ def _() -> dict[str, Any]:
 def _() -> dict[str, Any]:
     record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
     del record["event"]["value"]["text"]
+    return record
+
+
+@_invalid(
+    "turn-queued-text-whitespace",
+    "chat-kit.turn_queued carries typed text that is only whitespace.",
+    rejected_by_schema=False,
+)
+def _() -> dict[str, Any]:
+    record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
+    record["event"]["value"]["text"] = " \u00a0\t"
+    return record
+
+
+@_invalid(
+    "turn-queued-text-too-long",
+    "chat-kit.turn_queued carries typed text longer than a turn allows.",
+    rejected_by_schema=False,
+)
+def _() -> dict[str, Any]:
+    record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
+    record["event"]["value"]["text"] = "a" * (TURN_TEXT_MAX_CHARS + 1)
     return record
 
 
