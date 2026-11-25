@@ -1,0 +1,18 @@
+{
+  "description": "RUN_STARTED metadata uses the Python field name chat_kit instead of the wire key chat-kit.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "RUN_STARTED",
+      "timestamp": 1764000000000,
+      "threadId": "c1",
+      "runId": "t1",
+      "metadata": {
+        "chat_kit": {
+          "source": "server"
+        }
+      }
+    }
+  }
+}

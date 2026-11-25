@@ -1,0 +1,66 @@
+{
+  "description": "A card has nine actions.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "ACTIVITY_SNAPSHOT",
+      "timestamp": 1764000000000,
+      "messageId": "card1",
+      "activityType": "confirm",
+      "content": {
+        "state": "open",
+        "actions": [
+          {
+            "id": "option_1",
+            "label": "Option 1",
+            "role": "secondary"
+          },
+          {
+            "id": "option_2",
+            "label": "Option 2",
+            "role": "secondary"
+          },
+          {
+            "id": "option_3",
+            "label": "Option 3",
+            "role": "secondary"
+          },
+          {
+            "id": "option_4",
+            "label": "Option 4",
+            "role": "secondary"
+          },
+          {
+            "id": "option_5",
+            "label": "Option 5",
+            "role": "secondary"
+          },
+          {
+            "id": "option_6",
+            "label": "Option 6",
+            "role": "secondary"
+          },
+          {
+            "id": "option_7",
+            "label": "Option 7",
+            "role": "secondary"
+          },
+          {
+            "id": "option_8",
+            "label": "Option 8",
+            "role": "secondary"
+          },
+          {
+            "id": "option_9",
+            "label": "Option 9",
+            "role": "secondary"
+          }
+        ],
+        "data": {
+          "title": "Save the summary?"
+        }
+      }
+    }
+  }
+}

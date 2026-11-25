@@ -1,0 +1,29 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Check the first page."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TOOL_CALL_START","timestamp":1764000000200,"toolCallId":"x1","toolCallName":"Reading the first page…"}}
+{"seq":6,"event":{"type":"CUSTOM","timestamp":1764000000300,"name":"chat-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2"},"text":"Also check the second page."}}}
+{"seq":7,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"chat-kit.turn_queued","value":{"turnId":"t3","info":{"source":"text","clientTurnId":"k3"},"text":"Then compare them."}}}
+{"seq":8,"event":{"type":"TOOL_CALL_END","timestamp":1764000000500,"toolCallId":"x1"}}
+{"seq":9,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000000500,"messageId":"r1","toolCallId":"x1","content":""}}
+{"seq":10,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000600,"messageId":"a1","role":"assistant"}}
+{"seq":11,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000700,"messageId":"a1","delta":"The first page lists five steps."}}
+{"seq":12,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"a1"}}
+{"seq":13,"event":{"type":"RUN_FINISHED","timestamp":1764000000900,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}
+{"seq":14,"event":{"type":"RUN_STARTED","timestamp":1764000000900,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"text","clientTurnId":"k2"}}}}
+{"seq":15,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000900,"messageId":"u2","role":"user"}}
+{"seq":16,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000900,"messageId":"u2","delta":"Also check the second page."}}
+{"seq":17,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000900,"messageId":"u2"}}
+{"seq":18,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001000,"messageId":"a2","role":"assistant"}}
+{"seq":19,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001100,"messageId":"a2","delta":"The second page lists three steps."}}
+{"seq":20,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001200,"messageId":"a2"}}
+{"seq":21,"event":{"type":"RUN_FINISHED","timestamp":1764000001300,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}
+{"seq":22,"event":{"type":"RUN_STARTED","timestamp":1764000001300,"threadId":"c1","runId":"t3","metadata":{"chat-kit":{"source":"text","clientTurnId":"k3"}}}}
+{"seq":23,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001300,"messageId":"u3","role":"user"}}
+{"seq":24,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001300,"messageId":"u3","delta":"Then compare them."}}
+{"seq":25,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001300,"messageId":"u3"}}
+{"seq":26,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001400,"messageId":"a3","role":"assistant"}}
+{"seq":27,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001500,"messageId":"a3","delta":"The second page leaves out the setup steps."}}
+{"seq":28,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001600,"messageId":"a3"}}
+{"seq":29,"event":{"type":"RUN_FINISHED","timestamp":1764000001700,"threadId":"c1","runId":"t3","outcome":{"type":"success"}}}

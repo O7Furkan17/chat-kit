@@ -1,0 +1,25 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Draft a reply to this thread."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000200,"messageId":"a1","role":"assistant"}}
+{"seq":6,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000300,"messageId":"a1","delta":"Here is a draft."}}
+{"seq":7,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000400,"messageId":"a1"}}
+{"seq":8,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000500,"messageId":"card1","activityType":"reply_draft","content":{"state":"open","actions":[{"id":"discard","label":"Discard","role":"dismiss"},{"id":"edit","label":"Edit","role":"secondary"},{"id":"send","label":"Send","role":"primary"}],"data":{"draft":"Thanks for the update. I will review it."}}}}
+{"seq":9,"event":{"type":"RUN_FINISHED","timestamp":1764000000600,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}
+{"seq":10,"event":{"type":"RUN_STARTED","timestamp":1764000000700,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"text","clientTurnId":"k2"}}}}
+{"seq":11,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000700,"messageId":"u2","role":"user"}}
+{"seq":12,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000700,"messageId":"u2","delta":"Make it shorter."}}
+{"seq":13,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000700,"messageId":"u2"}}
+{"seq":14,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"a2","role":"assistant"}}
+{"seq":15,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000900,"messageId":"a2","delta":"Here is a shorter draft."}}
+{"seq":16,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001000,"messageId":"a2"}}
+{"seq":17,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000001100,"messageId":"card1","activityType":"reply_draft","content":{"state":"expired","actions":[{"id":"discard","label":"Discard","role":"dismiss"},{"id":"edit","label":"Edit","role":"secondary"},{"id":"send","label":"Send","role":"primary"}],"data":{"draft":"Thanks for the update. I will review it."}}}}
+{"seq":18,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000001100,"messageId":"card2","activityType":"reply_draft","content":{"state":"open","actions":[{"id":"discard","label":"Discard","role":"dismiss"},{"id":"edit","label":"Edit","role":"secondary"},{"id":"send","label":"Send","role":"primary"}],"data":{"draft":"Thanks, will review."}}}}
+{"seq":19,"event":{"type":"RUN_FINISHED","timestamp":1764000001200,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}
+{"seq":20,"event":{"type":"RUN_STARTED","timestamp":1764000001300,"threadId":"c1","runId":"t3","metadata":{"chat-kit":{"source":"card","clientTurnId":"k3","cardId":"card2","action":"send"}}}}
+{"seq":21,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000001300,"messageId":"card2","activityType":"reply_draft","content":{"state":"answered","actions":[{"id":"discard","label":"Discard","role":"dismiss"},{"id":"edit","label":"Edit","role":"secondary"},{"id":"send","label":"Send","role":"primary"}],"data":{"draft":"Thanks, will review."},"action":"send","summary":"Reply sent."}}}
+{"seq":22,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001400,"messageId":"a3","role":"assistant"}}
+{"seq":23,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001500,"messageId":"a3","delta":"Sent."}}
+{"seq":24,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001600,"messageId":"a3"}}
+{"seq":25,"event":{"type":"RUN_FINISHED","timestamp":1764000001700,"threadId":"c1","runId":"t3","outcome":{"type":"success"}}}

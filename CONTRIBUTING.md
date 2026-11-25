@@ -29,6 +29,13 @@ TypeScript, from the repository root:
 | `pnpm build`        | Builds every package            |
 | `pnpm publint`      | Checks the built packages       |
 
+The wire contract, from the repository root (needs both uv and pnpm):
+
+| Command                  | What it does                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `pnpm contract:generate` | Regenerates the JSON Schema, the TypeScript types and the golden fixtures      |
+| `pnpm contract:check`    | Fails if the schema, the types or the fixtures are out of date with the models |
+
 Python, from `python/`:
 
 | Command                      | What it does               |

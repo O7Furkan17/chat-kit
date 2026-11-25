@@ -1,0 +1,16 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Compare the two plans."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000200,"messageId":"a1","role":"assistant"}}
+{"seq":6,"event":{"type":"TOOL_CALL_START","timestamp":1764000000300,"toolCallId":"x1","toolCallName":"Reading the pricing page…","parentMessageId":"a1"}}
+{"seq":7,"event":{"type":"TOOL_CALL_START","timestamp":1764000000400,"toolCallId":"x2","toolCallName":"Searching the help center…"}}
+{"seq":8,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000500,"messageId":"a1","delta":"Both plans include support. "}}
+{"seq":9,"event":{"type":"TOOL_CALL_END","timestamp":1764000000600,"toolCallId":"x1"}}
+{"seq":10,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000000600,"messageId":"r1","toolCallId":"x1","content":""}}
+{"seq":11,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000700,"messageId":"a1","delta":"The basic plan has fewer seats"}}
+{"seq":12,"event":{"type":"TOOL_CALL_END","timestamp":1764000000800,"toolCallId":"x2"}}
+{"seq":13,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000000800,"messageId":"r2","toolCallId":"x2","content":""}}
+{"seq":14,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000900,"messageId":"a1","delta":" and no single sign-on."}}
+{"seq":15,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001000,"messageId":"a1"}}
+{"seq":16,"event":{"type":"RUN_FINISHED","timestamp":1764000001100,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}

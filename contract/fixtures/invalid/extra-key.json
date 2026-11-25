@@ -1,0 +1,14 @@
+{
+  "description": "An event carries a field the contract does not define.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "timestamp": 1764000000000,
+      "messageId": "a1",
+      "delta": "Hello",
+      "turnId": "t1"
+    }
+  }
+}

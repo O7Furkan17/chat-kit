@@ -1,0 +1,15 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Summarize this page."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000200,"messageId":"a1","role":"assistant"}}
+{"seq":6,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000300,"messageId":"a1","delta":"The page has three sections: setup, usage and upgrades."}}
+{"seq":7,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000400,"messageId":"a1"}}
+{"seq":8,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000500,"messageId":"card1","activityType":"confirm","content":{"state":"open","actions":[{"id":"no","label":"Not now","role":"dismiss"},{"id":"yes","label":"Save summary","role":"primary"}],"data":{"title":"Save the summary?"}}}}
+{"seq":9,"event":{"type":"RUN_FINISHED","timestamp":1764000000600,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}
+{"seq":10,"event":{"type":"RUN_STARTED","timestamp":1764000000700,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"card","clientTurnId":"k2","cardId":"card1","action":"no"}}}}
+{"seq":11,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000700,"messageId":"card1","activityType":"confirm","content":{"state":"answered","actions":[{"id":"no","label":"Not now","role":"dismiss"},{"id":"yes","label":"Save summary","role":"primary"}],"data":{"title":"Save the summary?"},"action":"no","summary":"Not saved."}}}
+{"seq":12,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"a2","role":"assistant"}}
+{"seq":13,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000900,"messageId":"a2","delta":"All right, I did not save it."}}
+{"seq":14,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001000,"messageId":"a2"}}
+{"seq":15,"event":{"type":"RUN_FINISHED","timestamp":1764000001100,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}
