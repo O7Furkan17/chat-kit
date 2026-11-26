@@ -1,0 +1,159 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 17,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections: setup, usage and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm",
+            "view": "summary",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "yes",
+              "summary": "Summary saved."
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Also list the open questions.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The open questions are ",
+            "state": "streaming",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "running",
+          "t3": "queued"
+        },
+        "openRunId": "t2",
+        "archived": false,
+        "cursor": 17
+      }
+    },
+    {
+      "afterSeq": 25,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections: setup, usage and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm",
+            "view": "summary",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "yes",
+              "summary": "Summary saved."
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Also list the open questions.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The open questions are pricing and support hours.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a3",
+            "role": "assistant",
+            "text": "I saved the summary.",
+            "state": "done",
+            "turnId": "t3"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded",
+          "t3": "succeeded"
+        },
+        "archived": false,
+        "cursor": 25
+      }
+    }
+  ]
+}

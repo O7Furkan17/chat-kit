@@ -1,0 +1,292 @@
+{
+  "description": "Unknown fields anywhere are dropped, unknown metadata keys are kept, and values that break a pattern or a length (a 200-character id, an empty delta, a card kind with capitals) are applied: readers check only presence, JSON types and closed sets. An optional field with the wrong JSON type (a null parentMessageId, a numeric summary) is treated as absent (§2.6).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1",
+              "future": 1
+            },
+            "acme": {
+              "trace": "abc"
+            }
+          },
+          "extra": true
+        },
+        "receivedAt": 5
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "u1",
+          "role": "user"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "u1",
+          "delta": "Hi"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "u1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "delta": ""
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "delta": "Hello"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "card1",
+          "activityType": "Confirm Kind!",
+          "content": {
+            "state": "open",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary",
+                "icon": "check"
+              }
+            ],
+            "data": {},
+            "extraContent": 1
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "TOOL_CALL_START",
+          "timestamp": 1764000000000,
+          "toolCallId": "x1",
+          "toolCallName": "Looking…",
+          "parentMessageId": null
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 11,
+        "event": {
+          "type": "TOOL_CALL_END",
+          "timestamp": 1764000000000,
+          "toolCallId": "x1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 12,
+        "event": {
+          "type": "TOOL_CALL_RESULT",
+          "timestamp": 1764000000000,
+          "messageId": "r1",
+          "toolCallId": "x1",
+          "content": ""
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 13,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "card1",
+          "activityType": "Confirm Kind!",
+          "content": {
+            "state": "answered",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ],
+            "data": {},
+            "action": "ok",
+            "summary": 5
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 14,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "u1",
+        "role": "user",
+        "text": "Hi",
+        "state": "done",
+        "turnId": "t1"
+      },
+      {
+        "kind": "message",
+        "id": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "role": "assistant",
+        "text": "Hello",
+        "state": "done",
+        "turnId": "t1"
+      },
+      {
+        "kind": "card",
+        "id": "card1",
+        "activityType": "Confirm Kind!",
+        "view": "hidden",
+        "content": {
+          "state": "answered",
+          "actions": [
+            {
+              "id": "ok",
+              "label": "OK",
+              "role": "primary"
+            }
+          ],
+          "data": {},
+          "action": "ok"
+        },
+        "turnId": "t1"
+      },
+      {
+        "kind": "tool",
+        "id": "x1",
+        "label": "Looking…",
+        "state": "done",
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 14
+  }
+}

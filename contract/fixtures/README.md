@@ -17,6 +17,13 @@ one append share a timestamp, so the tests can tell appends apart.
 What a scenario shows beyond those rules, such as a card answer that
 carries a summary, is checked only by reviewing the fixture's diff.
 
+Each log has a `<name>.timeline.json` file next to it. It holds the
+timeline (CONTRACT.md §5.9) a reader must hold after chosen records of
+the log, as `checkpoints` of `{afterSeq, timeline}`. The last checkpoint
+is the end of the log. These expectations are written by hand in
+`reader_fixtures.py`, so a reader is checked against them, not against
+its own earlier output.
+
 | Fixture | Scenario |
 | --- | --- |
 | `text-turn` | A typed turn: the user message, an assistant reply streamed in several deltas, and RUN_FINISHED with outcome success. |
@@ -64,3 +71,31 @@ validators catch it.
 | `missing-type` | An event has no type. |
 | `float-timestamp` | An event timestamp is not an integer. |
 | `reserved-card-kind` | A card kind uses the reserved chat-kit. prefix. |
+
+## tolerance/
+
+Each `<name>.json` file holds raw `steps` that a reader
+receives in order, some of them broken. Each step gives the `record`, the
+`result` a reader reaches (`applied`, `skipped`, `duplicate`, `gap`,
+`invalid` or `unknown`), whether it reports `invalid_event`
+(`reported`) and whether the app's event callback receives the event
+(`app`). `timeline` is what the reader holds after the last step.
+The rules are CONTRACT.md §2.6, §5.7 and §8.6.
+
+| Fixture | Rules shown |
+| --- | --- |
+| `lenient-values` | Unknown fields anywhere are dropped, unknown metadata keys are kept, and values that break a pattern or a length (a 200-character id, an empty delta, a card kind with capitals) are applied: readers check only presence, JSON types and closed sets. An optional field with the wrong JSON type (a null parentMessageId, a numeric summary) is treated as absent (§2.6). |
+| `unknown-types-and-customs` | Unknown event types advance the cursor, draw nothing and reach the app; so do CUSTOM events with an unknown chat-kit name or an app name (§1.4). |
+| `open-set-fallbacks` | Open-set fallbacks (§1.4): an unknown run source draws no chip or pending item, an unknown action role becomes secondary, an unknown card state is kept hidden with only its state, an unknown dequeue reason means cancelled, and an unknown outcome means succeeded. |
+| `malformed-known-events` | A known event with a missing field, a wrong JSON type, an unknown closed-set value or a library CUSTOM value of the wrong shape is invalid: skipped and reported, while the cursor advances and the stream goes on (§2.6). |
+| `malformed-records` | A record that is not an object or has no usable seq is invalid and leaves the cursor in place; a record with a usable seq but an event that is not an object with a string type is invalid and advances the cursor (§2.6). |
+| `duplicates-and-gaps` | A record at or below the cursor is a duplicate and is dropped; a record past cursor + 1 is a gap and is not applied until the records between arrive (§8.6). Neither is reported. |
+| `no-open-run` | Events while no run is open are applied without a turn and not reported, and the next RUN_STARTED closes an item they left open, so later messages are not reported as overlapping it. A terminal event with no open run is ignored and reported, including a RUN_ERROR right after RUN_FINISHED (§5.7, §11). |
+| `run-started-while-open` | RUN_STARTED while a run is open closes the open run as failed, closing its open items, then starts the new run; a RUN_STARTED for a turn that already started is skipped (§5.7). |
+| `terminal-closes-open-items` | A terminal event closes the items its run left open and is reported; a RUN_FINISHED for another run is ignored. An end that arrives for an item the terminal event already closed is dropped, while the tool call's result is still taken. A RUN_ERROR without retryable uses its code's default (§5.7, §9.3). |
+| `unknown-and-closed-ids` | Content or an end for an unknown or closed message, and an end or a result for an unknown or closed tool call, are dropped and reported; so is a result that comes before its call's end or a second time; an id a result already uses cannot start a message (§5.7). |
+| `card-reader-rules` | A card whose first snapshot is not open is created in that state; a snapshot after a final state is skipped; a second open snapshot updates the card in place; an id already used by another item kind is skipped. Each is reported (§5.7). |
+| `duplicate-starts-and-overlap` | A second start for an id already started is skipped; a message that starts while another is open is applied and both stay open. Both are reported (§5.7). |
+| `dequeued-turn-starts` | A RUN_STARTED for a turn that turn_dequeued removed is applied and reported: the turn runs after all. A RUN_STARTED for a turn that already started is skipped (§5.7). |
+| `queue-and-archive-rules` | An app CUSTOM inside an open message is applied and reported; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7). |
+| `run-error-retryable-defaults` | RUN_ERROR draws an error line. Without retryable, the library codes default to true and app codes to false; an explicit value always wins (§9.3). |

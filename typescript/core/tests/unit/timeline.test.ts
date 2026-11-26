@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  type OptimisticTurn,
+  TimelineBuilder,
+  createTimelineStore,
+  withOptimisticTurns,
+} from '../../src/index.js';
+
+const TIME = 1_764_000_000_000;
+
+function textTurnRecords(): unknown[] {
+  const events = [
+    {
+      type: 'RUN_STARTED',
+      threadId: 'c1',
+      runId: 't1',
+      metadata: { 'chat-kit': { source: 'text', clientTurnId: 'k1' } },
+    },
+    { type: 'TEXT_MESSAGE_START', messageId: 'u1', role: 'user' },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: 'u1', delta: 'Hi' },
+    { type: 'TEXT_MESSAGE_END', messageId: 'u1' },
+    { type: 'TEXT_MESSAGE_START', messageId: 'a1', role: 'assistant' },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: 'a1', delta: 'Hel' },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: 'a1', delta: 'lo' },
+  ];
+  return events.map((event, index) => ({
+    seq: index + 1,
+    event: { ...event, timestamp: TIME },
+  }));
+}
+
+describe('snapshots', () => {
+  it('give a new object only to the item that changed', () => {
+    const records = textTurnRecords();
+    const builder = new TimelineBuilder();
+    records.slice(0, 6).forEach((record) => builder.apply(record));
+    const before = builder.snapshot();
+
+    builder.apply(records[6]);
+    const after = builder.snapshot();
+
+    expect(after.items[0]).toBe(before.items[0]);
+    expect(after.items[1]).not.toBe(before.items[1]);
+    expect(after.items[1]).toMatchObject({ text: 'Hello' });
+    // A list keyed by `keys` does not re-render while only text streams.
+    expect(after.keys).toBe(before.keys);
+    expect(after.turns).toBe(before.turns);
+  });
+
+  it('stay the same object until a record changes them', () => {
+    const records = textTurnRecords();
+    const builder = new TimelineBuilder();
+    records.forEach((record) => builder.apply(record));
+    const before = builder.snapshot();
+
+    expect(builder.apply(records[2]).result).toBe('duplicate');
+    expect(builder.snapshot()).toBe(before);
+  });
+});
+
+describe('createTimelineStore', () => {
+  it('publishes a burst of records once', () => {
+    const flushes: (() => void)[] = [];
+    const store = createTimelineStore({
+      schedule: (flush) => flushes.push(flush),
+    });
+    let notified = 0;
+    store.subscribe(() => {
+      notified += 1;
+    });
+
+    textTurnRecords().forEach((record) => store.apply(record));
+
+    expect(store.getSnapshot().cursor).toBe(0);
+    expect(flushes).toHaveLength(1);
+    flushes[0]?.();
+    expect(notified).toBe(1);
+    expect(store.getSnapshot().cursor).toBe(7);
+  });
+
+  it('publishes on the next microtask by default', async () => {
+    const store = createTimelineStore();
+    textTurnRecords().forEach((record) => store.apply(record));
+
+    await Promise.resolve();
+
+    expect(store.getSnapshot().cursor).toBe(7);
+  });
+});
+
+describe('withOptimisticTurns', () => {
+  const sent: OptimisticTurn = {
+    clientTurnId: 'k1',
+    source: 'text',
+    text: 'Hi',
+  };
+
+  it('draws a sent turn until the log names its clientTurnId', () => {
+    const builder = new TimelineBuilder();
+    const empty = builder.snapshot();
+
+    expect(withOptimisticTurns(empty, [sent])).toStrictEqual([
+      { kind: 'optimistic', clientTurnId: 'k1', source: 'text', text: 'Hi' },
+    ]);
+
+    builder.apply(textTurnRecords()[0]);
+    const started = builder.snapshot();
+    expect(withOptimisticTurns(started, [sent])).toBe(started.items);
+  });
+
+  it('hands over to the pending item when the turn is queued', () => {
+    const builder = new TimelineBuilder();
+    builder.apply(textTurnRecords()[0]);
+    builder.apply({
+      seq: 2,
+      event: {
+        type: 'CUSTOM',
+        timestamp: TIME,
+        name: 'chat-kit.turn_queued',
+        value: {
+          turnId: 't2',
+          info: { source: 'text', clientTurnId: 'k2' },
+          text: 'Next',
+        },
+      },
+    });
+    const queued = builder.snapshot();
+
+    const rows = withOptimisticTurns(queued, [
+      { clientTurnId: 'k2', source: 'text', text: 'Next' },
+    ]);
+
+    expect(rows).toBe(queued.items);
+    expect(rows).toStrictEqual([
+      { kind: 'pending', turnId: 't2', source: 'text', text: 'Next' },
+    ]);
+  });
+});
+
+describe('turn lookups', () => {
+  it('find nothing for an id the log never named', () => {
+    const builder = new TimelineBuilder();
+    builder.apply(textTurnRecords()[0]);
+    const { turns, clientTurns } = builder.snapshot();
+
+    // Ids are arbitrary strings, and these two exist on Object.prototype.
+    const ids = ['constructor', 'toString'];
+    expect(turns.t1).toBe('running');
+    expect(ids.map((id) => turns[id])).toStrictEqual([undefined, undefined]);
+    expect(ids.map((id) => clientTurns[id])).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+});

@@ -1,0 +1,225 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 19,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft a reply to this thread.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Here is a draft.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "reply_draft",
+            "view": "hidden",
+            "content": {
+              "state": "expired",
+              "actions": [
+                {
+                  "id": "discard",
+                  "label": "Discard",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "edit",
+                  "label": "Edit",
+                  "role": "secondary"
+                },
+                {
+                  "id": "send",
+                  "label": "Send",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "draft": "Thanks for the update. I will review it."
+              }
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Make it shorter.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Here is a shorter draft.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "card",
+            "id": "card2",
+            "activityType": "reply_draft",
+            "view": "card",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "discard",
+                  "label": "Discard",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "edit",
+                  "label": "Edit",
+                  "role": "secondary"
+                },
+                {
+                  "id": "send",
+                  "label": "Send",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "draft": "Thanks, will review."
+              }
+            },
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 19
+      }
+    },
+    {
+      "afterSeq": 25,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft a reply to this thread.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Here is a draft.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "reply_draft",
+            "view": "hidden",
+            "content": {
+              "state": "expired",
+              "actions": [
+                {
+                  "id": "discard",
+                  "label": "Discard",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "edit",
+                  "label": "Edit",
+                  "role": "secondary"
+                },
+                {
+                  "id": "send",
+                  "label": "Send",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "draft": "Thanks for the update. I will review it."
+              }
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Make it shorter.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Here is a shorter draft.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "card",
+            "id": "card2",
+            "activityType": "reply_draft",
+            "view": "summary",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "discard",
+                  "label": "Discard",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "edit",
+                  "label": "Edit",
+                  "role": "secondary"
+                },
+                {
+                  "id": "send",
+                  "label": "Send",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "draft": "Thanks, will review."
+              },
+              "action": "send",
+              "summary": "Reply sent."
+            },
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a3",
+            "role": "assistant",
+            "text": "Sent.",
+            "state": "done",
+            "turnId": "t3"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded",
+          "t3": "succeeded"
+        },
+        "archived": false,
+        "cursor": 25
+      }
+    }
+  ]
+}

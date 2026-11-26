@@ -1,0 +1,51 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 13,
+      "timeline": {
+        "items": [
+          {
+            "kind": "intent",
+            "turnId": "t1",
+            "intent": "summarize_page",
+            "label": "Summarize this page"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the page…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "intent",
+            "turnId": "t2",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Done. I read the page again.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 13
+      }
+    }
+  ]
+}

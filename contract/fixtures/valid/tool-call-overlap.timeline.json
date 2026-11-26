@@ -1,0 +1,89 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 8,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Compare the two plans.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Both plans include support. ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the pricing page…",
+            "state": "running",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x2",
+            "label": "Searching the help center…",
+            "state": "running",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "running"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 8
+      }
+    },
+    {
+      "afterSeq": 16,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Compare the two plans.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Both plans include support. The basic plan has fewer seats and no single sign-on.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the pricing page…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x2",
+            "label": "Searching the help center…",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded"
+        },
+        "archived": false,
+        "cursor": 16
+      }
+    }
+  ]
+}

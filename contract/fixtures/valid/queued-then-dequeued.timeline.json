@@ -1,0 +1,69 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 8,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Translate this page into French.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Voici la traduction. La page explique l'installation.",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Actually, make it German."
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 8
+      }
+    },
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Translate this page into French.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Voici la traduction. La page explique l'installation.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "cancelled"
+        },
+        "archived": false,
+        "cursor": 11
+      }
+    }
+  ]
+}

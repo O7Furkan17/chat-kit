@@ -1,0 +1,68 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 15,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections: setup, usage and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm",
+            "view": "hidden",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "no",
+              "summary": "Not saved."
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "All right, I did not save it.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 15
+      }
+    }
+  ]
+}

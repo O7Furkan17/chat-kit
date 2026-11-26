@@ -1,0 +1,196 @@
+{
+  "description": "RUN_ERROR draws an error line. Without retryable, the library codes default to true and app codes to false; an explicit value always wins (§9.3).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "turn_timeout",
+          "message": "Too slow."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t2",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k2"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "quota_exceeded",
+          "message": "You are out of credits.",
+          "metadata": {
+            "acme": {
+              "trace": "abc"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t3",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k3"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "turn_lost",
+          "message": "Lost.",
+          "metadata": {
+            "chat-kit": {
+              "retryable": false
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t4",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k4"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "quota_exceeded",
+          "message": "Try later.",
+          "metadata": {
+            "chat-kit": {
+              "retryable": true
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "error",
+        "turnId": "t1",
+        "code": "turn_timeout",
+        "message": "Too slow.",
+        "retryable": true
+      },
+      {
+        "kind": "error",
+        "turnId": "t2",
+        "code": "quota_exceeded",
+        "message": "You are out of credits.",
+        "retryable": false
+      },
+      {
+        "kind": "error",
+        "turnId": "t3",
+        "code": "turn_lost",
+        "message": "Lost.",
+        "retryable": false
+      },
+      {
+        "kind": "error",
+        "turnId": "t4",
+        "code": "quota_exceeded",
+        "message": "Try later.",
+        "retryable": true
+      }
+    ],
+    "turns": {
+      "t1": "failed",
+      "t2": "failed",
+      "t3": "failed",
+      "t4": "failed"
+    },
+    "archived": false,
+    "cursor": 8
+  }
+}

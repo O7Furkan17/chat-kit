@@ -1,0 +1,38 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 8,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Find every mention of pricing.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Searching the site…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_timeout",
+            "message": "This took too long. Please try again.",
+            "retryable": true
+          }
+        ],
+        "turns": {
+          "t1": "failed"
+        },
+        "archived": false,
+        "cursor": 8
+      }
+    }
+  ]
+}

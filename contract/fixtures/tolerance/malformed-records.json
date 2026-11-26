@@ -1,0 +1,195 @@
+{
+  "description": "A record that is not an object or has no usable seq is invalid and leaves the cursor in place; a record with a usable seq but an event that is not an object with a string type is invalid and advances the cursor (§2.6).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": "garbage",
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "zz",
+          "role": "assistant"
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 0,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "zz",
+          "role": "assistant"
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2.5,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "zz",
+          "role": "assistant"
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": "2",
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "zz",
+          "role": "assistant"
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9007199254740992,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "zz",
+          "role": "assistant"
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": "TEXT_MESSAGE_START"
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": 42
+        }
+      },
+      "result": "invalid",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Fine."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "Fine.",
+        "state": "done",
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 7
+  }
+}
