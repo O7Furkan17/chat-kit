@@ -1,0 +1,20 @@
+{
+  "description": "A card has no actions.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "ACTIVITY_SNAPSHOT",
+      "timestamp": 1764000000000,
+      "messageId": "card1",
+      "activityType": "confirm",
+      "content": {
+        "state": "open",
+        "actions": [],
+        "data": {
+          "title": "Save the summary?"
+        }
+      }
+    }
+  }
+}

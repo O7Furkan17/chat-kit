@@ -1,0 +1,12 @@
+{
+  "description": "An event uses the Python field name message_id instead of the wire name messageId.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "TEXT_MESSAGE_END",
+      "timestamp": 1764000000000,
+      "message_id": "a1"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "description": "An answered card names an action that is not one of its actions.",
+  "rejectedBySchema": false,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "ACTIVITY_SNAPSHOT",
+      "timestamp": 1764000000000,
+      "messageId": "card1",
+      "activityType": "confirm",
+      "content": {
+        "state": "answered",
+        "actions": [
+          {
+            "id": "no",
+            "label": "Not now",
+            "role": "dismiss"
+          },
+          {
+            "id": "yes",
+            "label": "Save summary",
+            "role": "primary"
+          }
+        ],
+        "data": {
+          "title": "Save the summary?"
+        },
+        "action": "maybe",
+        "summary": "Saved."
+      }
+    }
+  }
+}

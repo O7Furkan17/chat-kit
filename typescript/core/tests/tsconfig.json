@@ -1,0 +1,8 @@
+{
+  // Tests run in Node; the package itself must not depend on Node types.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["."]
+}

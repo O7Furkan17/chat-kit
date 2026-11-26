@@ -1,0 +1,31 @@
+{
+  "description": "A card has two dismiss actions.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "ACTIVITY_SNAPSHOT",
+      "timestamp": 1764000000000,
+      "messageId": "card1",
+      "activityType": "confirm",
+      "content": {
+        "state": "open",
+        "actions": [
+          {
+            "id": "no",
+            "label": "Not now",
+            "role": "dismiss"
+          },
+          {
+            "id": "yes",
+            "label": "Save summary",
+            "role": "dismiss"
+          }
+        ],
+        "data": {
+          "title": "Save the summary?"
+        }
+      }
+    }
+  }
+}
