@@ -53,6 +53,10 @@ jobs:
           file=.claude-plugins/.claude-plugin/marketplace.json
           jq '{name: "pinned-review", owner: .owner, plugins: [.plugins[] | select(.name == "code-review")]}' "$file" > "$RUNNER_TEMP/marketplace.json"
           mv "$RUNNER_TEMP/marketplace.json" "$file"
+      - name: Print the OIDC claims (temporary)
+        run: |
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value)
+          printf '%s' "$token" | cut -d. -f2 | python3 -c 'import base64,json,sys; p=sys.stdin.read(); p+="="*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); c.pop("jti",None); print(json.dumps(c,indent=1,sort_keys=True))'
       # The Claude API is reached through workload identity federation: the
       # federation rule in the Claude Console decides which runs may exchange
       # their GitHub OIDC token, and the IDs are repository variables. The
