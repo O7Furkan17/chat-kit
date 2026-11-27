@@ -1,0 +1,12 @@
+{
+  "description": "A messageId ends with a line feed, which a pattern anchored with $ must not let through.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "TEXT_MESSAGE_END",
+      "timestamp": 1764000000000,
+      "messageId": "a1\n"
+    }
+  }
+}

@@ -1268,17 +1268,23 @@ def _() -> Tolerance:
         _snapshot("cardB", "pick", _open(pick, {"n": 2})),
         Outcome("applied", reported=True),
     )
+    s.add(_snapshot("cardB", "review", _open(pick, {"n": 9})), SKIPPED)
     s.add(_snapshot("a1", "pick", _open(pick, {"n": 3})), SKIPPED)
     s.add(_start("cardB"), SKIPPED)
+    s.add(
+        _snapshot("cardB", "review", _answered(pick, {"n": 2}, "one", None)),
+        SKIPPED,
+    )
     s.add(_run_finished("t1"))
     return Tolerance(
         "A card whose first snapshot is not open is created in that state; a"
         " snapshot after a final state is skipped; a second open snapshot updates"
-        " the card in place; an id already used by another item kind is skipped."
-        " Each is reported (§5.7).",
+        " the card in place; an id already used by another item kind is skipped;"
+        " a snapshot with another card kind, open or final, is skipped and the"
+        " card keeps its kind, data and state. Each is reported (§5.7).",
         s.steps,
         _timeline(
-            11,
+            13,
             [
                 _bot("a1", "Pick one.", "t1"),
                 _card(
@@ -1387,6 +1393,61 @@ def _() -> Tolerance:
             {"t1": "succeeded", "t2": "succeeded", "t3": "succeeded"},
             archived=True,
         ),
+    )
+
+
+@_tolerance("archive-reader-rules")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_run_started("t1", _text_info("k1")))
+    s.add(_start("a1"))
+    s.add(_delta("a1", "Partial"))
+    s.add(
+        _custom("chat-kit.conversation_archived", {}),
+        Outcome("applied", reported=True),
+    )
+    s.add(_custom("chat-kit.conversation_archived", {}), SKIPPED)
+    s.add(_run_finished("t1", "cancelled"), Outcome("applied", reported=True))
+    s.add(
+        _event("STATE_SNAPSHOT", snapshot={}),
+        Outcome("unknown", reported=True, app=True),
+    )
+    s.add(_run_started("t9", {"source": "server"}), Outcome("applied", reported=True))
+    s.add(_custom("chat-kit.conversation_archived", {}), SKIPPED)
+    s.add(_run_finished("t9"), Outcome("applied", reported=True))
+    return Tolerance(
+        "conversation_archived inside an open message is applied and reported;"
+        " the run's terminal event closes the message and is reported for that"
+        " reason. A second archive notice is skipped. An unknown event type"
+        " after the notice reaches the app and is reported. A later server run"
+        " is applied and reported, and a further archive notice in it is"
+        " skipped (§5.7).",
+        s.steps,
+        _timeline(
+            10,
+            [_bot("a1", "Partial", "t1")],
+            {"t1": "cancelled", "t9": "succeeded"},
+            archived=True,
+        ),
+    )
+
+
+@_tolerance("archive-without-run")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_tool_start("x1", "Checking…"))
+    s.add(
+        _custom("chat-kit.conversation_archived", {}),
+        Outcome("applied", reported=True),
+    )
+    s.add(_run_finished("t1", "cancelled"), SKIPPED)
+    return Tolerance(
+        "conversation_archived while no run is open and a tool call is open is"
+        " applied and reported, and it closes the tool call itself, because no"
+        " RUN_STARTED follows an archive. A terminal event after it finds no"
+        " open run and is skipped (§5.7).",
+        s.steps,
+        _timeline(3, [_tool("x1", "Checking…", None)], {}, archived=True),
     )
 
 

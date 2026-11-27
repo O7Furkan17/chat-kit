@@ -79,6 +79,32 @@ describe('createTimelineStore', () => {
     expect(store.getSnapshot().cursor).toBe(7);
   });
 
+  it('reset publishes an empty timeline at once and reads the log anew', () => {
+    const flushes: (() => void)[] = [];
+    const store = createTimelineStore({
+      schedule: (flush) => flushes.push(flush),
+    });
+    const records = textTurnRecords();
+    records.forEach((record) => store.apply(record));
+    flushes[0]?.();
+    let notified = 0;
+    store.subscribe(() => {
+      notified += 1;
+    });
+
+    store.reset();
+
+    expect(notified).toBe(1);
+    expect(store.getSnapshot()).toMatchObject({
+      items: [],
+      turns: {},
+      archived: false,
+      cursor: 0,
+    });
+    // The old cursor is gone, so seq 1 is applied, not dropped as a duplicate.
+    expect(store.apply(records[0]).result).toBe('applied');
+  });
+
   it('publishes on the next microtask by default', async () => {
     const store = createTimelineStore();
     textTurnRecords().forEach((record) => store.apply(record));
@@ -139,6 +165,62 @@ describe('withOptimisticTurns', () => {
 });
 
 describe('turn lookups', () => {
+  function run(events: Record<string, unknown>[]): TimelineBuilder {
+    const builder = new TimelineBuilder();
+    events.forEach((event, index) =>
+      builder.apply({ seq: index + 1, event: { ...event, timestamp: TIME } }),
+    );
+    return builder;
+  }
+
+  it('map each clientTurnId the log names to its turn', () => {
+    const builder = run([
+      {
+        type: 'RUN_STARTED',
+        threadId: 'c1',
+        runId: 't1',
+        metadata: {
+          'chat-kit': { source: 'intent', clientTurnId: 'k1', intent: 'go' },
+        },
+      },
+      {
+        type: 'RUN_FINISHED',
+        threadId: 'c1',
+        runId: 't1',
+        outcome: { type: 'success' },
+      },
+      {
+        type: 'RUN_STARTED',
+        threadId: 'c1',
+        runId: 't2',
+        metadata: {
+          'chat-kit': {
+            source: 'card',
+            clientTurnId: 'k2',
+            cardId: 'card1',
+            action: 'yes',
+          },
+        },
+      },
+      {
+        type: 'CUSTOM',
+        name: 'chat-kit.turn_queued',
+        value: {
+          turnId: 't3',
+          // An unknown source is read as a server turn, but its
+          // clientTurnId still matches the tab that sent it (§1.4).
+          info: { source: 'voice', clientTurnId: 'k3' },
+        },
+      },
+    ]);
+
+    expect({ ...builder.snapshot().clientTurns }).toStrictEqual({
+      k1: 't1',
+      k2: 't2',
+      k3: 't3',
+    });
+  });
+
   it('find nothing for an id the log never named', () => {
     const builder = new TimelineBuilder();
     builder.apply(textTurnRecords()[0]);

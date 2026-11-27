@@ -556,7 +556,7 @@ def _(log: _Log) -> None:
 @_valid(
     "archive-while-idle",
     "Archive while no run is open: a short server run holds the "
-    "conversation_archived notice, the last record of the log.",
+    "conversation_archived notice, and its RUN_FINISHED ends the log.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Hello!"))
@@ -827,6 +827,41 @@ def _() -> dict[str, Any]:
 def _() -> dict[str, Any]:
     record = _open_card_record()
     record["event"]["activityType"] = "chat-kit.confirm"
+    return record
+
+
+@_invalid(
+    "unknown-library-custom",
+    "A CUSTOM name uses the reserved chat-kit. prefix but is not one this "
+    "version defines.",
+    rejected_by_schema=True,
+)
+def _() -> dict[str, Any]:
+    record = _record(_archived())
+    record["event"]["name"] = "chat-kit.conversation_restored"
+    return record
+
+
+@_invalid(
+    "unsafe-integer-in-value",
+    "An app CUSTOM value holds a whole number above 2^53 - 1.",
+    rejected_by_schema=True,
+)
+def _() -> dict[str, Any]:
+    record = _record(_custom("acme.report_ready", {"reportId": "rep_17", "pages": 3}))
+    record["event"]["value"]["pages"] = 2**53
+    return record
+
+
+@_invalid(
+    "id-trailing-newline",
+    "A messageId ends with a line feed, which a pattern anchored with $ must "
+    "not let through.",
+    rejected_by_schema=True,
+)
+def _() -> dict[str, Any]:
+    record = _record(_end("a1"))
+    record["event"]["messageId"] = "a1\n"
     return record
 
 

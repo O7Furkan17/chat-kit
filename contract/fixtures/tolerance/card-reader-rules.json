@@ -1,5 +1,5 @@
 {
-  "description": "A card whose first snapshot is not open is created in that state; a snapshot after a final state is skipped; a second open snapshot updates the card in place; an id already used by another item kind is skipped. Each is reported (§5.7).",
+  "description": "A card whose first snapshot is not open is created in that state; a snapshot after a final state is skipped; a second open snapshot updates the card in place; an id already used by another item kind is skipped; a snapshot with another card kind, open or final, is skipped and the card keeps its kind, data and state. Each is reported (§5.7).",
   "steps": [
     {
       "record": {
@@ -188,6 +188,33 @@
         "event": {
           "type": "ACTIVITY_SNAPSHOT",
           "timestamp": 1764000000000,
+          "messageId": "cardB",
+          "activityType": "review",
+          "content": {
+            "state": "open",
+            "actions": [
+              {
+                "id": "one",
+                "label": "One",
+                "role": "primary"
+              }
+            ],
+            "data": {
+              "n": 9
+            }
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
           "messageId": "a1",
           "activityType": "pick",
           "content": {
@@ -211,7 +238,7 @@
     },
     {
       "record": {
-        "seq": 10,
+        "seq": 11,
         "event": {
           "type": "TEXT_MESSAGE_START",
           "timestamp": 1764000000000,
@@ -225,7 +252,35 @@
     },
     {
       "record": {
-        "seq": 11,
+        "seq": 12,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardB",
+          "activityType": "review",
+          "content": {
+            "state": "answered",
+            "actions": [
+              {
+                "id": "one",
+                "label": "One",
+                "role": "primary"
+              }
+            ],
+            "data": {
+              "n": 2
+            },
+            "action": "one"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 13,
         "event": {
           "type": "RUN_FINISHED",
           "timestamp": 1764000000000,
@@ -303,6 +358,6 @@
       "t1": "succeeded"
     },
     "archived": false,
-    "cursor": 11
+    "cursor": 13
   }
 }

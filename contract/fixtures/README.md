@@ -39,7 +39,7 @@ its own earlier output.
 | `queued-then-dequeued` | A queued typed turn is cancelled before it starts: turn_dequeued with reason cancelled, and the turn never gets a RUN_STARTED. |
 | `cancel-mid-message` | A running turn is cancelled with an assistant message and a tool call open. One append closes both, writes RUN_FINISHED with outcome cancelled and starts the queued turn. |
 | `archive-while-busy` | Archive while a turn runs with open items and two turns wait, one of them a card answer. One append dequeues both, closes the open items, writes conversation_archived and ends the run as cancelled. |
-| `archive-while-idle` | Archive while no run is open: a short server run holds the conversation_archived notice, the last record of the log. |
+| `archive-while-idle` | Archive while no run is open: a short server run holds the conversation_archived notice, and its RUN_FINISHED ends the log. |
 | `run-error-turn-lost` | The worker dies mid-reply. Recovery writes, in one append, the closing records, RUN_ERROR turn_lost marked retryable, and the RUN_STARTED of the queued intent turn. |
 | `turn-timeout` | A turn runs past its time limit: the open tool call is closed, then RUN_ERROR turn_timeout ends the run. |
 | `server-run-custom` | A server-initiated run waits behind a user turn without any record, starts in the same append as that turn's RUN_FINISHED, and carries an app CUSTOM event. |
@@ -71,6 +71,9 @@ validators catch it.
 | `missing-type` | An event has no type. |
 | `float-timestamp` | An event timestamp is not an integer. |
 | `reserved-card-kind` | A card kind uses the reserved chat-kit. prefix. |
+| `unknown-library-custom` | A CUSTOM name uses the reserved chat-kit. prefix but is not one this version defines. |
+| `unsafe-integer-in-value` | An app CUSTOM value holds a whole number above 2^53 - 1. |
+| `id-trailing-newline` | A messageId ends with a line feed, which a pattern anchored with $ must not let through. |
 
 ## tolerance/
 
@@ -94,8 +97,10 @@ The rules are CONTRACT.md §2.6, §5.7 and §8.6.
 | `run-started-while-open` | RUN_STARTED while a run is open closes the open run as failed, closing its open items, then starts the new run; a RUN_STARTED for a turn that already started is skipped (§5.7). |
 | `terminal-closes-open-items` | A terminal event closes the items its run left open and is reported; a RUN_FINISHED for another run is ignored. An end that arrives for an item the terminal event already closed is dropped, while the tool call's result is still taken. A RUN_ERROR without retryable uses its code's default (§5.7, §9.3). |
 | `unknown-and-closed-ids` | Content or an end for an unknown or closed message, and an end or a result for an unknown or closed tool call, are dropped and reported; so is a result that comes before its call's end or a second time; an id a result already uses cannot start a message (§5.7). |
-| `card-reader-rules` | A card whose first snapshot is not open is created in that state; a snapshot after a final state is skipped; a second open snapshot updates the card in place; an id already used by another item kind is skipped. Each is reported (§5.7). |
+| `card-reader-rules` | A card whose first snapshot is not open is created in that state; a snapshot after a final state is skipped; a second open snapshot updates the card in place; an id already used by another item kind is skipped; a snapshot with another card kind, open or final, is skipped and the card keeps its kind, data and state. Each is reported (§5.7). |
 | `duplicate-starts-and-overlap` | A second start for an id already started is skipped; a message that starts while another is open is applied and both stay open. Both are reported (§5.7). |
 | `dequeued-turn-starts` | A RUN_STARTED for a turn that turn_dequeued removed is applied and reported: the turn runs after all. A RUN_STARTED for a turn that already started is skipped (§5.7). |
 | `queue-and-archive-rules` | An app CUSTOM inside an open message is applied and reported; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7). |
+| `archive-reader-rules` | conversation_archived inside an open message is applied and reported; the run's terminal event closes the message and is reported for that reason. A second archive notice is skipped. An unknown event type after the notice reaches the app and is reported. A later server run is applied and reported, and a further archive notice in it is skipped (§5.7). |
+| `archive-without-run` | conversation_archived while no run is open and a tool call is open is applied and reported, and it closes the tool call itself, because no RUN_STARTED follows an archive. A terminal event after it finds no open run and is skipped (§5.7). |
 | `run-error-retryable-defaults` | RUN_ERROR draws an error line. Without retryable, the library codes default to true and app codes to false; an explicit value always wins (§9.3). |

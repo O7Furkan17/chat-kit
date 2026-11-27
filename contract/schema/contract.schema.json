@@ -456,6 +456,16 @@
         },
         "name": {
           "maxLength": 128,
+          "not": {
+            "not": {
+              "enum": [
+                "chat-kit.conversation_archived",
+                "chat-kit.turn_dequeued",
+                "chat-kit.turn_queued"
+              ]
+            },
+            "pattern": "^chat-kit\\."
+          },
           "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
           "type": "string"
         },
@@ -606,12 +616,12 @@
           "type": "string"
         },
         "contract": {
-          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "pattern": "^(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})$",
           "type": "string"
         },
         "contracts": {
           "items": {
-            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "pattern": "^(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})$",
             "type": "string"
           },
           "minItems": 1,
@@ -664,13 +674,22 @@
     },
     "JsonValue": {
       "title": "JsonValue",
-      "description": "Any JSON value.",
+      "description": "Any JSON value. Numbers are finite; whole numbers lie between -(2^53 - 1) and 2^53 - 1.",
       "anyOf": [
         {
           "type": "string"
         },
         {
-          "type": "number"
+          "type": "number",
+          "minimum": -1.7976931348623157e+308,
+          "maximum": 1.7976931348623157e+308,
+          "not": {
+            "type": "integer",
+            "not": {
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
         },
         {
           "type": "boolean"

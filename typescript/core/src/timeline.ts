@@ -235,7 +235,17 @@ export class TimelineBuilder {
           issue: record.reason,
         };
       case 'unknown':
-        return { record, app: true, result: 'unknown', reported: false };
+        // An unknown type is never the archive run's terminal event, so after
+        // the archive notice it always breaks the last-record rule (§5.7).
+        return this.archived
+          ? {
+              record,
+              app: true,
+              result: 'unknown',
+              reported: true,
+              issue: 'event after the archive notice',
+            }
+          : { record, app: true, result: 'unknown', reported: false };
       case 'event': {
         const afterArchive =
           this.archived && !this.isArchiveRunEnd(record.event);
@@ -490,6 +500,10 @@ export class TimelineBuilder {
     }
     const item = this.get(key) as CardItem;
     if (isFinalCard(item.content)) return skipped('card is in a final state');
+    // The kind picks the renderer and the shape of `data`; content of another
+    // kind would be drawn by the wrong renderer (§5.7).
+    if (event.activityType !== item.activityType)
+      return skipped('card kind changed');
     this.replace(key, { ...item, view, content: event.content });
     return item.content.state === 'open' && event.content.state === 'open'
       ? reportedApply('second open snapshot')
@@ -518,9 +532,17 @@ export class TimelineBuilder {
         return APPLIED;
       }
       case 'chat-kit.conversation_archived':
+        // The first notice fixes which run's terminal event is expected; a
+        // later one must not move it (§5.7).
+        if (this.archived) return skipped('conversation already archived');
         this.archived = true;
         this.archiveRunId = this.openRunId;
-        return APPLIED;
+        // CONTRACT.md §5.4 rule 13: the archive closes every item first.
+        if (this.openItems.size === 0) return APPLIED;
+        // Items opened outside a run wait for the next RUN_STARTED, and none
+        // follows an archive, so the notice closes them itself (§5.7).
+        if (this.openRunId === undefined) this.closeOpenItems(() => true);
+        return reportedApply('archive notice while items are open');
       case undefined:
         // CONTRACT.md §5.6 rule 22: app events stay outside open messages.
         return this.openMessages > 0

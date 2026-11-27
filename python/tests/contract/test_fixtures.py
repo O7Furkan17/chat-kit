@@ -1,10 +1,12 @@
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
+from contract_schema import CONTRACT_DIR, schema_validator
 from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 from pydantic import ValidationError
@@ -24,6 +26,7 @@ from chat_kit.contract import (
     RunFinished,
     RunInfo,
     RunStarted,
+    ServerSource,
     TextMessageContent,
     TextMessageEnd,
     TextMessageStart,
@@ -36,7 +39,6 @@ from chat_kit.contract import (
 )
 from chat_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
 
-CONTRACT_DIR = Path(__file__).resolve().parents[3] / "contract"
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 VALID_FILES = sorted((FIXTURES_DIR / "valid").glob(f"*{VALID_SUFFIX}"))
 INVALID_FILES = sorted((FIXTURES_DIR / "invalid").glob(f"*{INVALID_SUFFIX}"))
@@ -59,15 +61,7 @@ AG_UI_EVENT: Validator = Draft202012Validator(
     _load(CONTRACT_DIR / "vendor/ag-ui/schema.json")
 )
 
-_contract = _load(CONTRACT_DIR / "schema/contract.schema.json")
-CONTRACT_RECORD: Validator = Draft202012Validator(
-    {
-        "$schema": _contract["$schema"],
-        "$id": _contract["$id"],
-        "$defs": _contract["$defs"],
-        "$ref": "#/$defs/EventRecord",
-    }
-)
+CONTRACT_RECORD = schema_validator("EventRecord")
 
 
 @pytest.mark.parametrize("path", _by_name(VALID_FILES))
@@ -96,6 +90,84 @@ def test_valid_fixture_is_one_well_ordered_stream(path: Path) -> None:
     records = [EventRecord.model_validate_json(line) for line in _lines(path)]
 
     _check_stream(records)
+
+
+_Log = list[dict[str, Any]]
+
+
+def _swap_dequeues(log: _Log) -> None:
+    log[19]["event"], log[20]["event"] = log[20]["event"], log[19]["event"]
+
+
+def _dequeue_in_own_append(log: _Log) -> None:
+    log[19]["event"]["timestamp"] -= 50
+
+
+def _dequeue_cancelled(log: _Log) -> None:
+    log[19]["event"]["value"]["reason"] = "cancelled"
+
+
+def _close_before_dequeue(log: _Log) -> None:
+    events = [record["event"] for record in log[19:23]]
+    for record, event in zip(log[19:23], events[2:] + events[:2], strict=True):
+        record["event"] = event
+
+
+def _finish_with(outcome: str) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[-1]["event"]["outcome"]["type"] = outcome
+
+    return edit
+
+
+# Each breaks one rule-13 check of the walker in a valid archive log, so the
+# check is shown to fail; the valid logs only show that it passes.
+_BROKEN_ARCHIVES = {
+    "dequeue-out-of-order": (
+        "archive-while-busy",
+        _swap_dequeues,
+        "archive dequeues out of queue order",
+    ),
+    "dequeue-in-its-own-append": (
+        "archive-while-busy",
+        _dequeue_in_own_append,
+        "an archived dequeue without conversation_archived in its append",
+    ),
+    "dequeue-for-another-reason": (
+        "archive-while-busy",
+        _dequeue_cancelled,
+        "the archive append dequeues a turn for another reason",
+    ),
+    "close-before-dequeue": (
+        "archive-while-busy",
+        _close_before_dequeue,
+        "the archive append closes an item before it dequeues a turn",
+    ),
+    "busy-archive-succeeds": (
+        "archive-while-busy",
+        _finish_with("success"),
+        "an idle archive succeeds and a busy archive is cancelled",
+    ),
+    "idle-archive-cancelled": (
+        "archive-while-idle",
+        _finish_with("cancelled"),
+        "an idle archive succeeds and a busy archive is cancelled",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", _BROKEN_ARCHIVES)
+def test_stream_check_refuses_a_broken_archive(case: str) -> None:
+    name, edit, message = _BROKEN_ARCHIVES[case]
+    log = [
+        json.loads(line)
+        for line in _lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
+    ]
+    edit(log)
+    records = [EventRecord.model_validate_json(json.dumps(record)) for record in log]
+
+    with pytest.raises(pytest.fail.Exception, match=re.escape(message)):
+        _check_stream(records)
 
 
 @pytest.mark.parametrize("path", _by_name(INVALID_FILES))
@@ -169,6 +241,24 @@ def _dequeued(event: Custom) -> TurnDequeuedValue:
 
 def _same_append(first: EventRecord, second: EventRecord | None) -> bool:
     return second is not None and second.event.timestamp == first.event.timestamp
+
+
+def _start_of_append(stream: _Stream, index: int) -> list[EventRecord]:
+    # The records written before `index` in the same append, in log order.
+    start = index
+    while start > 0 and _same_append(stream.records[index], stream.records[start - 1]):
+        start -= 1
+    return stream.records[start:index]
+
+
+def _rest_of_append(stream: _Stream, index: int) -> list[EventRecord]:
+    # The records written after `index` in the same append.
+    end = index + 1
+    while end < len(stream.records) and _same_append(
+        stream.records[index], stream.records[end]
+    ):
+        end += 1
+    return stream.records[index + 1 : end]
 
 
 def _check_stream(records: list[EventRecord]) -> None:
@@ -439,6 +529,23 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
         return
     if event.name == TURN_DEQUEUED:
         value = _dequeued(event)
+        if value.reason == "archived":
+            # Rule 13: an archive dequeues every queued turn, oldest first, in
+            # the append that writes conversation_archived.
+            _require(
+                bool(stream.queue) and stream.queue[0].turn_id == value.turn_id,
+                record,
+                "archive dequeues out of queue order",
+            )
+            _require(
+                any(
+                    isinstance(later.event, Custom)
+                    and later.event.name == CONVERSATION_ARCHIVED
+                    for later in _rest_of_append(stream, index)
+                ),
+                record,
+                "an archived dequeue without conversation_archived in its append",
+            )
         remaining = [other for other in stream.queue if other.turn_id != value.turn_id]
         _require(
             len(remaining) < len(stream.queue),
@@ -463,4 +570,40 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
             and index + 2 == len(stream.records),
             record,
             "conversation_archived must be the log's last item",
+        )
+        _require(
+            all(
+                _dequeued(earlier.event).reason == "archived"
+                for earlier in _start_of_append(stream, index)
+                if isinstance(earlier.event, Custom)
+                and earlier.event.name == TURN_DEQUEUED
+            ),
+            record,
+            "the archive append dequeues a turn for another reason",
+        )
+        # Rule 13: (1) the dequeues, then (2) the closing records.
+        kinds = [
+            isinstance(earlier.event, Custom) and earlier.event.name == TURN_DEQUEUED
+            for earlier in _start_of_append(stream, index)
+        ]
+        _require(
+            kinds == sorted(kinds, reverse=True),
+            record,
+            "the archive append closes an item before it dequeues a turn",
+        )
+        # Rule 13: with no run open, the archive writes its own server run,
+        # which succeeds; an archive that closes a running turn cancels it.
+        previous = stream.at(index - 1)
+        idle = (
+            previous is not None
+            and _same_append(previous, record)
+            and isinstance(previous.event, RunStarted)
+            and isinstance(previous.event.metadata.chat_kit, ServerSource)
+        )
+        assert following is not None
+        assert isinstance(following.event, RunFinished)
+        _require(
+            following.event.outcome.type == ("success" if idle else "cancelled"),
+            following,
+            "an idle archive succeeds and a busy archive is cancelled",
         )
