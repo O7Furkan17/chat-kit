@@ -52,6 +52,9 @@ Python, from `python/`:
 - Pull requests are squash-merged, so the pull request title becomes the commit
   message.
 - `main` only moves forward to a commit already on `dev`. History stays linear.
+- A pull request from a branch of this repository gets one automatic review
+  from Claude when it is opened or marked ready for review. A maintainer
+  decides which of its comments to act on.
 
 ## Commit messages
 
