@@ -39,7 +39,7 @@ its own earlier output.
 | `queued-then-dequeued` | A queued typed turn is cancelled before it starts: turn_dequeued with reason cancelled, and the turn never gets a RUN_STARTED. |
 | `cancel-mid-message` | A running turn is cancelled with an assistant message and a tool call open. One append closes both, writes RUN_FINISHED with outcome cancelled and starts the queued turn. |
 | `archive-while-busy` | Archive while a turn runs with open items and two turns wait, one of them a card answer. One append dequeues both, closes the open items, writes conversation_archived and ends the run as cancelled. |
-| `archive-while-idle` | Archive while no run is open: a short server run holds the conversation_archived notice, the last record of the log. |
+| `archive-while-idle` | Archive while no run is open: a short server run holds the conversation_archived notice, and its RUN_FINISHED ends the log. |
 | `run-error-turn-lost` | The worker dies mid-reply. Recovery writes, in one append, the closing records, RUN_ERROR turn_lost marked retryable, and the RUN_STARTED of the queued intent turn. |
 | `turn-timeout` | A turn runs past its time limit: the open tool call is closed, then RUN_ERROR turn_timeout ends the run. |
 | `server-run-custom` | A server-initiated run waits behind a user turn without any record, starts in the same append as that turn's RUN_FINISHED, and carries an app CUSTOM event. |
@@ -99,3 +99,22 @@ The rules are CONTRACT.md §2.6, §5.7 and §8.6.
 | `dequeued-turn-starts` | A RUN_STARTED for a turn that turn_dequeued removed is applied and reported: the turn runs after all. A RUN_STARTED for a turn that already started is skipped (§5.7). |
 | `queue-and-archive-rules` | An app CUSTOM inside an open message is applied and reported; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7). |
 | `run-error-retryable-defaults` | RUN_ERROR draws an error line. Without retryable, the library codes default to true and app codes to false; an explicit value always wins (§9.3). |
+
+## stream/
+
+Each `<name>.json` file holds the text of an SSE response as
+`chunks`, cut where a network might cut it, and the `frames` a reader
+finds in it, in order. A frame gives its `data`, its `id` when the frame
+has one (an `id:` line that contains NUL is ignored), and
+`seq`: the `seq` of the record, or `null` when the frame is a protocol
+error. Frames a reader ignores are not listed. The expected frames are
+written by hand in `stream_fixtures.py`. The rules are CONTRACT.md §8.3.
+
+| Fixture | Rules shown |
+| --- | --- |
+| `record-frames` | The frames a server writes: an optional retry line, one frame per record with id and data, and keepalive comments. Lines end with LF. |
+| `line-endings` | CR, LF and CRLF all end a line, also mixed in one frame. A CRLF cut between two chunks is one line end, and a byte order mark before the first field is dropped. |
+| `split-chunks` | Chunks end anywhere: inside a field name, inside the data and between the two line ends that close a frame. A frame that the stream cuts off is dropped. |
+| `field-rules` | Fields come in any order. Several data lines are joined with LF. One space after the colon is dropped, and only one. Comment lines and unknown fields are ignored, and a block without data is not a frame. |
+| `frames-that-are-not-records` | A frame with an event name other than message is ignored. A frame without an id, or with an id that is not a seq, is a protocol error: zero, a leading zero, a sign, a fraction, a word, a number above 2^53 - 1, or an id with a NUL, which is no id at all. The id of an earlier frame is never reused. A frame with a usable id and data that is not JSON keeps its seq. |
+| `field-edge-cases` | An event line with an empty name means message. A data line without a colon adds an empty line to the data. Of two id lines the last one counts, unless it contains a NUL and is ignored. An id line with an empty value is an id that is not a seq. |

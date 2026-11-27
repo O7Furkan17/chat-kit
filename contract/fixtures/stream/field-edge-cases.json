@@ -1,0 +1,37 @@
+{
+  "description": "An event line with an empty name means message. A data line without a colon adds an empty line to the data. Of two id lines the last one counts, unless it contains a NUL and is ignored. An id line with an empty value is an id that is not a seq.",
+  "chunks": [
+    "event:\nid: 1\ndata: {\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}\n\n",
+    "id: 2\ndata\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 9\nid: 3\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id:\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 4\nid: 7\u0000\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n\n"
+  ],
+  "frames": [
+    {
+      "id": "1",
+      "data": "{\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}",
+      "seq": 1
+    },
+    {
+      "id": "2",
+      "data": "\n{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": 2
+    },
+    {
+      "id": "3",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": 3
+    },
+    {
+      "id": "",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "4",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 4
+    }
+  ]
+}

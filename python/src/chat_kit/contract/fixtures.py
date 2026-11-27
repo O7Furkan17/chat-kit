@@ -68,6 +68,7 @@ from chat_kit.contract.runs import (
     ServerSource,
     TextSource,
 )
+from chat_kit.contract.stream_fixtures import STREAM_SUFFIX, STREAMS, render_stream
 from chat_kit.contract.wire import TURN_TEXT_MAX_CHARS
 
 DEFAULT_DIR: Final = Path(__file__).resolve().parents[4] / "contract" / "fixtures"
@@ -556,7 +557,7 @@ def _(log: _Log) -> None:
 @_valid(
     "archive-while-idle",
     "Archive while no run is open: a short server run holds the "
-    "conversation_archived notice, the last record of the log.",
+    "conversation_archived notice, and its RUN_FINISHED ends the log.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Hello!"))
@@ -911,6 +912,20 @@ def _render_readme() -> str:
             f"| `{name}` | {description} |"
             for name, description in describe_tolerance()
         ),
+        "",
+        "## stream/",
+        "",
+        f"Each `<name>{STREAM_SUFFIX}` file holds the text of an SSE response as",
+        "`chunks`, cut where a network might cut it, and the `frames` a reader",
+        "finds in it, in order. A frame gives its `data`, its `id` when the frame",
+        "has one (an `id:` line that contains NUL is ignored), and",
+        "`seq`: the `seq` of the record, or `null` when the frame is a protocol",
+        "error. Frames a reader ignores are not listed. The expected frames are",
+        "written by hand in `stream_fixtures.py`. The rules are CONTRACT.md §8.3.",
+        "",
+        "| Fixture | Rules shown |",
+        "| --- | --- |",
+        *(f"| `{name}` | {stream.description} |" for name, stream in STREAMS.items()),
     ]
     return "\n".join(lines) + "\n"
 
@@ -932,6 +947,8 @@ def render_fixtures() -> dict[str, str]:
         files[f"tolerance/{name}{TOLERANCE_SUFFIX}"] = render_tolerance(build)
     for name, invalid in _INVALID.items():
         files[f"invalid/{name}{INVALID_SUFFIX}"] = _render_invalid(invalid)
+    for name, stream in STREAMS.items():
+        files[f"stream/{name}{STREAM_SUFFIX}"] = render_stream(stream)
     return files
 
 
@@ -943,6 +960,7 @@ def _recorded_files(directory: Path) -> set[str]:
         ("valid", f"*{TIMELINE_SUFFIX}"),
         ("invalid", f"*{INVALID_SUFFIX}"),
         ("tolerance", f"*{TOLERANCE_SUFFIX}"),
+        ("stream", f"*{STREAM_SUFFIX}"),
     ]
     found = {
         path.relative_to(directory).as_posix()

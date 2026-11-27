@@ -1,0 +1,23 @@
+{
+  "description": "Chunks end anywhere: inside a field name, inside the data and between the two line ends that close a frame. A frame that the stream cuts off is dropped.",
+  "chunks": [
+    "i",
+    "d: 7\nda",
+    "ta: {\"type\":\"TEXT_MESSAGE_CONTENT\"",
+    ",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n",
+    "\n",
+    "id: 8\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n\nid: 9\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n"
+  ],
+  "frames": [
+    {
+      "id": "7",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": 7
+    },
+    {
+      "id": "8",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 8
+    }
+  ]
+}

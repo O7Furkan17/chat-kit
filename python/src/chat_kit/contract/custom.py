@@ -19,7 +19,7 @@ TURN_DEQUEUED: Final = "chat-kit.turn_dequeued"
 """A queued turn was removed before it started."""
 
 CONVERSATION_ARCHIVED: Final = "chat-kit.conversation_archived"
-"""The conversation was archived; this is the last record of its log."""
+"""The conversation was archived; only its run's terminal event follows."""
 
 
 class TurnQueuedValue(WireModel):
