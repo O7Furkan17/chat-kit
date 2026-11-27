@@ -1,0 +1,176 @@
+{
+  "description": "A record at or below the cursor is a duplicate and is dropped; a record past cursor + 1 is a gap and is not applied until the records between arrive (§8.6). Neither is reported.",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "duplicate",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "duplicate",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "One "
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Three"
+        }
+      },
+      "result": "gap",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Two "
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Three"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "One Two Three",
+        "state": "done",
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 7
+  }
+}

@@ -1,0 +1,196 @@
+{
+  "description": "A RUN_STARTED for a turn that turn_dequeued removed is applied and reported: the turn runs after all. A RUN_STARTED for a turn that already started is skipped (§5.7).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_queued",
+          "value": {
+            "turnId": "t2",
+            "info": {
+              "source": "text",
+              "clientTurnId": "k2"
+            },
+            "text": "Later"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_dequeued",
+          "value": {
+            "turnId": "t2",
+            "reason": "cancelled"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t2",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k2"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "role": "user"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "delta": "Later"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "u2"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t2",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "u2",
+        "role": "user",
+        "text": "Later",
+        "state": "done",
+        "turnId": "t2"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded",
+      "t2": "succeeded"
+    },
+    "archived": false,
+    "cursor": 10
+  }
+}

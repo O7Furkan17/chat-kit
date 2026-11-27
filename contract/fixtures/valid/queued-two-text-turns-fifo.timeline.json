@@ -1,0 +1,159 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 7,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Check the first page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the first page…",
+            "state": "running",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Also check the second page."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "Then compare them."
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued",
+          "t3": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 7
+      }
+    },
+    {
+      "afterSeq": 14,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Check the first page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the first page…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The first page lists five steps.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "Then compare them."
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "running",
+          "t3": "queued"
+        },
+        "openRunId": "t2",
+        "archived": false,
+        "cursor": 14
+      }
+    },
+    {
+      "afterSeq": 29,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Check the first page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the first page…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The first page lists five steps.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Also check the second page.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The second page lists three steps.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "Then compare them.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "message",
+            "id": "a3",
+            "role": "assistant",
+            "text": "The second page leaves out the setup steps.",
+            "state": "done",
+            "turnId": "t3"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded",
+          "t3": "succeeded"
+        },
+        "archived": false,
+        "cursor": 29
+      }
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 19,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections: setup, usage and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm",
+            "view": "summary",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "yes",
+              "summary": "Summary saved."
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Now list the action items.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The action items are ",
+            "state": "streaming",
+            "turnId": "t2"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Searching the page…",
+            "state": "running",
+            "turnId": "t2"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "And who owns them?"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "running",
+          "t3": "queued",
+          "t4": "queued"
+        },
+        "openRunId": "t2",
+        "archived": false,
+        "cursor": 19
+      }
+    },
+    {
+      "afterSeq": 26,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page has three sections: setup, usage and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm",
+            "view": "summary",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "yes",
+              "summary": "Summary saved."
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Now list the action items.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The action items are ",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Searching the page…",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "cancelled",
+          "t3": "cancelled",
+          "t4": "cancelled"
+        },
+        "archived": true,
+        "cursor": 26
+      }
+    }
+  ]
+}

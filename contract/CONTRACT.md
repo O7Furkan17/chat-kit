@@ -129,7 +129,7 @@ value.
 | CUSTOM `name`    | `CUSTOM.name`                                                                  | Pass to the app's event callback; never draw.                                                  |
 | Card kind        | `ACTIVITY_SNAPSHOT.activityType`                                               | The app's fallback renderer, or nothing. The summary line is still drawn (§6.5).               |
 | Card action role | `content.actions[].role`                                                       | Treat as `secondary`.                                                                          |
-| Card state       | `content.state`                                                                | Keep the item at its position with view `hidden`; it cannot be answered.                       |
+| Card state       | `content.state`                                                                | Keep the item at its position with view `hidden` and only its `state`; it cannot be answered.  |
 | Run source       | `metadata["chat-kit"].source` on `RUN_STARTED`, `info.source` in `turn_queued` | Treat as `server`: no chip, no pending item. Use `clientTurnId` if it is present and a string. |
 | Run outcome      | `RUN_FINISHED.outcome.type`                                                    | The run ended; the turn status is `succeeded`.                                                 |
 | Dequeue reason   | `turn_dequeued.reason`                                                         | Treat as `cancelled`.                                                                          |
@@ -270,7 +270,8 @@ AG-UI's [processing model][ag-ui-processing].
   present with the right JSON type (string, integer, boolean, object, array),
   recursively for nested known shapes; closed-set values are known; a
   `chat-kit.*` CUSTOM `value` matches its typed shape (§4.2). Readers do not
-  check patterns and lengths.
+  check patterns and lengths. An optional field with the wrong JSON type is
+  treated as absent; a nested shape that is present is checked like any other.
 - Timeline logic only ever sees decoded events. The generated TypeScript types
   describe what the writer sends; the decoder is the reader.
 
@@ -701,20 +702,32 @@ responses use the same five values:
 ### 5.7 Reader rules
 
 Readers apply these when a structurally valid event breaks a lifecycle rule.
-They also cover readers that start partway through a log. Each case except "no
-run open" reports `invalid_event`.
+They also cover readers that start partway through a log. Each case reports
+`invalid_event`, except the first row: an event while no run is open.
 
-| Situation                                                 | Reader action                                                           |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Event while no run is open                                | Apply it with `turnId` undefined.                                       |
-| `RUN_STARTED` while a run is open                         | Close the previous run as `failed`, closing its open items; then apply. |
-| `RUN_FINISHED` / `RUN_ERROR` with no open run             | Ignore it.                                                              |
-| Terminal event with items still open                      | Close them, as AG-UI does.                                              |
-| `TEXT_MESSAGE_CONTENT` / `END` for an unknown `messageId` | Drop it.                                                                |
-| `TOOL_CALL_END` / `RESULT` without a `START`              | Drop it.                                                                |
-| Non-`open` snapshot for an unknown card                   | Create the card item at this position in that state.                    |
-| Snapshot after a final state                              | Skip it.                                                                |
-| A `messageId` reused for another item kind                | Skip the event.                                                         |
+| Situation                                                                                      | Reader action                                                                          |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Event while no run is open                                                                     | Apply it with `turnId` undefined. The next `RUN_STARTED` closes any item it left open. |
+| `RUN_STARTED` while a run is open                                                              | Close the previous run as `failed`, closing its open items; then apply.                |
+| `RUN_FINISHED` / `RUN_ERROR` with no open run                                                  | Ignore it.                                                                             |
+| Terminal event with items still open                                                           | Close them, as AG-UI does.                                                             |
+| `TEXT_MESSAGE_CONTENT` / `END` for an unknown `messageId`                                      | Drop it.                                                                               |
+| `TOOL_CALL_END` / `RESULT` without a `START`                                                   | Drop it.                                                                               |
+| Non-`open` snapshot for an unknown card                                                        | Create the card item at this position in that state.                                   |
+| Snapshot after a final state                                                                   | Skip it.                                                                               |
+| A `messageId` reused for another item kind                                                     | Skip the event.                                                                        |
+| `RUN_STARTED` for a turn that already started                                                  | Skip it.                                                                               |
+| `RUN_STARTED` for a turn that `turn_dequeued` removed                                          | Apply it.                                                                              |
+| `RUN_FINISHED` whose `runId` is not the open run                                               | Ignore it.                                                                             |
+| `TEXT_MESSAGE_START` or `TOOL_CALL_START` for an id already started                            | Skip it.                                                                               |
+| `TEXT_MESSAGE_CONTENT` / `END` for a closed message                                            | Drop it.                                                                               |
+| `TOOL_CALL_END` for a closed call; `TOOL_CALL_RESULT` before the call's `END` or a second time | Drop it.                                                                               |
+| A text message starts while another is open                                                    | Apply it; both stay open.                                                              |
+| A second `open` snapshot for an open card                                                      | Update the card in place.                                                              |
+| An app CUSTOM between a message's `START` and `END`                                            | Apply it.                                                                              |
+| `turn_queued` for a turn already known                                                         | Skip it.                                                                               |
+| `turn_dequeued` for a turn that is not queued                                                  | Skip it.                                                                               |
+| An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it.                                                                              |
 
 ### 5.8 Timeline ordering
 
@@ -1325,12 +1338,14 @@ A client never applies a record over a gap.
 
 ### 9.3 `RUN_ERROR` codes
 
-| Code           | Default `retryable` | Meaning                                           |
-| -------------- | ------------------- | ------------------------------------------------- |
-| `turn_failed`  | true                | The handler or the model failed. Generic default. |
-| `turn_lost`    | true                | The worker died; recovery wrote this (rule 11).   |
-| `turn_timeout` | true                | The turn exceeded `turnMaxSeconds`.               |
-| app codes      | per app             | Open set; the client shows `message`.             |
+| Code           | Default `retryable`                 | Meaning                                           |
+| -------------- | ----------------------------------- | ------------------------------------------------- |
+| `turn_failed`  | true                                | The handler or the model failed. Generic default. |
+| `turn_lost`    | true                                | The worker died; recovery wrote this (rule 11).   |
+| `turn_timeout` | true                                | The turn exceeded `turnMaxSeconds`.               |
+| app codes      | set by the app; `false` when absent | Open set; the client shows `message`.             |
+
+When `RUN_ERROR` carries no `retryable`, a reader uses the default above.
 
 A retry is always a **new** turn with a new `clientTurnId`. The server never
 re-runs a turn by itself.
@@ -1369,24 +1384,38 @@ lists every fixture and the rule it shows.
   `contract.schema.json` rejects it too. When it is false, the record breaks
   only a rule the schema does not carry (§6.2, §4.2), so the schema accepts
   it; both test suites check the schema verdict in both directions.
+- **`valid/<name>.timeline.json`**: the timeline of §5.9 that a reader holds
+  after chosen records of the log `<name>`, as `checkpoints` of
+  `{afterSeq, timeline}`; the last one is the end of the log. A reader applies
+  every valid log without skipping or reporting a record, and matches every
+  checkpoint.
+- **`tolerance/<name>.json`**: raw `steps`, some broken, that a reader applies
+  in order. Each step states the record's `result` (`applied`, `skipped`,
+  `duplicate`, `gap`, `invalid` or `unknown`), whether it reports
+  `invalid_event` (`reported`) and whether the app's event callback receives
+  the event (`app`); `timeline` is the end state. They pin the rules of §2.6,
+  §5.7 and §8.6. The models reject every record a step marks `invalid` or `unknown`.
 
-The tests that replay them are in `python/tests/contract/` and
+The expected timelines are written by hand in
+`python/src/chat_kit/contract/reader_fixtures.py`, not produced by a reader.
+The tests that replay the fixtures are in `python/tests/contract/` and
 `typescript/core/tests/contract/`.
 
 ---
 
 ## 11. Departures from AG-UI
 
-| Topic                      | AG-UI                                                          | chat-kit                                                                       |
-| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Transport                  | One `POST RunAgentInput` → one SSE stream per run, no resume   | `POST` routes answer `202`; one resumable per-conversation stream plus polling |
-| Run input                  | `RunAgentInput` with messages, tools, state                    | Turn routes with `text`, `intent` or card answer; history lives on the server  |
-| `toolCallName`             | A dispatchable tool name                                       | A human status label; the internal tool name never leaves the server           |
-| Tool arguments and results | `TOOL_CALL_ARGS`, result content                               | Not sent; `TOOL_CALL_RESULT.content` is always `""`                            |
-| Required fields            | `timestamp`, `RUN_ERROR.code`, `RUN_FINISHED.outcome` optional | Always sent                                                                    |
-| `protocolVersion`          | On `RUN_STARTED`                                               | Not sent                                                                       |
-| Activities                 | Snapshots and JSON Patch deltas                                | Snapshots only                                                                 |
-| Interrupts                 | Pause a run until resumed                                      | Not used; cards are activities that outlive runs                               |
+| Topic                      | AG-UI                                                          | chat-kit                                                                                                          |
+| -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Transport                  | One `POST RunAgentInput` → one SSE stream per run, no resume   | `POST` routes answer `202`; one resumable per-conversation stream plus polling                                    |
+| Run input                  | `RunAgentInput` with messages, tools, state                    | Turn routes with `text`, `intent` or card answer; history lives on the server                                     |
+| `toolCallName`             | A dispatchable tool name                                       | A human status label; the internal tool name never leaves the server                                              |
+| Tool arguments and results | `TOOL_CALL_ARGS`, result content                               | Not sent; `TOOL_CALL_RESULT.content` is always `""`                                                               |
+| Required fields            | `timestamp`, `RUN_ERROR.code`, `RUN_FINISHED.outcome` optional | Always sent                                                                                                       |
+| `protocolVersion`          | On `RUN_STARTED`                                               | Not sent                                                                                                          |
+| Activities                 | Snapshots and JSON Patch deltas                                | Snapshots only                                                                                                    |
+| Interrupts                 | Pause a run until resumed                                      | Not used; cards are activities that outlive runs                                                                  |
+| Late `RUN_ERROR`           | After `RUN_FINISHED`, marks the finished run as failed         | Never sent. It carries no run id, so a reader ends the open run with it and ignores it when no run is open (§5.7) |
 
 ---
 

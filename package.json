@@ -15,7 +15,8 @@
     "test": "vitest run",
     "publint": "pnpm --recursive --filter \"./typescript/*\" run publint",
     "contract:generate": "uv --directory python run python -m chat_kit.contract.export && uv --directory python run python -m chat_kit.contract.fixtures && node scripts/generate-contract-types.js",
-    "contract:check": "uv --directory python run python -m chat_kit.contract.export --check && uv --directory python run python -m chat_kit.contract.fixtures --check && node scripts/generate-contract-types.js --check"
+    "contract:check": "uv --directory python run python -m chat_kit.contract.export --check && uv --directory python run python -m chat_kit.contract.fixtures --check && node scripts/generate-contract-types.js --check",
+    "bench": "pnpm --filter @chat-kit/core run build && node scripts/bench-core.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

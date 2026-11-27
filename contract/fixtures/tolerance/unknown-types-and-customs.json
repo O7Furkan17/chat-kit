@@ -1,0 +1,164 @@
+{
+  "description": "Unknown event types advance the cursor, draw nothing and reach the app; so do CUSTOM events with an unknown chat-kit name or an app name (§1.4).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "REASONING_START",
+          "timestamp": 1764000000000,
+          "messageId": "rs1"
+        }
+      },
+      "result": "unknown",
+      "reported": false,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "STATE_DELTA",
+          "timestamp": 1764000000000,
+          "delta": [
+            {
+              "op": "add",
+              "path": "/a",
+              "value": 1
+            }
+          ]
+        }
+      },
+      "result": "unknown",
+      "reported": false,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.future",
+          "value": {
+            "a": 1
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "acme.cart_updated",
+          "value": {
+            "items": 2
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Done."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "Done.",
+        "state": "done",
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 9
+  }
+}

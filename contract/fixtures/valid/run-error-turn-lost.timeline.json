@@ -1,0 +1,91 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 7,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Explain the setup steps.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "First, install ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "intent",
+            "intent": "summarize_page",
+            "label": "Summarize this page"
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 7
+      }
+    },
+    {
+      "afterSeq": 14,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Explain the setup steps.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "First, install ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_lost",
+            "message": "The reply stopped unexpectedly. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "intent",
+            "turnId": "t2",
+            "intent": "summarize_page",
+            "label": "Summarize this page"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The page has three sections.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 14
+      }
+    }
+  ]
+}

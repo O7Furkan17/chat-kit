@@ -52,6 +52,15 @@ from chat_kit.contract.events import (
     ToolCallResult,
     ToolCallStart,
 )
+from chat_kit.contract.reader_fixtures import (
+    TIMELINE_SUFFIX,
+    TIMELINES,
+    TOLERANCE,
+    TOLERANCE_SUFFIX,
+    describe_tolerance,
+    render_timeline,
+    render_tolerance,
+)
 from chat_kit.contract.runs import (
     CardSource,
     IntentSource,
@@ -860,6 +869,13 @@ def _render_readme() -> str:
         "What a scenario shows beyond those rules, such as a card answer that",
         "carries a summary, is checked only by reviewing the fixture's diff.",
         "",
+        f"Each log has a `<name>{TIMELINE_SUFFIX}` file next to it. It holds the",
+        "timeline (CONTRACT.md §5.9) a reader must hold after chosen records of",
+        "the log, as `checkpoints` of `{afterSeq, timeline}`. The last checkpoint",
+        "is the end of the log. These expectations are written by hand in",
+        "`reader_fixtures.py`, so a reader is checked against them, not against",
+        "its own earlier output.",
+        "",
         "| Fixture | Scenario |",
         "| --- | --- |",
         *(f"| `{name}` | {valid.description} |" for name, valid in _VALID.items()),
@@ -878,6 +894,23 @@ def _render_readme() -> str:
             f"| `{name}` | {invalid.description} |"
             for name, invalid in _INVALID.items()
         ),
+        "",
+        "## tolerance/",
+        "",
+        f"Each `<name>{TOLERANCE_SUFFIX}` file holds raw `steps` that a reader",
+        "receives in order, some of them broken. Each step gives the `record`, the",
+        "`result` a reader reaches (`applied`, `skipped`, `duplicate`, `gap`,",
+        "`invalid` or `unknown`), whether it reports `invalid_event`",
+        "(`reported`) and whether the app's event callback receives the event",
+        "(`app`). `timeline` is what the reader holds after the last step.",
+        "The rules are CONTRACT.md §2.6, §5.7 and §8.6.",
+        "",
+        "| Fixture | Rules shown |",
+        "| --- | --- |",
+        *(
+            f"| `{name}` | {description} |"
+            for name, description in describe_tolerance()
+        ),
     ]
     return "\n".join(lines) + "\n"
 
@@ -889,9 +922,14 @@ def render_fixtures() -> dict[str, str]:
         The content of each file, keyed by its path relative to the fixtures
         directory, with `/` as the separator.
     """
+    if TIMELINES.keys() != _VALID.keys():
+        raise ValueError("every valid log needs its expected timelines, and only those")
     files = {"README.md": _render_readme()}
     for name, valid in _VALID.items():
         files[f"valid/{name}{VALID_SUFFIX}"] = _render_valid(valid.build)
+        files[f"valid/{name}{TIMELINE_SUFFIX}"] = render_timeline(TIMELINES[name])
+    for name, build in TOLERANCE.items():
+        files[f"tolerance/{name}{TOLERANCE_SUFFIX}"] = render_tolerance(build)
     for name, invalid in _INVALID.items():
         files[f"invalid/{name}{INVALID_SUFFIX}"] = _render_invalid(invalid)
     return files
@@ -900,7 +938,12 @@ def render_fixtures() -> dict[str, str]:
 def _recorded_files(directory: Path) -> set[str]:
     # Only files matching the recorder's suffixes count, so a file the
     # recorder does not own is never reported or deleted.
-    owned = [("valid", f"*{VALID_SUFFIX}"), ("invalid", f"*{INVALID_SUFFIX}")]
+    owned = [
+        ("valid", f"*{VALID_SUFFIX}"),
+        ("valid", f"*{TIMELINE_SUFFIX}"),
+        ("invalid", f"*{INVALID_SUFFIX}"),
+        ("tolerance", f"*{TOLERANCE_SUFFIX}"),
+    ]
     found = {
         path.relative_to(directory).as_posix()
         for folder, pattern in owned

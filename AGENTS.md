@@ -42,3 +42,16 @@ cd python && uv run ruff format --check && uv run ruff check && uv run pyright &
   only tests that protect user-visible behaviour or the contract.
 - Pull request titles follow Conventional Commits with one of the scopes listed
   in CONTRIBUTING.md.
+
+## Method
+
+- Check before you rely on it. Read the installed version's types, README or
+  changelog before you use a dependency's API, and prefer something the pinned
+  runtimes already provide over new code or a new dependency.
+- Contract first. A behaviour the contract does not state is decided in
+  `contract/CONTRACT.md` and pinned by a fixture in the same change. Expected
+  reader results in fixtures are written by hand, never produced by a reader.
+- Prove each new test. Break the rule it protects once and watch the test
+  fail.
+- Write a code point in a pattern as an escape (`\u00A0`), never as the
+  invisible character itself.
