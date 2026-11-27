@@ -1,8 +1,8 @@
 """Request and response bodies of the HTTP routes."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from typing_extensions import TypeAliasType
 
 from chat_kit.contract.events import EventRecord
@@ -19,13 +19,17 @@ from chat_kit.contract.wire import (
     Scope,
     TurnText,
     Version,
+    WholeNumber,
     WireModel,
 )
 
-Seq = Annotated[int, Field(ge=0, le=MAX_SAFE_INTEGER)]
+Seq = Annotated[int, Field(ge=0, le=MAX_SAFE_INTEGER), WholeNumber]
 """A log position; 0 means the log is empty."""
 
-Limit = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]
+RecordSeq = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER), WholeNumber]
+"""The `seq` of a record, which starts at 1."""
+
+Limit = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER), WholeNumber]
 """A positive limit value published by the server."""
 
 TurnStatus = TypeAliasType(
@@ -77,9 +81,19 @@ class Conversation(WireModel):
     context: Opt[JsonObject] = None
     archived: bool
     last_seq: Seq
-    open_run_seq: Opt[Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]] = None
+    open_run_seq: Opt[RecordSeq] = None
     created_at: Ms
     last_active_at: Ms
+
+    @model_validator(mode="after")
+    def _check_order(self) -> Self:
+        # The schema cannot compare two fields; both rules follow from how the
+        # server derives these values (CONTRACT.md §7.1).
+        if self.open_run_seq is not None and self.open_run_seq > self.last_seq:
+            raise ValueError("openRunSeq is after lastSeq")
+        if self.last_active_at < self.created_at:
+            raise ValueError("lastActiveAt is before createdAt")
+        return self
 
 
 class ConversationList(WireModel):

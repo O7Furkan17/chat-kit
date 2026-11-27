@@ -5,13 +5,17 @@ export interface ContractVersion {
   readonly patch: number;
 }
 
-const VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+// At most 15 digits per part, so `Number` holds each part exactly and two
+// different versions never parse to the same numbers (CONTRACT.md §1.3).
+const VERSION =
+  /^(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})$/;
 
 /**
  * Parses a contract version string (CONTRACT.md §1.3).
  *
  * @param version - A string such as `0.1.0`.
- * @returns The parsed version, or undefined when the string is malformed.
+ * @returns The parsed version, or undefined when the string is malformed,
+ *   including a part longer than 15 digits.
  */
 export function parseContractVersion(
   version: string,

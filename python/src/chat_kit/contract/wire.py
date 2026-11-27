@@ -1,8 +1,10 @@
 """Base model and shared field types for everything on the wire."""
 
+import math
 from typing import Annotated, Any, Final, Literal, Self, TypeVar, cast, get_origin
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -53,7 +55,25 @@ Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
 ClientTurnId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
 """The idempotency key a client creates once per user action."""
 
-Ms = Annotated[int, Field(ge=0, le=MAX_SAFE_INTEGER)]
+
+def _whole_number_to_int(value: object) -> object:
+    # JSON does not tell `1` from `1.0` or `1e0`, and neither do JSON Schema's
+    # integer type and a JavaScript reader (CONTRACT.md §2.4). Strict mode
+    # would refuse the float, so a whole one becomes the int it stands for.
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+WholeNumber: Final = BeforeValidator(_whole_number_to_int)
+"""Metadata for every integer field: a JSON number with a whole value, such as
+`5.0`, counts as an integer.
+
+Write it after the field's `Field(ge=..., le=...)`: placed before, it hides the
+bounds from the generated schema.
+"""
+
+Ms = Annotated[int, Field(ge=0, le=MAX_SAFE_INTEGER), WholeNumber]
 """Milliseconds since the Unix epoch, UTC."""
 
 _NAME_PATTERN: Final = r"^[a-z][a-z0-9_.-]{0,63}$"
@@ -85,12 +105,48 @@ Scope = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")]
 
 Version = Annotated[
     str,
-    Field(pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"),
+    Field(
+        pattern=r"^(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})$"
+    ),
 ]
-"""A contract version string, MAJOR.MINOR.PATCH."""
+"""A contract version string, MAJOR.MINOR.PATCH.
 
-JsonObject = dict[str, JsonValue]
-"""An app-owned JSON object, opaque to the contract."""
+Each part has at most 15 digits, so a JavaScript reader holds it exactly.
+"""
+
+
+def _check_json_numbers(value: _T) -> _T:
+    # Pydantic validates JSON input to `JsonValue` without looking at numbers,
+    # so `NaN`, `Infinity` and an overflowing `1e400` would pass and later be
+    # written as null. A loop, not recursion, so deep values cannot exhaust
+    # the stack.
+    pending: list[object] = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            pending.extend(cast("dict[str, object]", item).values())
+        elif isinstance(item, list):
+            pending.extend(cast("list[object]", item))
+        elif isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("a JSON number must be finite")
+        elif (
+            isinstance(item, int | float)
+            and not isinstance(item, bool)
+            and item == int(item)
+            and abs(item) > MAX_SAFE_INTEGER
+        ):
+            # A whole number, written `5`, `5.0` or `5e0`, is an integer to a
+            # JSON Schema validator and to JavaScript; beyond 2^53 - 1 a
+            # JavaScript reader no longer holds it exactly.
+            raise ValueError("a whole JSON number must be within 2^53 - 1")
+    return value
+
+
+WireJson = Annotated[JsonValue, AfterValidator(_check_json_numbers)]
+"""App-owned JSON: any JSON value with finite numbers and safe integers."""
+
+JsonObject = Annotated[dict[str, JsonValue], AfterValidator(_check_json_numbers)]
+"""An app-owned JSON object, opaque to the contract. Numbers follow `WireJson`."""
 
 TURN_TEXT_MAX_CHARS: Final = 4000
 """The longest typed text a turn may carry, in code points."""
@@ -114,7 +170,9 @@ class WireModel(BaseModel):
     """Base of every wire model, in both directions.
 
     Models are closed (unknown fields are rejected), strict about JSON types,
-    use camelCase on the wire and snake_case in Python, and are immutable.
+    use camelCase on the wire and snake_case in Python, and are immutable. An
+    integer field still takes a whole number written `5.0`, as JSON Schema
+    does (`WholeNumber`).
 
     JSON input is wire input: `model_validate_json` accepts only the wire
     names, so it rejects a snake_case key exactly as the published schema

@@ -1,0 +1,16 @@
+{
+  "description": "An app CUSTOM value holds a whole number above 2^53 - 1.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "CUSTOM",
+      "timestamp": 1764000000000,
+      "name": "acme.report_ready",
+      "value": {
+        "reportId": "rep_17",
+        "pages": 9007199254740992
+      }
+    }
+  }
+}

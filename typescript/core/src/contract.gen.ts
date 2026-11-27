@@ -17,7 +17,7 @@ export type CardContent = OpenCard | AnsweredCard | ExpiredCard;
  */
 export type CardActionRole = 'primary' | 'secondary' | 'danger' | 'dismiss';
 /**
- * Any JSON value.
+ * Any JSON value. Numbers are finite; whole numbers lie between -(2^53 - 1) and 2^53 - 1.
  */
 export type JsonValue =
   | string

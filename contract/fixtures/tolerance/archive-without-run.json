@@ -1,0 +1,63 @@
+{
+  "description": "conversation_archived while no run is open and a tool call is open is applied and reported, and it closes the tool call itself, because no RUN_STARTED follows an archive. A terminal event after it finds no open run and is skipped (§5.7).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "TOOL_CALL_START",
+          "timestamp": 1764000000000,
+          "toolCallId": "x1",
+          "toolCallName": "Checking…"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.conversation_archived",
+          "value": {}
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "cancelled"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "tool",
+        "id": "x1",
+        "label": "Checking…",
+        "state": "done"
+      }
+    ],
+    "turns": {},
+    "archived": true,
+    "cursor": 3
+  }
+}

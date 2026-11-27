@@ -8,7 +8,7 @@
 import json
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, JsonValue, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 from typing_extensions import TypeAliasType
 
 from chat_kit.contract.cards import CardContent
@@ -21,6 +21,8 @@ from chat_kit.contract.wire import (
     Id,
     Ms,
     Opt,
+    WholeNumber,
+    WireJson,
     WireModel,
 )
 
@@ -264,9 +266,18 @@ class Custom(BaseEvent):
         Field(
             max_length=128,
             pattern=r"^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$",
+            # Refuses a reserved name this version does not define, so the
+            # schema rejects what the validator below rejects. Validation does
+            # not read these extra keywords.
+            json_schema_extra={
+                "not": {
+                    "pattern": r"^chat-kit\.",
+                    "not": {"enum": [*sorted(LIBRARY_CUSTOM_VALUES)]},
+                }
+            },
         ),
     ]
-    value: JsonValue
+    value: WireJson
 
     @model_validator(mode="after")
     def _check_library_value(self) -> Self:
@@ -317,5 +328,5 @@ class EventRecord(WireModel):
         event: The AG-UI event.
     """
 
-    seq: Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]
+    seq: Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER), WholeNumber]
     event: ChatEvent

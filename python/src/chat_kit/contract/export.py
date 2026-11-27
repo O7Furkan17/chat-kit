@@ -67,6 +67,7 @@ from chat_kit.contract import (
     TurnQueuedValue,
     TurnStatus,
 )
+from chat_kit.contract.wire import MAX_SAFE_INTEGER
 
 # Listed explicitly, not discovered, so a type that nothing references (a
 # request body, a CUSTOM value) still gets its own definition and TS name.
@@ -133,10 +134,24 @@ _REF_PREFIX: Final = "#/$defs/"
 # `unknown`. This recursive schema gives TS a real JSON value type.
 _JSON_VALUE_SCHEMA: Final[JsonSchemaValue] = {
     "title": "JsonValue",
-    "description": "Any JSON value.",
+    "description": (
+        "Any JSON value. Numbers are finite; whole numbers lie between"
+        " -(2^53 - 1) and 2^53 - 1."
+    ),
     "anyOf": [
         {"type": "string"},
-        {"type": "number"},
+        # Mirrors the models' number check (`WireJson`). JSON has no NaN, but
+        # `1e400` is valid JSON that parsers read as infinity, and JSON Schema
+        # counts infinity as a number; only the largest double bounds it.
+        {
+            "type": "number",
+            "minimum": -sys.float_info.max,
+            "maximum": sys.float_info.max,
+            "not": {
+                "type": "integer",
+                "not": {"minimum": -MAX_SAFE_INTEGER, "maximum": MAX_SAFE_INTEGER},
+            },
+        },
         {"type": "boolean"},
         {"type": "null"},
         {"type": "array", "items": {"$ref": f"{_REF_PREFIX}JsonValue"}},

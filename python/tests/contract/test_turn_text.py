@@ -1,26 +1,12 @@
 import json
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
-from jsonschema.protocols import Validator
+from contract_schema import schema_validator
 from pydantic import ValidationError
 
 from chat_kit.contract import SubmitTurn
 
-_SCHEMA = json.loads(
-    (
-        Path(__file__).resolve().parents[3] / "contract/schema/contract.schema.json"
-    ).read_text(encoding="utf-8")
-)
-SUBMIT_TURN: Validator = Draft202012Validator(
-    {
-        "$schema": _SCHEMA["$schema"],
-        "$id": _SCHEMA["$id"],
-        "$defs": _SCHEMA["$defs"],
-        "$ref": "#/$defs/SubmitTurn",
-    }
-)
+SUBMIT_TURN = schema_validator("SubmitTurn")
 
 # CONTRACT.md §2.7 lists the whitespace set. Regex engines disagree on `\s`, so
 # these cover each listed code point and a few that one engine or another also

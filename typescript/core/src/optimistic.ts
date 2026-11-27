@@ -23,6 +23,14 @@ export interface OptimisticItem extends OptimisticTurn {
  * `chat-kit.turn_queued` with its `clientTurnId` is applied, so the real item
  * replaces it even when the stream is faster than the `POST` response.
  *
+ * The caller keeps `turns`. When the `POST` fails, it removes the turn. When
+ * the `POST` succeeds, it keeps the turn, because the response usually
+ * arrives before the stream shows the turn and removing it then would empty
+ * the row. It also needs a signal of its own to give a turn up, such as a
+ * timeout: a `RUN_STARTED` or `turn_queued` that fails to decode never puts
+ * its `clientTurnId` into `timeline.clientTurns`, so this function alone
+ * would draw that turn forever.
+ *
  * @param timeline - The current timeline.
  * @param turns - The turns this tab has sent and not yet seen in the log.
  * @returns `timeline.items` itself when every turn is in the log, otherwise a

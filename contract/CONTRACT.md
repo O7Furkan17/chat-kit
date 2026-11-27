@@ -98,7 +98,9 @@ AG-UI.
   fix does not change the contract version. A package that implements the
   contract states which contract version it implements.
 - Version strings match
-  `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`.
+  `^(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})$`. A
+  part has at most 15 digits, so a JavaScript reader holds it exactly (§2.4)
+  and never takes two different versions for one.
 
 ### 1.4 Compatibility rules (semver 0.x)
 
@@ -198,8 +200,8 @@ intent and card `args`, `pageContext` and conversation `context`.
 - Field names are **camelCase** (snake_case in the Python models). The one
   exception is the metadata key `"chat-kit"`.
 - Event `type` values are **SCREAMING_SNAKE**, as in AG-UI. Enum values and
-  error codes are **lowercase snake_case**. CUSTOM names and card kinds are
-  lowercase and use dots.
+  error codes are **lowercase snake_case**. CUSTOM names are lowercase and
+  dotted; card kinds are lowercase and may use dots (§2.3).
 
 ### 2.2 Absent, never null
 
@@ -239,6 +241,17 @@ to an item kind, stays bound to it.
   compare event timestamps with the local clock for any logic, and clamp
   negative displayed durations to 0.
 - Integers on the wire never exceed 2^53 − 1.
+- An integer is a value, not a spelling. JSON does not tell `5` from `5.0` or
+  `5e0`, and neither do JSON Schema's `integer` type and a JavaScript reader,
+  so a field typed as an integer accepts every number whose value is whole. A
+  writer writes the plain form `5`.
+- The range holds inside app-owned JSON too (§2.2): every number whose value
+  as a double is whole, such as `5`, `5.0`, `1e20` or `9007199254740993.5`
+  (which a double holds as 9007199254740994), lies between −(2^53 − 1) and
+  2^53 − 1. A JavaScript reader cannot hold a larger one exactly, so the two
+  sides would see different values and different canonical JSON (§7.4). A
+  request that breaks this answers `422 invalid_request`; a writer never emits
+  one.
 
 ### 2.5 Strings and request parsing
 
@@ -248,6 +261,10 @@ to an item kind, stays bound to it.
 - U+0000 (NUL) is refused in every request string **and object key**,
   including those nested in opaque JSON: `422 invalid_request`. Unpaired
   UTF-16 surrogates are refused the same way.
+- **Numbers are finite.** `NaN`, `Infinity` and `-Infinity` are not JSON, and
+  a number that overflows a double, such as `1e400`, has no finite value. Both
+  answer `422 invalid_request`; the server never keeps them as `null` or as
+  infinity, which RFC 8785 cannot encode (§7.4).
 - **Duplicate object keys** make a request invalid. A server SHOULD refuse them
   with `422`; a server that cannot detect them MUST use the last value (as
   `JSON.parse` does) and MUST NOT use the first.
@@ -281,24 +298,26 @@ AG-UI's [processing model][ag-ui-processing].
     fallback, unknown fields removed);
   - **unknown**: an event whose `type` the reader does not know;
   - **invalid**: a known event that fails the decoder checks below.
-- **Decoder checks**, and only these: `seq` is an integer ≥ 1; `event` is an
-  object with a string `type`; for a known type, every required field is
-  present with the right JSON type (string, integer, boolean, object, array),
-  recursively for nested known shapes; closed-set values are known; a
-  `chat-kit.*` CUSTOM `value` matches its typed shape (§4.2). Readers do not
-  check patterns and lengths. An optional field with the wrong JSON type is
-  treated as absent; a nested shape that is present is checked like any other.
+- **Decoder checks**, and only these: `seq` is an integer from 1 to
+  2^53 − 1; `event` is an object with a string `type`; for a known type, every
+  required field is present with the right JSON type (string, integer,
+  boolean, object, array), recursively for nested known shapes; closed-set
+  values are known; a `chat-kit.*` CUSTOM `value` matches its typed shape
+  (§4.2). Readers do not check patterns and lengths. An optional field with
+  the wrong JSON type is treated as absent; a nested shape that is present is
+  checked like any other.
 - Timeline logic only ever sees decoded events. The generated TypeScript types
   describe what the writer sends; the decoder is the reader.
 
-| Input                                                 | Client behaviour                                                                                                                                   |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unknown field on a response, record or known event    | Ignore it.                                                                                                                                         |
-| Unknown `metadata` key                                | Keep it; AG-UI never strips metadata keys.                                                                                                         |
-| Unknown open-set value                                | Apply the fallback in §1.4.                                                                                                                        |
-| Unknown event `type`, unknown CUSTOM name             | As in §1.4.                                                                                                                                        |
-| Decoder result **invalid**                            | Skip the event, **advance the cursor**, report `invalid_event`. MUST NOT stop the stream (that would loop) and MUST NOT guess the event's meaning. |
-| Structurally valid event that breaks a lifecycle rule | Apply the reader rules in §5.7.                                                                                                                    |
+| Input                                                 | Client behaviour                                                                                                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unknown field on a response, record or known event    | Ignore it.                                                                                                                                                                                                    |
+| Unknown `metadata` key                                | Keep it; AG-UI never strips metadata keys.                                                                                                                                                                    |
+| Unknown open-set value                                | Apply the fallback in §1.4.                                                                                                                                                                                   |
+| Unknown event `type`, unknown CUSTOM name             | As in §1.4.                                                                                                                                                                                                   |
+| Decoder result **invalid**                            | Skip the event, **advance the cursor**, report `invalid_event`. MUST NOT stop the stream (that would loop) and MUST NOT guess the event's meaning.                                                            |
+| Record without a usable `seq`                         | Invalid, as above, but the cursor **stays** where it is: there is no `seq` to move it to. Report `invalid_event`; it is never a duplicate or a gap. On a stream, a record's `seq` is its frame's `id` (§8.3). |
+| Structurally valid event that breaks a lifecycle rule | Apply the reader rules in §5.7.                                                                                                                                                                               |
 
 ### 2.7 Limits
 
@@ -501,6 +520,9 @@ type RunInfo =
   record against it never reaches these value shapes. The models check them;
   `contract/fixtures/invalid/` covers the `turn_queued` rules (`text` present
   exactly for a text source; `info.source` never `"server"`).
+- A `chat-kit.*` name this version does not define is refused by the models
+  and by `contract.schema.json` alike. Readers still treat it as an unknown
+  CUSTOM name (§1.4), because a later patch may add it.
 - The enclosing run is only a container; `turnId` inside `value` names the
   turn the notice is about.
 - App names use the app's own prefix, for example `acme.cart_updated`. Apps
@@ -707,7 +729,8 @@ responses use the same five values:
     `expired` snapshot, then the new card's `open` snapshot. Only the newest
     card of a kind can be answered.
 21. A card's snapshots, in `seq` order, are exactly one `open` and then at most
-    one `answered` or `expired`. Nothing follows a final state.
+    one `answered` or `expired`. Nothing follows a final state. Every snapshot
+    of a card has the `activityType` of its first one.
 22. **CUSTOM placement.** CUSTOM events may appear anywhere inside a run,
     except between a text message's `START` and `END`. Exception:
     `chat-kit.turn_queued`, `chat-kit.turn_dequeued` and an acceptance's
@@ -719,6 +742,7 @@ responses use the same five values:
     - an id it did not mint (§2.9);
     - a `messageId` already bound to another item kind;
     - a snapshot for a card in a final state, or a non-`open` first snapshot;
+    - a snapshot whose `activityType` differs from its card's first snapshot;
     - app CUSTOM names and card kinds with the `chat-kit.` prefix.
 
 ### 5.7 Reader rules
@@ -727,29 +751,32 @@ Readers apply these when a structurally valid event breaks a lifecycle rule.
 They also cover readers that start partway through a log. Each case reports
 `invalid_event`, except the first row: an event while no run is open.
 
-| Situation                                                                                      | Reader action                                                                          |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Event while no run is open                                                                     | Apply it with `turnId` undefined. The next `RUN_STARTED` closes any item it left open. |
-| `RUN_STARTED` while a run is open                                                              | Close the previous run as `failed`, closing its open items; then apply.                |
-| `RUN_FINISHED` / `RUN_ERROR` with no open run                                                  | Ignore it.                                                                             |
-| Terminal event with items still open                                                           | Close them, as AG-UI does.                                                             |
-| `TEXT_MESSAGE_CONTENT` / `END` for an unknown `messageId`                                      | Drop it.                                                                               |
-| `TOOL_CALL_END` / `RESULT` without a `START`                                                   | Drop it.                                                                               |
-| Non-`open` snapshot for an unknown card                                                        | Create the card item at this position in that state.                                   |
-| Snapshot after a final state                                                                   | Skip it.                                                                               |
-| A `messageId` reused for another item kind                                                     | Skip the event.                                                                        |
-| `RUN_STARTED` for a turn that already started                                                  | Skip it.                                                                               |
-| `RUN_STARTED` for a turn that `turn_dequeued` removed                                          | Apply it.                                                                              |
-| `RUN_FINISHED` whose `runId` is not the open run                                               | Ignore it.                                                                             |
-| `TEXT_MESSAGE_START` or `TOOL_CALL_START` for an id already started                            | Skip it.                                                                               |
-| `TEXT_MESSAGE_CONTENT` / `END` for a closed message                                            | Drop it.                                                                               |
-| `TOOL_CALL_END` for a closed call; `TOOL_CALL_RESULT` before the call's `END` or a second time | Drop it.                                                                               |
-| A text message starts while another is open                                                    | Apply it; both stay open.                                                              |
-| A second `open` snapshot for an open card                                                      | Update the card in place.                                                              |
-| An app CUSTOM between a message's `START` and `END`                                            | Apply it.                                                                              |
-| `turn_queued` for a turn already known                                                         | Skip it.                                                                               |
-| `turn_dequeued` for a turn that is not queued                                                  | Skip it.                                                                               |
-| An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it.                                                                              |
+| Situation                                                                                      | Reader action                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event while no run is open                                                                     | Apply it with `turnId` undefined. The next `RUN_STARTED` closes any item it left open.                                                          |
+| `RUN_STARTED` while a run is open                                                              | Close the previous run as `failed`, closing its open items; then apply.                                                                         |
+| `RUN_FINISHED` / `RUN_ERROR` with no open run                                                  | Ignore it.                                                                                                                                      |
+| Terminal event with items still open                                                           | Close them, as AG-UI does.                                                                                                                      |
+| `TEXT_MESSAGE_CONTENT` / `END` for an unknown `messageId`                                      | Drop it.                                                                                                                                        |
+| `TOOL_CALL_END` / `RESULT` without a `START`                                                   | Drop it.                                                                                                                                        |
+| Non-`open` snapshot for an unknown card                                                        | Create the card item at this position in that state.                                                                                            |
+| Snapshot after a final state                                                                   | Skip it.                                                                                                                                        |
+| Snapshot whose `activityType` differs from the card's first snapshot                           | Skip it. The kind chooses the renderer and the shape of `data`, so it never changes.                                                            |
+| A `messageId` reused for another item kind                                                     | Skip the event.                                                                                                                                 |
+| `RUN_STARTED` for a turn that already started                                                  | Skip it.                                                                                                                                        |
+| `RUN_STARTED` for a turn that `turn_dequeued` removed                                          | Apply it.                                                                                                                                       |
+| `RUN_FINISHED` whose `runId` is not the open run                                               | Ignore it.                                                                                                                                      |
+| `TEXT_MESSAGE_START` or `TOOL_CALL_START` for an id already started                            | Skip it.                                                                                                                                        |
+| `TEXT_MESSAGE_CONTENT` / `END` for a closed message                                            | Drop it.                                                                                                                                        |
+| `TOOL_CALL_END` for a closed call; `TOOL_CALL_RESULT` before the call's `END` or a second time | Drop it.                                                                                                                                        |
+| A text message starts while another is open                                                    | Apply it; both stay open.                                                                                                                       |
+| A second `open` snapshot for an open card                                                      | Update the card in place.                                                                                                                       |
+| An app CUSTOM between a message's `START` and `END`                                            | Apply it.                                                                                                                                       |
+| `turn_queued` for a turn already known                                                         | Skip it.                                                                                                                                        |
+| `turn_dequeued` for a turn that is not queued                                                  | Skip it.                                                                                                                                        |
+| `chat-kit.conversation_archived` while a message or tool call is open                          | Apply it. The run's terminal event closes the open items. With no run open, the notice closes them itself: no `RUN_STARTED` follows an archive. |
+| A second `chat-kit.conversation_archived`                                                      | Skip it. The first one decides which run's terminal event is expected.                                                                          |
+| An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it. An unknown `type` still goes to the app's event callback (§1.4).                                                                      |
 
 ### 5.8 Timeline ordering
 
@@ -899,7 +926,8 @@ A card is the server asking the user to choose. It is an AG-UI **activity**:
 `CardAction = {id, label (1–80 code points), role: "primary" | "secondary" | "danger" | "dismiss"}`
 
 - `state` is always the first key. `actions` and `data` are repeated unchanged
-  in every snapshot.
+  in every snapshot, and the event's `activityType` stays the same (§5.6
+  rule 21).
 - `data` is specific to the card kind and opaque to the contract. A renderer is
   chosen by `activityType`; the app registers its renderers.
 - `summary` is the server's one-line description of the outcome. It is fixed at
@@ -1011,10 +1039,14 @@ ErrorBody      = { code, message, retryable?: boolean }
 - `context` is opaque, fixed for the conversation's life, handed to handlers
   and never written to events. It is a caller claim (§2.9).
 - `lastSeq` is 0 for an empty log. `openRunSeq` is the `seq` of the open run's
-  `RUN_STARTED`, absent when no run is open.
+  `RUN_STARTED`, absent when no run is open; so `openRunSeq ≤ lastSeq`.
 - **`lastActiveAt` is user activity:**
   `max(createdAt, acceptance time of the last text, intent or card-answer turn)`.
-  Assistant output and server-initiated runs do not change it.
+  Assistant output and server-initiated runs do not change it. So
+  `lastActiveAt ≥ createdAt`.
+- **Rules only the models check.** JSON Schema cannot compare two fields, so
+  the schema accepts a `Conversation` that breaks `openRunSeq ≤ lastSeq` or
+  `lastActiveAt ≥ createdAt`; the models' validators reject it.
 - `icon` is an opaque icon name the UI maps through its own registry; an
   unknown name shows no icon.
 
@@ -1283,7 +1315,8 @@ Applied to every record, from the stream or from polling:
 cursor = seq of the last applied record (0 at start)
 
 on record r:
-  if r.seq <= cursor:            drop (duplicate)
+  if r has no usable seq:        skip + invalid_event (§2.6); cursor unchanged
+  elif r.seq <= cursor:          drop (duplicate)
   elif r.seq == cursor + 1:      decode and apply (or skip + invalid_event, §2.6); cursor = r.seq
   else:                          # gap
     buffer stream frames that arrive meanwhile
@@ -1293,7 +1326,9 @@ on record r:
     else:                        handle r, then the buffer, in seq order, with this same algorithm
 ```
 
-A client never applies a record over a gap.
+A client never applies a record over a gap. A usable `seq` is an integer from
+1 to 2^53 − 1 (§2.6); a record without one, such as `seq: 0`, is reported, not
+dropped as a duplicate, and it never moves the cursor.
 
 **Live and replayed records.**
 
