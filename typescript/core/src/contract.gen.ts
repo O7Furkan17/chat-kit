@@ -399,9 +399,9 @@ export interface Limits {
   jsonMaxBytes: number;
   jsonMaxDepth: number;
   queuedTurnsMax: number;
-  activeTurnsMaxPerCaller: number;
-  conversationsCreatePerMinute: number;
-  streamsMaxPerCaller: number;
+  activeTurnsMaxPerCaller?: number;
+  conversationsCreatePerMinute?: number;
+  streamsMaxPerCaller?: number;
   eventsPageMax: number;
   conversationsPageMax: number;
   turnMaxSeconds: number;

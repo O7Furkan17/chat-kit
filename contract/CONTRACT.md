@@ -154,20 +154,36 @@ intent and card `args`, `pageContext` and conversation `context`.
    (§7.8). The client calls it once at startup.
 3. **Every client request** carries `Chat-Kit-Contract: <client version>`.
    - A malformed value answers `400 contract_unsupported`.
-   - When the server serves the requested `MAJOR.MINOR`, it answers in that
-     version and echoes it in the response header. Otherwise it answers
+   - When the server serves a version compatible with the requested one
+     (§1.4), it answers in one and echoes it in the response header: the
+     highest it serves in the requested `MAJOR.MINOR`, or, when it serves none
+     there, the highest compatible one. Otherwise it answers
      `400 contract_unsupported`. `GET /health` is exempt.
    - When the header is absent, the server serves its default version. This
      keeps curl and native `EventSource` working.
 4. **Client behaviour.**
-   - The **negotiated version** is the one `/health` (or the first response
-     header) reports. The client gates patch-level features on it: a route
+   - The **negotiated version** is the version the server answers the client
+     in. From the versions `/health` reports (`contract` and every entry of
+     `contracts`), the client takes the one point 3 makes the server answer
+     in: the highest that shares its own `MAJOR.MINOR`, or, when none does,
+     the highest one compatible with it (§1.4). While the contract is 0.x the
+     second case cannot arise. Versions compare numerically, part by part:
+     `0.1.10` is above `0.1.9`. Entries that are not version strings (§1.3)
+     are ignored.
+   - Until `/health` has chosen a version, the first compatible response
+     header gives the negotiated version. The `/health` choice replaces it,
+     and later headers do not change it.
+   - The client gates patch-level features on the negotiated version: a route
      added in `0.1.2` is used only when the negotiated version is `>= 0.1.2`.
+   - When `/health` reports versions but none is compatible, the client stops
+     as below. When it reports no version string at all, the client warns
+     once, as for a response with no header, and goes on.
    - If any response, at startup or mid-session (for example after a server
      deploy), reports an incompatible `MAJOR.MINOR`, the client stops: it
      closes the stream, sends nothing more and reports `contract_mismatch`.
    - A compatible response with a higher patch is accepted silently. A
-     response with no header produces one warning, and the client goes on.
+     response with no header, or with a header that is not a version string
+     (§1.3), produces one warning, and the client goes on.
 5. AG-UI `protocolVersion` is not sent.
 
 ---
@@ -306,8 +322,14 @@ AG-UI's [processing model][ag-ui-processing].
 ### 2.7 Limits
 
 The server enforces these limits and publishes its effective values in
-`GET /health` under `limits` (§7.8). An implementation MAY lower a limit;
-raising one above its default is a contract change. All values are integers.
+`GET /health` under `limits` (§7.8). All values are integers. An
+implementation MAY lower a limit that has a default; raising one above its
+default is a contract change.
+
+The three per-caller limits (`activeTurnsMaxPerCaller`,
+`conversationsCreatePerMinute`, `streamsMaxPerCaller`) are **off by default**.
+The developer who deploys the server turns each one on and chooses its value;
+until then the server does not enforce it and `limits` leaves its key out.
 
 | Limit                                                           | Default                                  | `limits` key                   | When exceeded                                                                                       |
 | --------------------------------------------------------------- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -316,9 +338,9 @@ raising one above its default is a contract change. All values are integers.
 | `pageContext`, `context`, `args` (each)                         | 16 384 bytes                             | `jsonMaxBytes`                 | `422 invalid_request`                                                                               |
 | Nesting depth of a request body                                 | 32                                       | `jsonMaxDepth`                 | `422 invalid_request`                                                                               |
 | Queued user turns per conversation                              | 5                                        | `queuedTurnsMax`               | `429 turn_queue_full`                                                                               |
-| Running plus queued user turns per caller, across conversations | 10                                       | `activeTurnsMaxPerCaller`      | `429 rate_limited`                                                                                  |
-| Conversations created per caller per minute                     | 10                                       | `conversationsCreatePerMinute` | `429 rate_limited` + `Retry-After`                                                                  |
-| Open streams per caller                                         | 10                                       | `streamsMaxPerCaller`          | `429 rate_limited` on the stream route                                                              |
+| Running plus queued user turns per caller, across conversations | Off                                      | `activeTurnsMaxPerCaller`      | `429 rate_limited`                                                                                  |
+| Conversations created per caller per minute                     | Off                                      | `conversationsCreatePerMinute` | `429 rate_limited` + `Retry-After`                                                                  |
+| Open streams per caller                                         | Off                                      | `streamsMaxPerCaller`          | `429 rate_limited` on the stream route                                                              |
 | Run duration, `RUN_STARTED` to terminal                         | 600 s                                    | `turnMaxSeconds`               | The run ends with `RUN_ERROR turn_timeout`.                                                         |
 | Stream lifetime                                                 | 300 s                                    | `streamMaxSeconds`             | The server closes the stream (§8.5).                                                                |
 | `limit` on `GET …/events`                                       | default 100, max 500                     | `eventsPageMax`                | Clamped.                                                                                            |
@@ -1091,7 +1113,9 @@ Both return `202` or `200 TurnAccepted` and share the errors of §7.3.
   two concurrent identical requests produce one turn: the loser takes the
   replay path (200 or 409), never a second turn and never a `5xx`.
 - **Client duty.** The client creates `clientTurnId` once per user action and
-  reuses it for every retry of that action.
+  reuses it for every retry of that action. It repeats a turn, intent or answer
+  `POST` only after a network error, `408` or `5xx`, and never when the error
+  is not retryable (§9.1).
 
 **Order of checks for a new card answer:** (1) archived →
 `409 conversation_archived`; (2) card exists in this conversation →
@@ -1149,13 +1173,20 @@ run under the conversation's append lock.
 
 ```ts
 200 Health = { status: "ok", contract: "0.1.0", contracts?: string[], server?: { name, version }, limits: Limits }
-Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMax, activeTurnsMaxPerCaller,
-           conversationsCreatePerMinute, streamsMaxPerCaller, eventsPageMax, conversationsPageMax,
+Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMax, activeTurnsMaxPerCaller?,
+           conversationsCreatePerMinute?, streamsMaxPerCaller?, eventsPageMax, conversationsPageMax,
            turnMaxSeconds, streamMaxSeconds }
 ```
 
 - `server` is **absent by default**; a server sends it only when its operator
   turns it on.
+- `activeTurnsMaxPerCaller`, `conversationsCreatePerMinute` and
+  `streamsMaxPerCaller` are present only when that limit is on (§2.7).
+- A client reads `limits` like any response (§2.6), and also requires each
+  value to be a positive integer. When a required key is missing or unusable,
+  it ignores `limits` and uses the defaults of §2.7. An optional key with an
+  unusable value is read as absent. Whatever `limits` says, a client never
+  sends a page `limit` outside 1 to the maximum of §2.7.
 - The host can mount `/health` outside the authenticated base path; clients
   default to `<baseUrl>/health`.
 - When not healthy, the server answers `503` with the error body
@@ -1233,6 +1264,20 @@ data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t
 - The server MAY send one `retry: <ms>` line first.
 - Readers MUST accept CR, LF and CRLF, `data:` split over several lines, and
   fields in any order (WHATWG rules).
+- **Frames that are not records.** A reader takes a frame's `seq` from the
+  `id:` line of that frame alone, never from an earlier frame.
+  - A frame whose `event:` line names anything but `message` is not a record.
+    Readers ignore it. An empty `event:` value means `message` (WHATWG), so a
+    frame with `event:` and nothing after it is read like a frame with no
+    `event:` line.
+  - A frame with no `id:` line, or with an id that is not a `seq`
+    (`^[1-9][0-9]{0,15}$`, at most 2^53 − 1), is a protocol error. The reader
+    drops the frame, reports `invalid_event`, leaves the cursor in place and
+    reconnects from the cursor with the backoff of §8.7, as after a network
+    error. An `id:` line that contains NUL is ignored (WHATWG).
+  - A frame with a usable id whose `data` is not JSON is an invalid record
+    (§2.6). The reader takes it through §8.6 like any other record: it is
+    skipped, and the cursor advances to its id.
 
 ### 8.4 Resume cursor
 
@@ -1301,13 +1346,21 @@ dropped as a duplicate, and it never moves the cursor.
 
 | Situation                                                                                  | Client action                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Network error, server close, 40 s without bytes, `5xx`, `408`                              | Reconnect from the cursor after 1 s, 3 s, then every 10 s with ±20 % jitter. Reset to 1 s after a frame arrives.                                                                                                                                                                           |
-| `429`                                                                                      | Wait for `Retry-After` (or 10 s), then reconnect.                                                                                                                                                                                                                                          |
+| Network error, server close, 40 s without bytes, `5xx`, `408`                              | Reconnect from the cursor after 1 s, 3 s, then every 10 s, each with ±20 % jitter. Reset to 1 s after a frame arrives. A `Retry-After` on the response makes the wait at least that long (§7.9).                                                                                           |
+| `429`                                                                                      | Wait for `Retry-After` (or 10 s), but at least 1 s, then reconnect.                                                                                                                                                                                                                        |
 | `401`                                                                                      | Refresh the token and retry once; if it fails again, stop and report.                                                                                                                                                                                                                      |
 | `409 cursor_ahead`                                                                         | Reset as in §8.6.                                                                                                                                                                                                                                                                          |
 | Applied `chat-kit.conversation_archived`                                                   | Keep reading: the terminal event of its run follows it (§5.4 rule 13). When the stream ends or breaks, open no new stream. Read `GET …/events` from the cursor as a polling client does (§8.8), which **stops** once `EventsPage.archived` is true and it has caught up. **Not an error.** |
 | `Conversation.archived` (or `EventsPage.archived`) is true and the cursor equals `lastSeq` | Do not open a stream.                                                                                                                                                                                                                                                                      |
-| Any other `4xx`, or a contract mismatch                                                    | Stop and report. Permanent.                                                                                                                                                                                                                                                                |
+| Any other `4xx`, an error body with `retryable: false`, or a contract mismatch             | Stop and report. Permanent.                                                                                                                                                                                                                                                                |
+
+- Every request a client waits on while it follows the log is given up after
+  40 s without an answer and handled as a network error: reading the
+  conversation, opening the stream, and each `GET …/events` page, including
+  the pages of a gap fill.
+- A client that the app closes passes no further record, state change or
+  error to the app. Turn, intent and answer requests it already sent still
+  finish, and their result goes to the caller that sent them.
 
 ### 8.8 Polling equivalence
 
@@ -1338,38 +1391,40 @@ dropped as a duplicate, and it never moves the cursor.
   localize it. It never contains exception text, stack traces, internal names
   or echoed input values.
 - `retryable` is optional; when absent, the default from the tables applies.
+  For an HTTP error the default is also true whenever the status is `408`,
+  `429` or `5xx`, so a code §9.2 does not list follows its status.
 - `RUN_ERROR` uses the same `code`/`message` pair; its `retryable` travels as
   `metadata["chat-kit"].retryable`.
 
 ### 9.2 HTTP error codes
 
-| Code                     | Status | Default `retryable`                      | When                                                                                     |
-| ------------------------ | ------ | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                             |
-| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                  |
-| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope. |
-| `not_found`              | 404    | false                                    | Unknown route                                                                            |
-| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                   |
-| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                       |
-| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                            |
-| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                            |
-| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                      |
-| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                       |
-| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                      |
-| `card_answered`          | 409    | false                                    | The card was already answered                                                            |
-| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                |
-| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer or a server-initiated turn                                |
-| `cursor_ahead`           | 409    | false (reset, then reload)               | `after` > `lastSeq`                                                                      |
-| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                 |
-| `unsupported_media_type` | 415    | false                                    | `POST` without `Content-Type: application/json` or without a JSON body                   |
-| `invalid_request`        | 422    | false                                    | Schema failure, unknown field or parameter, NUL, depth, limit exceeded                   |
-| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                         |
-| `intent_unknown`         | 422    | false                                    | Intent not registered for the scope or not visible to the caller                         |
-| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                 |
-| `turn_queue_full`        | 429    | true                                     | More than `queuedTurnsMax` queued turns in the conversation                              |
-| `rate_limited`           | 429    | true                                     | A per-caller limit (§2.7) or an app or deployment limit; may carry `Retry-After`         |
-| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                     |
-| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                 |
+| Code                     | Status | Default `retryable`                      | When                                                                                         |
+| ------------------------ | ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                 |
+| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                      |
+| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.     |
+| `not_found`              | 404    | false                                    | Unknown route                                                                                |
+| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                       |
+| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                           |
+| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                                |
+| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                                |
+| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                          |
+| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                           |
+| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                          |
+| `card_answered`          | 409    | false                                    | The card was already answered                                                                |
+| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                    |
+| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer or a server-initiated turn                                    |
+| `cursor_ahead`           | 409    | false (reset, then reload)               | `after` > `lastSeq`                                                                          |
+| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                     |
+| `unsupported_media_type` | 415    | false                                    | `POST` without `Content-Type: application/json` or without a JSON body                       |
+| `invalid_request`        | 422    | false                                    | Schema failure, unknown field or parameter, NUL, depth, limit exceeded                       |
+| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                             |
+| `intent_unknown`         | 422    | false                                    | Intent not registered for the scope or not visible to the caller                             |
+| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                     |
+| `turn_queue_full`        | 429    | true                                     | More than `queuedTurnsMax` queued turns in the conversation                                  |
+| `rate_limited`           | 429    | true                                     | A per-caller limit that is on (§2.7), or an app or deployment limit; may carry `Retry-After` |
+| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                         |
+| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                     |
 
 ### 9.3 `RUN_ERROR` codes
 
@@ -1387,11 +1442,11 @@ re-runs a turn by itself.
 
 ### 9.4 Client-only codes (not on the wire)
 
-| Code                | Meaning                                                          |
-| ------------------- | ---------------------------------------------------------------- |
-| `network`           | `status: 0`: a network error, or a response that is not JSON     |
-| `contract_mismatch` | The server's contract version is incompatible                    |
-| `invalid_event`     | A record was skipped or a lifecycle rule was broken (§2.6, §5.7) |
+| Code                | Meaning                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `network`           | No usable response: a network error, a body that is not JSON, or an error response without an error body. `status` is 0, except for an error response without an error body, which keeps its HTTP status so that the client acts on that status (§8.7). |
+| `contract_mismatch` | The server's contract version is incompatible                                                                                                                                                                                                           |
+| `invalid_event`     | A record was skipped, a lifecycle rule was broken or a stream frame was dropped (§2.6, §5.7, §8.3)                                                                                                                                                      |
 
 ---
 
@@ -1430,11 +1485,18 @@ lists every fixture and the rule it shows.
   `invalid_event` (`reported`) and whether the app's event callback receives
   the event (`app`); `timeline` is the end state. They pin the rules of §2.6,
   §5.7 and §8.6. The models reject every record a step marks `invalid` or `unknown`.
+- **`stream/<name>.json`**: the text of an SSE response as `chunks`, split
+  where a network might split them, and the `frames` a reader finds in them,
+  in order. Each frame gives its `data`, its `id` when the frame has one (an
+  `id:` line that contains NUL is ignored), and `seq`: the record's `seq`, or
+  `null` when the frame is a protocol error (§8.3). Frames a reader ignores are
+  not listed. They pin the framing rules of §8.3.
 
 The expected timelines are written by hand in
-`python/src/chat_kit/contract/reader_fixtures.py`, not produced by a reader.
-The tests that replay the fixtures are in `python/tests/contract/` and
-`typescript/core/tests/contract/`.
+`python/src/chat_kit/contract/reader_fixtures.py` and the expected frames in
+`stream_fixtures.py` next to it; no reader produces either. The tests that
+replay the fixtures are in `python/tests/contract/`,
+`typescript/core/tests/contract/` and `typescript/client/tests/contract/`.
 
 ---
 
@@ -1508,7 +1570,7 @@ GET /capabilities?scope=help-panel → 200
 {"capabilities":[{"id":"summarize","label":"Summarize this page","intent":"summarize_page","icon":"summary"}]}
 
 GET /health → 200
-{"status":"ok","contract":"0.1.0","limits":{"bodyMaxBytes":65536,"textMaxChars":4000,"jsonMaxBytes":16384,"jsonMaxDepth":32,"queuedTurnsMax":5,"activeTurnsMaxPerCaller":10,"conversationsCreatePerMinute":10,"streamsMaxPerCaller":10,"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":600,"streamMaxSeconds":300}}
+{"status":"ok","contract":"0.1.0","limits":{"bodyMaxBytes":65536,"textMaxChars":4000,"jsonMaxBytes":16384,"jsonMaxDepth":32,"queuedTurnsMax":5,"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":600,"streamMaxSeconds":300}}
 
 POST /conversations/c1/cards/card1/answer {"clientTurnId":"k9","action":"yes"} → 409
 {"code":"card_answered","message":"This card was already answered."}

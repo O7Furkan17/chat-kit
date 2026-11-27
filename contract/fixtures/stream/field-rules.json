@@ -1,0 +1,32 @@
+{
+  "description": "Fields come in any order. Several data lines are joined with LF. One space after the colon is dropped, and only one. Comment lines and unknown fields are ignored, and a block without data is not a frame.",
+  "chunks": [
+    "data: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\nid: 5\n\n",
+    "id:6\ndata:{\"type\":\"TEXT_MESSAGE_END\",\ndata: \"timestamp\":1764000000200,\ndata:  \"messageId\":\"a1\"}\n\n",
+    ": a comment\nfuture: field\nid: 7\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n: another\n\n",
+    "id: 8\n\n",
+    "id: 9\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n\n"
+  ],
+  "frames": [
+    {
+      "id": "5",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 5
+    },
+    {
+      "id": "6",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\n\"timestamp\":1764000000200,\n \"messageId\":\"a1\"}",
+      "seq": 6
+    },
+    {
+      "id": "7",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 7
+    },
+    {
+      "id": "9",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 9
+    }
+  ]
+}

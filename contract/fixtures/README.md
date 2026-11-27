@@ -104,3 +104,22 @@ The rules are CONTRACT.md §2.6, §5.7 and §8.6.
 | `archive-reader-rules` | conversation_archived inside an open message is applied and reported; the run's terminal event closes the message and is reported for that reason. A second archive notice is skipped. An unknown event type after the notice reaches the app and is reported. A later server run is applied and reported, and a further archive notice in it is skipped (§5.7). |
 | `archive-without-run` | conversation_archived while no run is open and a tool call is open is applied and reported, and it closes the tool call itself, because no RUN_STARTED follows an archive. A terminal event after it finds no open run and is skipped (§5.7). |
 | `run-error-retryable-defaults` | RUN_ERROR draws an error line. Without retryable, the library codes default to true and app codes to false; an explicit value always wins (§9.3). |
+
+## stream/
+
+Each `<name>.json` file holds the text of an SSE response as
+`chunks`, cut where a network might cut it, and the `frames` a reader
+finds in it, in order. A frame gives its `data`, its `id` when the frame
+has one (an `id:` line that contains NUL is ignored), and
+`seq`: the `seq` of the record, or `null` when the frame is a protocol
+error. Frames a reader ignores are not listed. The expected frames are
+written by hand in `stream_fixtures.py`. The rules are CONTRACT.md §8.3.
+
+| Fixture | Rules shown |
+| --- | --- |
+| `record-frames` | The frames a server writes: an optional retry line, one frame per record with id and data, and keepalive comments. Lines end with LF. |
+| `line-endings` | CR, LF and CRLF all end a line, also mixed in one frame. A CRLF cut between two chunks is one line end, and a byte order mark before the first field is dropped. |
+| `split-chunks` | Chunks end anywhere: inside a field name, inside the data and between the two line ends that close a frame. A frame that the stream cuts off is dropped. |
+| `field-rules` | Fields come in any order. Several data lines are joined with LF. One space after the colon is dropped, and only one. Comment lines and unknown fields are ignored, and a block without data is not a frame. |
+| `frames-that-are-not-records` | A frame with an event name other than message is ignored. A frame without an id, or with an id that is not a seq, is a protocol error: zero, a leading zero, a sign, a fraction, a word, a number above 2^53 - 1, or an id with a NUL, which is no id at all. The id of an earlier frame is never reused. A frame with a usable id and data that is not JSON keeps its seq. |
+| `field-edge-cases` | An event line with an empty name means message. A data line without a colon adds an empty line to the data. Of two id lines the last one counts, unless it contains a NUL and is ignored. An id line with an empty value is an id that is not a seq. |

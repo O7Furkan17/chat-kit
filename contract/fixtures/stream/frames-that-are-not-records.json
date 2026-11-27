@@ -1,0 +1,72 @@
+{
+  "description": "A frame with an event name other than message is ignored. A frame without an id, or with an id that is not a seq, is a protocol error: zero, a leading zero, a sign, a fraction, a word, a number above 2^53 - 1, or an id with a NUL, which is no id at all. The id of an earlier frame is never reused. A frame with a usable id and data that is not JSON keeps its seq.",
+  "chunks": [
+    "event: ping\nid: 1\ndata: {\"now\":1}\n\n",
+    "event: message\nid: 1\ndata: {\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}\n\n",
+    "data: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 0\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 02\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: +2\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 2.0\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: two\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 9007199254740992\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 2\u0000\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n",
+    "id: 2\ndata: not json\n\n",
+    "id: 9007199254740991\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n\n"
+  ],
+  "frames": [
+    {
+      "id": "1",
+      "data": "{\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}",
+      "seq": 1
+    },
+    {
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "0",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "02",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "+2",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "2.0",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "two",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "9007199254740992",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": null
+    },
+    {
+      "id": "2",
+      "data": "not json",
+      "seq": 2
+    },
+    {
+      "id": "9007199254740991",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 9007199254740991
+    }
+  ]
+}
