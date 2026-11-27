@@ -23,7 +23,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p tests",
     "publint": "publint"
   },
   "dependencies": {

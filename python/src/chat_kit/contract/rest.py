@@ -222,10 +222,13 @@ class Limits(WireModel):
         json_max_depth: Deepest nesting of a request body.
         queued_turns_max: Most queued user turns per conversation.
         active_turns_max_per_caller: Most running plus queued user turns per
-            caller, across conversations.
+            caller, across conversations. Absent while the limit is off, as
+            it is by default.
         conversations_create_per_minute: Most conversations a caller may
-            create per minute.
-        streams_max_per_caller: Most open streams per caller.
+            create per minute. Absent while the limit is off, as it is by
+            default.
+        streams_max_per_caller: Most open streams per caller. Absent while
+            the limit is off, as it is by default.
         events_page_max: Largest `limit` on the events route.
         conversations_page_max: Largest `limit` on the conversation list.
         turn_max_seconds: Longest run, in seconds.
@@ -237,9 +240,9 @@ class Limits(WireModel):
     json_max_bytes: Limit
     json_max_depth: Limit
     queued_turns_max: Limit
-    active_turns_max_per_caller: Limit
-    conversations_create_per_minute: Limit
-    streams_max_per_caller: Limit
+    active_turns_max_per_caller: Opt[Limit] = None
+    conversations_create_per_minute: Opt[Limit] = None
+    streams_max_per_caller: Opt[Limit] = None
     events_page_max: Limit
     conversations_page_max: Limit
     turn_max_seconds: Limit
