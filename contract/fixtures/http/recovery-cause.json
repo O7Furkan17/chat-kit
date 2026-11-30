@@ -1,0 +1,943 @@
+{
+  "description": "With a 200 ms lease and turnMaxSeconds 1: a lease expires at its expiry (at or past), a deadline passes only after it, and recovery names the first cause, so a dead worker gets turn_lost even long after the deadline, and a live one that never ends gets turn_timeout, in one append with the queued turn's start. A replay that arrives while recovery is due writes nothing of its own: recovery is written first, and the replay reads the status after it.",
+  "rules": [
+    "§5.3 rule 11",
+    "§2.4",
+    "§7.4",
+    "§9.3"
+  ],
+  "settings": {
+    "limits": {
+      "turnMaxSeconds": 1
+    },
+    "leaseTtlMs": 200
+  },
+  "ids": [
+    "t1",
+    "u1",
+    "t2",
+    "u2",
+    "t3",
+    "u3",
+    "t4",
+    "u4",
+    "t5",
+    "u5",
+    "t6",
+    "u6"
+  ],
+  "clock": 1764000000000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "c3",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "c4",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "handler": "dead"
+    },
+    {
+      "clock": 1764000000100
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "One."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000000100,
+                "threadId": "c1",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000000100,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000000100,
+                "messageId": "u1",
+                "delta": "One."
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000000100,
+                "messageId": "u1"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000000299
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=4",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [],
+            "hasMore": false,
+            "lastSeq": 4,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000300
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=4",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 5,
+                "event": {
+                  "type": "RUN_ERROR",
+                  "timestamp": 1764000000300,
+                  "code": "turn_lost",
+                  "message": "The reply stopped unexpectedly. Please try again.",
+                  "metadata": {
+                    "chat-kit": {
+                      "retryable": true
+                    }
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 5,
+            "archived": false
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000000300,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000000400
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Two."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000000400,
+                "threadId": "c2",
+                "runId": "t2",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000000400,
+                "messageId": "u2",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000000400,
+                "messageId": "u2",
+                "delta": "Two."
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000000400,
+                "messageId": "u2"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000005400
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/events?after=4",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 5,
+                "event": {
+                  "type": "RUN_ERROR",
+                  "timestamp": 1764000005400,
+                  "code": "turn_lost",
+                  "message": "The reply stopped unexpectedly. Please try again.",
+                  "metadata": {
+                    "chat-kit": {
+                      "retryable": true
+                    }
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 5,
+            "archived": false
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000005400,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "handler": "idle"
+    },
+    {
+      "clock": 1764000005500
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c3/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Three."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t3",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000005500,
+                "threadId": "c3",
+                "runId": "t3",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000005500,
+                "messageId": "u3",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000005500,
+                "messageId": "u3",
+                "delta": "Three."
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000005500,
+                "messageId": "u3"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c3/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Four."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t4",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000005500,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t4",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  },
+                  "text": "Four."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000005600
+    },
+    {
+      "clock": 1764000005700
+    },
+    {
+      "clock": 1764000005800
+    },
+    {
+      "clock": 1764000005900
+    },
+    {
+      "clock": 1764000006000
+    },
+    {
+      "clock": 1764000006100
+    },
+    {
+      "clock": 1764000006200
+    },
+    {
+      "clock": 1764000006300
+    },
+    {
+      "clock": 1764000006400
+    },
+    {
+      "clock": 1764000006500
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c3/events?after=5",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [],
+            "hasMore": false,
+            "lastSeq": 5,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000006501
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c3/events?after=5",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 6,
+                "event": {
+                  "type": "RUN_ERROR",
+                  "timestamp": 1764000006501,
+                  "code": "turn_timeout",
+                  "message": "This took too long. Please try again.",
+                  "metadata": {
+                    "chat-kit": {
+                      "retryable": true
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 7,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000006501,
+                  "threadId": "c3",
+                  "runId": "t4",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k2"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 8,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000006501,
+                  "messageId": "u4",
+                  "role": "user"
+                }
+              },
+              {
+                "seq": 9,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000006501,
+                  "messageId": "u4",
+                  "delta": "Four."
+                }
+              },
+              {
+                "seq": 10,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000006501,
+                  "messageId": "u4"
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 6,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000006501,
+                "code": "turn_timeout",
+                "message": "This took too long. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000006501,
+                "threadId": "c3",
+                "runId": "t4",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000006501,
+                "messageId": "u4",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000006501,
+                "messageId": "u4",
+                "delta": "Four."
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000006501,
+                "messageId": "u4"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "handler": "dead"
+    },
+    {
+      "clock": 1764000006600
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Five."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t5",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000006600,
+                "threadId": "c4",
+                "runId": "t5",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000006600,
+                "messageId": "u5",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000006600,
+                "messageId": "u5",
+                "delta": "Five."
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000006600,
+                "messageId": "u5"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Six."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t6",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000006600,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t6",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  },
+                  "text": "Six."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000006800
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Six."
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t6",
+            "status": "running",
+            "created": false
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 6,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000006800,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000006800,
+                "threadId": "c4",
+                "runId": "t6",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000006800,
+                "messageId": "u6",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000006800,
+                "messageId": "u6",
+                "delta": "Six."
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000006800,
+                "messageId": "u6"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Five."
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t5",
+            "status": "failed",
+            "created": false
+          }
+        },
+        "appended": []
+      }
+    }
+  ]
+}

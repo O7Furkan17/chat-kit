@@ -1,0 +1,279 @@
+{
+  "description": "An open or expired card snapshot between a message's START and END is applied and reported (§5.6 rule 22, §5.7): an expiry with the newer card of its kind (rule 20) and a lone new card alike. A snapshot in an unknown state there is an open-set fallback (§1.4), applied without a report, unless its card is already in a final state: then it is skipped and reported like any snapshot after a final state. The cards keep the positions of their first snapshots.",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Two notices follow."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardM",
+          "activityType": "notice",
+          "content": {
+            "state": "open",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ],
+            "data": {
+              "n": 1
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardM",
+          "activityType": "notice",
+          "content": {
+            "state": "expired",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ],
+            "data": {
+              "n": 1
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardM",
+          "activityType": "notice",
+          "content": {
+            "state": "pending_review",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ]
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardN",
+          "activityType": "notice",
+          "content": {
+            "state": "open",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ],
+            "data": {
+              "n": 2
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "ACTIVITY_SNAPSHOT",
+          "timestamp": 1764000000000,
+          "messageId": "cardP",
+          "activityType": "review",
+          "content": {
+            "state": "pending_review",
+            "actions": [
+              {
+                "id": "ok",
+                "label": "OK",
+                "role": "primary"
+              }
+            ]
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "Two notices follow.",
+        "state": "done",
+        "turnId": "t1"
+      },
+      {
+        "kind": "card",
+        "id": "cardM",
+        "activityType": "notice",
+        "view": "hidden",
+        "content": {
+          "state": "expired",
+          "actions": [
+            {
+              "id": "ok",
+              "label": "OK",
+              "role": "primary"
+            }
+          ],
+          "data": {
+            "n": 1
+          }
+        },
+        "turnId": "t1"
+      },
+      {
+        "kind": "card",
+        "id": "cardN",
+        "activityType": "notice",
+        "view": "card",
+        "content": {
+          "state": "open",
+          "actions": [
+            {
+              "id": "ok",
+              "label": "OK",
+              "role": "primary"
+            }
+          ],
+          "data": {
+            "n": 2
+          }
+        },
+        "turnId": "t1"
+      },
+      {
+        "kind": "card",
+        "id": "cardP",
+        "activityType": "review",
+        "view": "hidden",
+        "content": {
+          "state": "pending_review"
+        },
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 10
+  }
+}

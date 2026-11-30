@@ -1,0 +1,182 @@
+{
+  "description": "A malformed, incompatible or repeated Chat-Kit-Contract header answers 400 contract_unsupported naming the server's default version; a compatible one, one with spaces around it or none is answered in the version the server serves, named in the response header. A request value such as 0.1.7 is not copied.",
+  "rules": [
+    "§1.5 point 3",
+    "§7.0 header reading"
+  ],
+  "ids": [],
+  "clock": 1764000000000,
+  "seed": [],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1"
+          }
+        },
+        "response": {
+          "status": 400,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "contract_unsupported"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.2.0"
+          }
+        },
+        "response": {
+          "status": 400,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "contract_unsupported"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": [
+              "0.1.0",
+              "0.1.0"
+            ]
+          }
+        },
+        "response": {
+          "status": 400,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "contract_unsupported"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0, 0.1.0"
+          }
+        },
+        "response": {
+          "status": 400,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "contract_unsupported"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.7"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": []
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": []
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": []
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": " 0.1.0\t"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": []
+          }
+        },
+        "appended": []
+      }
+    }
+  ]
+}

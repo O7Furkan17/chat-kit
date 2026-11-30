@@ -30,6 +30,7 @@ packages = ["src/chat_kit"]
 exclude = [
     "src/chat_kit/contract/export.py",
     "src/chat_kit/contract/fixtures.py",
+    "src/chat_kit/contract/http_fixtures.py",
 ]
 
 [dependency-groups]

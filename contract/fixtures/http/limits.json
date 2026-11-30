@@ -1,0 +1,357 @@
+{
+  "description": "Lowered limits are published and enforced: the events route defaults to a lowered eventsPageMax, and text and JSON sizes are refused one past a lowered limit and accepted at it.",
+  "rules": [
+    "§2.7",
+    "§2.5",
+    "§7.8"
+  ],
+  "settings": {
+    "limits": {
+      "eventsPageMax": 2,
+      "conversationsPageMax": 1,
+      "textMaxChars": 10,
+      "jsonMaxBytes": 16
+    }
+  },
+  "ids": [
+    "t1",
+    "u1",
+    "t2"
+  ],
+  "clock": 1764000001000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": "valid/text-turn.records.jsonl"
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "handler": "idle"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "status": "ok",
+            "contract": "0.1.0",
+            "limits": {
+              "bodyMaxBytes": 65536,
+              "textMaxChars": 10,
+              "jsonMaxBytes": 16,
+              "jsonMaxDepth": 32,
+              "queuedTurnsMax": 5,
+              "eventsPageMax": 2,
+              "conversationsPageMax": 1,
+              "turnMaxSeconds": 600,
+              "streamMaxSeconds": 300
+            }
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000000100,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k1"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              }
+            ],
+            "hasMore": true,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=0&limit=5",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000000100,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k1"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              }
+            ],
+            "hasMore": true,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Hi 😀 there"
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000001000,
+                "threadId": "c2",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "delta": "Hi 😀 there"
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000001000,
+                "messageId": "u1"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Hi 😀 there!"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k3",
+            "text": "Fine.",
+            "pageContext": {
+              "k": "abcdefgh"
+            }
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t2",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k3"
+                  },
+                  "text": "Fine."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k4",
+            "text": "Fine.",
+            "pageContext": {
+              "k": "abcdefghi"
+            }
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

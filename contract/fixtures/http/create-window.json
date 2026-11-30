@@ -1,0 +1,287 @@
+{
+  "description": "conversationsCreatePerMinute counts a caller's conversations created in the last 60 000 ms, across scopes, sliding with createdAt. Only a request that would create is refused, refusals do not count, and Retry-After is the seconds, rounded up, until a create would succeed.",
+  "rules": [
+    "§2.7",
+    "§7.2",
+    "§7.9"
+  ],
+  "settings": {
+    "limits": {
+      "conversationsCreatePerMinute": 2
+    }
+  },
+  "ids": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "clock": 1764000000000,
+  "seed": [],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/current",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000040000
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s2"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c2",
+            "scope": "s2",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000040000,
+            "lastActiveAt": 1764000040000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Retry-After": "20"
+          },
+          "error": "rate_limited"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/current",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/current",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s3"
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Retry-After": "20"
+          },
+          "error": "rate_limited"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-bob",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c3",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000040000,
+            "lastActiveAt": 1764000040000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000059999
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Retry-After": "1"
+          },
+          "error": "rate_limited"
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000060000
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c4",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000060000,
+            "lastActiveAt": 1764000060000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Retry-After": "40"
+          },
+          "error": "rate_limited"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

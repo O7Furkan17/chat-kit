@@ -71,8 +71,8 @@ class Conversation(WireModel):
         open_run_seq: The `seq` of the open run's `RUN_STARTED`. Absent when
             no run is open.
         created_at: When the conversation was created.
-        last_active_at: When the user last started a turn in it, or
-            `created_at`.
+        last_active_at: The timestamp of the acceptance append of the user's
+            most recently accepted turn, or `created_at`.
     """
 
     id: Id
@@ -159,7 +159,8 @@ class TurnAccepted(WireModel):
 
     Attributes:
         turn_id: The accepted turn.
-        status: The turn's status when the response was sent.
+        status: For a new turn, the status its acceptance append gave it; on
+            a replay, its current status.
         created: False when the request replayed a known `clientTurnId`.
     """
 
@@ -173,7 +174,7 @@ class CancelResult(WireModel):
 
     Attributes:
         turn_id: The turn.
-        status: The turn's status when the response was sent.
+        status: The turn's status after the cancel request.
     """
 
     turn_id: Id
@@ -239,8 +240,8 @@ class Limits(WireModel):
             caller, across conversations. Absent while the limit is off, as
             it is by default.
         conversations_create_per_minute: Most conversations a caller may
-            create per minute. Absent while the limit is off, as it is by
-            default.
+            create in any 60 seconds. Absent while the limit is off, as it
+            is by default.
         streams_max_per_caller: Most open streams per caller. Absent while
             the limit is off, as it is by default.
         events_page_max: Largest `limit` on the events route.

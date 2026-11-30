@@ -1,0 +1,39 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 8,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize this page.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The page ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_failed",
+            "message": "Something went wrong. Please try again.",
+            "retryable": true
+          }
+        ],
+        "turns": {
+          "t1": "failed"
+        },
+        "archived": false,
+        "cursor": 8
+      }
+    }
+  ]
+}

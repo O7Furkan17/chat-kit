@@ -1,7 +1,7 @@
 {
   "checkpoints": [
     {
-      "afterSeq": 8,
+      "afterSeq": 11,
       "timeline": {
         "items": [
           {
@@ -20,6 +20,13 @@
             "turnId": "t1"
           },
           {
+            "kind": "tool",
+            "id": "x2",
+            "label": "Searching the help center…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
             "kind": "error",
             "turnId": "t1",
             "code": "turn_timeout",
@@ -31,7 +38,7 @@
           "t1": "failed"
         },
         "archived": false,
-        "cursor": 8
+        "cursor": 11
       }
     }
   ]

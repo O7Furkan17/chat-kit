@@ -27,8 +27,8 @@ class IntentSource(WireModel):
         source: The discriminator, always `"intent"`.
         client_turn_id: The idempotency key of the request that started the turn.
         intent: The intent name.
-        label: The capability label, resolved on the server. Absent when the
-            intent does not come from a capability.
+        label: The capability label the server resolves at acceptance
+            (CONTRACT.md §4.1). Absent when no capability names the intent.
     """
 
     source: Literal["intent"] = "intent"

@@ -1,0 +1,575 @@
+{
+  "description": "One clock reading stamps each append, clamped to the previous timestamp, or to createdAt on an empty log. lastActiveAt is the timestamp of the latest acceptance append; a replay, assistant output and the start of a queued turn leave it.",
+  "rules": [
+    "§2.4",
+    "§7.1"
+  ],
+  "ids": [
+    "t1",
+    "u1",
+    "t2",
+    "u2",
+    "t2b",
+    "u2b"
+  ],
+  "clock": 1764000000000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000050
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c2",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Hello."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000900,
+            "threadId": "c2",
+            "runId": "t1",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "handler": "idle"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000050,
+            "lastActiveAt": 1764000000050
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "First question."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000000050,
+                "threadId": "c1",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000000050,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000000050,
+                "messageId": "u1",
+                "delta": "First question."
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000000050,
+                "messageId": "u1"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 4,
+            "openRunSeq": 1,
+            "createdAt": 1764000000050,
+            "lastActiveAt": 1764000000050
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000200
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Second question."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000000200,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t2",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  },
+                  "text": "Second question."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 5,
+            "openRunSeq": 1,
+            "createdAt": 1764000000050,
+            "lastActiveAt": 1764000000200
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000300
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "First question."
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 5,
+            "openRunSeq": 1,
+            "createdAt": 1764000000050,
+            "lastActiveAt": 1764000000200
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000400
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns/t1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "cancelled"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 6,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000000400,
+                "threadId": "c1",
+                "runId": "t1",
+                "outcome": {
+                  "type": "cancelled"
+                }
+              }
+            },
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000000400,
+                "threadId": "c1",
+                "runId": "t2",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000000400,
+                "messageId": "u2",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000000400,
+                "messageId": "u2",
+                "delta": "Second question."
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000000400,
+                "messageId": "u2"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 10,
+            "openRunSeq": 7,
+            "createdAt": 1764000000050,
+            "lastActiveAt": 1764000000200
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Again."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2b",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 6,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000000900,
+                "threadId": "c2",
+                "runId": "t2b",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 7,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000000900,
+                "messageId": "u2b",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000000900,
+                "messageId": "u2b",
+                "delta": "Again."
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000000900,
+                "messageId": "u2b"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c2",
+            "scope": "help-panel",
+            "archived": false,
+            "lastSeq": 9,
+            "openRunSeq": 6,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000900
+          }
+        },
+        "appended": []
+      }
+    }
+  ]
+}

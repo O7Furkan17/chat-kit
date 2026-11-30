@@ -1,0 +1,150 @@
+{
+  "description": "A preflight from an allowed origin for a method the path serves is answered 204 before the version check and authentication; any other OPTIONS answers 405 without Access-Control-Allow-Origin.",
+  "rules": [
+    "§7.10",
+    "§7.0 methods and paths"
+  ],
+  "settings": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "credentials": true
+    }
+  },
+  "ids": [],
+  "clock": 1764000000000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "OPTIONS",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Origin": "https://app.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization, content-type, chat-kit-contract"
+          }
+        },
+        "response": {
+          "status": 204,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Access-Control-Allow-Origin": "https://app.example",
+            "Access-Control-Allow-Methods": "GET, POST",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract",
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin"
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "OPTIONS",
+          "path": "/conversations",
+          "headers": {
+            "Origin": "https://app.example",
+            "Access-Control-Request-Method": "GET"
+          }
+        },
+        "response": {
+          "status": 204,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Access-Control-Allow-Origin": "https://app.example",
+            "Access-Control-Allow-Methods": "GET, POST",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract",
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin"
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "OPTIONS",
+          "path": "/conversations/c1",
+          "headers": {
+            "Origin": "https://app.example",
+            "Access-Control-Request-Method": "POST"
+          }
+        },
+        "response": {
+          "status": 405,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Allow": "GET"
+          },
+          "absentHeaders": [
+            "Access-Control-Allow-Origin"
+          ],
+          "error": "method_not_allowed"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "OPTIONS",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Origin": "https://other.example",
+            "Access-Control-Request-Method": "POST"
+          }
+        },
+        "response": {
+          "status": 405,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Allow": "POST"
+          },
+          "absentHeaders": [
+            "Access-Control-Allow-Origin"
+          ],
+          "error": "method_not_allowed"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "OPTIONS",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Origin": "https://app.example"
+          }
+        },
+        "response": {
+          "status": 405,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Allow": "POST"
+          },
+          "absentHeaders": [
+            "Access-Control-Allow-Origin"
+          ],
+          "error": "method_not_allowed"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

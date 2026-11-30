@@ -554,6 +554,35 @@ describe('/health', () => {
     expect(urls).toStrictEqual(['/health', 'https://chat.test/api/health']);
   });
 
+  it('rejects an unhealthy 503 as retryable and reads again next time', async () => {
+    server.answerHealth = false;
+    const client = createChatClient({
+      baseUrl: server.baseUrl,
+      fetch: server.fetch,
+    });
+
+    // The error body of contract/fixtures/http/health-unhealthy.json
+    // (`unavailable`) with no retryable: §9.2 makes it retryable by default.
+    const first = client.health();
+    await settle();
+    server.take('GET', '/health').respond(
+      json(503, {
+        code: 'unavailable',
+        message: 'The service is not available.',
+      }),
+    );
+
+    expect(await rejection(first)).toMatchObject({
+      code: 'unavailable',
+      status: 503,
+      retryable: true,
+    });
+    const second = client.health();
+    await settle();
+    server.take('GET', '/health').respond(healthWith({}));
+    expect(await second).toMatchObject({ contract: '0.1.0' });
+  });
+
   it('negotiates the highest compatible version it lists', async () => {
     server.answerHealth = false;
     const client = createChatClient({

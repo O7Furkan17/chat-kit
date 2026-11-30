@@ -52,6 +52,12 @@ from chat_kit.contract.events import (
     ToolCallResult,
     ToolCallStart,
 )
+from chat_kit.contract.http_fixtures import (
+    HTTP,
+    HTTP_SUFFIX,
+    describe_http,
+    render_http,
+)
 from chat_kit.contract.reader_fixtures import (
     TIMELINE_SUFFIX,
     TIMELINES,
@@ -83,6 +89,8 @@ INVALID_SUFFIX: Final = ".json"
 _CONVERSATION: Final = "c1"
 _EPOCH: Final = 1_764_000_000_000
 _APPEND_INTERVAL_MS: Final = 100
+# The default turnMaxSeconds (CONTRACT.md §2.7), which the valid logs assume.
+_TURN_MAX_MS: Final = 600_000
 
 # Events are built before `_Log.append` stamps them with the append time.
 _UNSTAMPED: Final = 0
@@ -95,9 +103,18 @@ class _Log:
         self.records: list[EventRecord] = []
         self._clock = _EPOCH
 
+    def advance(self, ms: int) -> None:
+        """Move the clock forward without appending, as time passes on a server.
+
+        Args:
+            ms: How far to move the clock, in milliseconds.
+        """
+        self._clock += ms
+
     def append(self, *events: ChatEvent) -> None:
-        # A server stamps every record of one append from one clock reading,
-        # so records written together share a timestamp.
+        # One clock reading per append stamps every record of it (CONTRACT.md
+        # §2.4). Each append here is later than the one before, a fixture
+        # convention that lets the tests tell appends apart.
         self._clock += _APPEND_INTERVAL_MS
         for event in events:
             stamped = event.model_copy(update={"timestamp": self._clock})
@@ -286,8 +303,9 @@ def _(log: _Log) -> None:
 @_valid(
     "tool-call-overlap",
     "Two tool calls overlap each other and an assistant message; one names the "
-    "message as its parent. Each closes with TOOL_CALL_END, then "
-    'TOOL_CALL_RESULT with content "".',
+    "message as its parent, the other overlaps it without a parentMessageId. "
+    'Each closes with TOOL_CALL_END, then TOOL_CALL_RESULT with content "" in '
+    "the same append.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Compare the two plans."))
@@ -465,6 +483,26 @@ def _(log: _Log) -> None:
 
 
 @_valid(
+    "card-during-tool-call",
+    "A card opens while a tool call is open and no text message is. Rule 22 "
+    "limits only what lands inside a text message, so the open snapshot is "
+    "valid here.",
+)
+def _(log: _Log) -> None:
+    actions = [
+        CardAction(id="keep", label="Keep it", role="dismiss"),
+        CardAction(id="delete", label="Delete note", role="danger"),
+    ]
+    data: dict[str, JsonValue] = {"note": "Meeting notes, 3 March"}
+    log.append(*_text_turn("t1", "k1", "u1", "Delete my old meeting note."))
+    log.append(_tool_start("x1", "Finding the note…"))
+    log.append(_card("card1", "confirm_delete", OpenCard(actions=actions, data=data)))
+    log.append(*_tool_end("x1", "r1"))
+    _reply(log, "a1", "Please confirm.")
+    log.append(_run_finished("t1"))
+
+
+@_valid(
     "queued-two-text-turns-fifo",
     "Two typed turns are queued with their text while a run is open. Each starts "
     "in the same append as the terminal event of the run before it, first in, "
@@ -556,8 +594,8 @@ def _(log: _Log) -> None:
 
 @_valid(
     "archive-while-idle",
-    "Archive while no run is open: a short server run holds the "
-    "conversation_archived notice, and its RUN_FINISHED ends the log.",
+    "Archive while no run is open: a server run written whole in one append "
+    "holds the conversation_archived notice, and its RUN_FINISHED ends the log.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Hello!"))
@@ -570,7 +608,11 @@ def _(log: _Log) -> None:
     "run-error-turn-lost",
     "The worker dies mid-reply. Recovery writes, in one append, the closing "
     "records, RUN_ERROR turn_lost marked retryable, and the RUN_STARTED of the "
-    "queued intent turn.",
+    "queued intent turn. Read with a 200 ms lease and times in ms after the "
+    "log's first clock reading, 1764000000000: RUN_STARTED at 100 takes the "
+    "lease until 300, the handler's appends renew it to 500, the acceptance at "
+    "400 is not recovery, and recovery at 500 finds it expired, long before "
+    "the deadline at 600100, turnMaxSeconds after RUN_STARTED.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Explain the setup steps."))
@@ -588,16 +630,87 @@ def _(log: _Log) -> None:
 
 @_valid(
     "turn-timeout",
-    "A turn runs past its time limit: the open tool call is closed, then "
-    "RUN_ERROR turn_timeout ends the run.",
+    "A turn runs past turnMaxSeconds (600 s by default) with two tool calls "
+    "open: one append closes them in the order they started, then RUN_ERROR "
+    "turn_timeout ends the run. The handler keeps its lease with heartbeats, "
+    "so the deadline passes first.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Find every mention of pricing."))
     log.append(_tool_start("x1", "Searching the site…"))
+    log.append(_tool_start("x2", "Searching the help center…"))
+    log.advance(_TURN_MAX_MS)
     log.append(
         *_tool_end("x1", "r1"),
+        *_tool_end("x2", "r2"),
         _run_error("turn_timeout", "This took too long. Please try again."),
     )
+
+
+@_valid(
+    "timeout-starts-queued",
+    "A turn with a queued turn behind it runs past turnMaxSeconds: one append "
+    "closes its message, writes RUN_ERROR turn_timeout and starts the queued "
+    "turn with its input records. The handler keeps its lease with "
+    "heartbeats, so the deadline passes first.",
+)
+def _(log: _Log) -> None:
+    follow_up = "Only the first page, please."
+    log.append(*_text_turn("t1", "k1", "u1", "Check every page for broken links."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "Checking "))
+    log.append(_queued("t2", TextSource(client_turn_id="k2"), follow_up))
+    log.advance(_TURN_MAX_MS)
+    log.append(
+        _end("a1"),
+        _run_error("turn_timeout", "This took too long. Please try again."),
+        *_text_turn("t2", "k2", "u2", follow_up),
+    )
+    _reply(log, "a2", "The first page has no broken links.")
+    log.append(_run_finished("t2"))
+
+
+@_valid(
+    "turn-failed",
+    "The handler fails mid-reply: one append closes the partial message and "
+    "writes RUN_ERROR turn_failed, marked retryable.",
+)
+def _(log: _Log) -> None:
+    log.append(*_text_turn("t1", "k1", "u1", "Summarize this page."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "The page "))
+    log.append(
+        _end("a1"),
+        _run_error("turn_failed", "Something went wrong. Please try again."),
+    )
+
+
+@_valid(
+    "cancel-queued-during-recovery",
+    "A queued turn is cancelled while the open run's lease has expired. The "
+    "cancel's dequeue comes first, then recovery's closing records, RUN_ERROR "
+    "turn_lost and the next queued RUN_STARTED, all in one append, so the "
+    "cancelled turn never starts. Read with a 250 ms lease and times in ms "
+    "after the log's first clock reading, 1764000000000: the handler's "
+    "append at 300 renews the lease to 550, so the acceptances at 400 and "
+    "500 find it alive and are not recovery, and the cancel at 600 finds it "
+    "expired.",
+)
+def _(log: _Log) -> None:
+    refresh = IntentSource(client_turn_id="k3", intent="refresh_context")
+    log.append(*_text_turn("t1", "k1", "u1", "Summarize the release notes."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "The release "))
+    log.append(_queued("t2", TextSource(client_turn_id="k2"), "Skip the fixes."))
+    log.append(_queued("t3", refresh))
+    log.append(
+        _dequeued("t2", "cancelled"),
+        _end("a1"),
+        _run_error("turn_lost", "The reply stopped unexpectedly. Please try again."),
+        _run_started("t3", refresh),
+    )
+    _reply(log, "a3", "Done. I read the page again.")
+    log.append(_run_finished("t3"))
 
 
 @_valid(
@@ -616,6 +729,50 @@ def _(log: _Log) -> None:
         _custom("acme.report_ready", {"reportId": "rep_17", "pages": 3, "note": None})
     )
     log.append(_run_finished("t2"))
+
+
+@_valid(
+    "server-run-held-behind-user-turns",
+    "A server run requested between two queued user turns starts after the "
+    "first and before the second. It has no record while it waits, so the log "
+    "cannot show when it was requested: its place in the queue is checked by "
+    "review and by the server's tests, not by the walker.",
+)
+def _(log: _Log) -> None:
+    second = "And list the authors."
+    refresh = IntentSource(client_turn_id="k3", intent="refresh_context")
+    log.append(*_text_turn("t1", "k1", "u1", "Summarize the changes."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "Three pages changed."))
+    log.append(_queued("t2", TextSource(client_turn_id="k2"), second))
+    # The server requests run s1 here, between the two acceptances.
+    log.append(_queued("t3", refresh))
+    log.append(_end("a1"))
+    log.append(_run_finished("t1"), *_text_turn("t2", "k2", "u2", second))
+    _reply(log, "a2", "Ana and Ben wrote them.")
+    log.append(_run_finished("t2"), _run_started("s1", ServerSource()))
+    log.append(_custom("acme.digest_ready", {"digestId": "dg_4"}))
+    log.append(_run_finished("s1"), _run_started("t3", refresh))
+    _reply(log, "a3", "Done. I read the page again.")
+    log.append(_run_finished("t3"))
+
+
+@_valid(
+    "archive-running-server-run",
+    "Archive while a server run is open and a user turn waits inside it: the "
+    "archive dequeues the turn and ends the server run as cancelled.",
+)
+def _(log: _Log) -> None:
+    log.append(*_text_turn("t1", "k1", "u1", "Any news?"))
+    _reply(log, "a1", "Not yet. I will check the feeds.")
+    log.append(_run_finished("t1"), _run_started("s1", ServerSource()))
+    log.append(_custom("acme.sync_started", {"feeds": 2}))
+    log.append(_queued("t2", TextSource(client_turn_id="k2"), "Show me the news."))
+    log.append(
+        _dequeued("t2", "archived"),
+        _archived(),
+        _run_finished("s1", "cancelled"),
+    )
 
 
 # Invalid records -------------------------------------------------------------
@@ -869,10 +1026,14 @@ def _() -> dict[str, Any]:
 # Rendering -------------------------------------------------------------------
 
 
-def _render_valid(build: Callable[[_Log], None]) -> str:
+def _valid_log(name: str) -> list[EventRecord]:
     log = _Log()
-    build(log)
-    return "".join(record.model_dump_json() + "\n" for record in log.records)
+    _VALID[name].build(log)
+    return log.records
+
+
+def _render_valid(name: str) -> str:
+    return "".join(record.model_dump_json() + "\n" for record in _valid_log(name))
 
 
 def _render_invalid(invalid: _Invalid) -> str:
@@ -900,7 +1061,11 @@ def _render_readme() -> str:
         "validates against `contract.schema.json`, and every event against the",
         "vendored AG-UI schema. The Python tests also walk each log as one AG-UI",
         "stream and check the ordering rules of CONTRACT.md §5. Records written in",
-        "one append share a timestamp, so the tests can tell appends apart.",
+        "one append share a timestamp (§2.4), and each append is stamped later",
+        "than the one before. The server's clamp allows equal timestamps, but",
+        "these fixtures never use them, so the tests can tell appends apart. The",
+        "logs assume the default limits of §2.7. A log whose recovery depends on",
+        "the lease TTL, which is not a limit, names the TTL in its description.",
         "",
         "What a scenario shows beyond those rules, such as a card answer that",
         "carries a summary, is checked only by reviewing the fixture's diff.",
@@ -961,6 +1126,41 @@ def _render_readme() -> str:
         "| Fixture | Rules shown |",
         "| --- | --- |",
         *(f"| `{name}` | {stream.description} |" for name, stream in STREAMS.items()),
+        "",
+        "## http/",
+        "",
+        f"Each `<name>{HTTP_SUFFIX}` file describes a server (`settings` and the",
+        "fake `app` it runs), the conversations it holds before the first step",
+        "(`seed`), the ids it mints (`ids`) and `steps`: clock moves, what the",
+        "handlers dispatched from then on do, and exchanges. An exchange is a",
+        "`request`, the `response` the server must give and the appends it",
+        "committed (`appended`), each a list of records. A request carries its",
+        "body as JSON (`body`), as text (`bodyText`) or as bytes (`bodyBase64`).",
+        "A stream response's `bodyText` holds frames only; a server's stream",
+        "matches it once its optional `retry:` line and its comment lines are",
+        "removed. The ids a server mints are compared up to a renaming, in the",
+        "order they first appear, and a `RUN_ERROR` message matches any safe",
+        "text. The format is CONTRACT.md §10; the expected responses and records",
+        "are written by hand in `http_fixtures.py`.",
+        "",
+        "No server replays them yet. Until one does, the Python tests check each",
+        "file on its own: bodies and records against the models, error codes",
+        "against §9.2, `Allow` and preflight headers against §7.0 and §7.10,",
+        "the seeded and appended records with the walker of the `valid/` logs,",
+        "and the stamps, statuses, recovery causes and due recovery, the",
+        "conversations current and each list page hold, page sizes, intent",
+        "labels, ids and settings against the rules they follow. `appended`",
+        "lists each append on its own, so the walker sees where appends split.",
+        "Which check answers a request that breaks several, as",
+        "`errors-precedence` shows, is checked only by reviewing the fixture's",
+        "diff.",
+        "",
+        "| Fixture | Rules shown |",
+        "| --- | --- |",
+        *(
+            f"| `{name}` | {description} |"
+            for name, description in describe_http(_valid_log)
+        ),
     ]
     return "\n".join(lines) + "\n"
 
@@ -975,8 +1175,8 @@ def render_fixtures() -> dict[str, str]:
     if TIMELINES.keys() != _VALID.keys():
         raise ValueError("every valid log needs its expected timelines, and only those")
     files = {"README.md": _render_readme()}
-    for name, valid in _VALID.items():
-        files[f"valid/{name}{VALID_SUFFIX}"] = _render_valid(valid.build)
+    for name in _VALID:
+        files[f"valid/{name}{VALID_SUFFIX}"] = _render_valid(name)
         files[f"valid/{name}{TIMELINE_SUFFIX}"] = render_timeline(TIMELINES[name])
     for name, build in TOLERANCE.items():
         files[f"tolerance/{name}{TOLERANCE_SUFFIX}"] = render_tolerance(build)
@@ -984,6 +1184,8 @@ def render_fixtures() -> dict[str, str]:
         files[f"invalid/{name}{INVALID_SUFFIX}"] = _render_invalid(invalid)
     for name, stream in STREAMS.items():
         files[f"stream/{name}{STREAM_SUFFIX}"] = render_stream(stream)
+    for name, build in HTTP.items():
+        files[f"http/{name}{HTTP_SUFFIX}"] = render_http(build, _valid_log)
     return files
 
 
@@ -996,6 +1198,7 @@ def _recorded_files(directory: Path) -> set[str]:
         ("invalid", f"*{INVALID_SUFFIX}"),
         ("tolerance", f"*{TOLERANCE_SUFFIX}"),
         ("stream", f"*{STREAM_SUFFIX}"),
+        ("http", f"*{HTTP_SUFFIX}"),
     ]
     found = {
         path.relative_to(directory).as_posix()

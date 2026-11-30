@@ -1,6 +1,6 @@
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -89,7 +89,7 @@ def test_valid_fixture_records_match_the_contract_schema(path: Path) -> None:
 def test_valid_fixture_is_one_well_ordered_stream(path: Path) -> None:
     records = [EventRecord.model_validate_json(line) for line in _lines(path)]
 
-    _check_stream(records)
+    check_stream(records)
 
 
 _Log = list[dict[str, Any]]
@@ -167,7 +167,195 @@ def test_stream_check_refuses_a_broken_archive(case: str) -> None:
     records = [EventRecord.model_validate_json(json.dumps(record)) for record in log]
 
     with pytest.raises(pytest.fail.Exception, match=re.escape(message)):
-        _check_stream(records)
+        check_stream(records)
+
+
+def _parent(seq: int, parent: str) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[seq - 1]["event"]["parentMessageId"] = parent
+
+    return edit
+
+
+def _shift(seqs: range, ms: int) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        for seq in seqs:
+            log[seq - 1]["event"]["timestamp"] += ms
+
+    return edit
+
+
+def _stamp(seqs: range, timestamp: int) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        for seq in seqs:
+            log[seq - 1]["event"]["timestamp"] = timestamp
+
+    return edit
+
+
+def _reorder(seqs: range, order: list[int]) -> Callable[[_Log], None]:
+    # Puts the events of `seqs` in the given order of their seq numbers.
+    def edit(log: _Log) -> None:
+        events = {seq: log[seq - 1]["event"] for seq in seqs}
+        for seq, source in zip(seqs, order, strict=True):
+            log[seq - 1]["event"] = events[source]
+
+    return edit
+
+
+def _chain(*edits: Callable[[_Log], None]) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        for step in edits:
+            step(log)
+
+    return edit
+
+
+def _retryable(seq: int, value: bool | None) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        event = log[seq - 1]["event"]
+        if value is None:
+            del event["metadata"]
+        else:
+            event["metadata"]["chat-kit"]["retryable"] = value
+
+    return edit
+
+
+def _drop_label(seq: int) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        del log[seq - 1]["event"]["metadata"]["chat-kit"]["label"]
+
+    return edit
+
+
+_RUN_STARTED_AT = 1_764_000_000_100
+
+# Each breaks one walker rule in a valid log, so the rule is shown to fail.
+_BROKEN_STREAMS = {
+    "parent-is-a-user-message": (
+        "tool-call-overlap",
+        _parent(7, "u1"),
+        "parentMessageId names no open assistant message",
+    ),
+    "parent-opens-after-the-call": (
+        "intent-chip",
+        _parent(2, "a1"),
+        "parentMessageId names no open assistant message",
+    ),
+    "parent-unknown": (
+        "tool-call-overlap",
+        _parent(7, "a9"),
+        "parentMessageId names no open assistant message",
+    ),
+    "result-in-its-own-append": (
+        "tool-call-overlap",
+        _shift(range(10, 11), 50),
+        "TOOL_CALL_END and TOOL_CALL_RESULT are not one append",
+    ),
+    "message-closed-before-tool": (
+        "cancel-mid-message",
+        _reorder(range(9, 12), [11, 9, 10]),
+        "a tool call is closed after the message",
+    ),
+    "dequeue-after-recovery-closes": (
+        "cancel-queued-during-recovery",
+        _reorder(range(9, 11), [10, 9]),
+        "the terminal append closes an item before it dequeues a turn",
+    ),
+    "acceptance-before-recovery": (
+        "run-error-turn-lost",
+        _stamp(range(7, 8), _RUN_STARTED_AT + 400),
+        "an acceptance comes before recovery in one append",
+    ),
+    "tools-closed-out-of-start-order": (
+        "turn-timeout",
+        _reorder(range(7, 11), [9, 10, 7, 8]),
+        "tool calls are closed out of their start order",
+    ),
+    "timeout-at-the-limit": (
+        "turn-timeout",
+        _stamp(range(7, 12), _RUN_STARTED_AT + 600_000),
+        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+    ),
+    "timeout-too-early": (
+        "turn-timeout",
+        _stamp(range(7, 12), _RUN_STARTED_AT + 300),
+        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+    ),
+    "run-info-differs-from-turn-queued": (
+        "run-error-turn-lost",
+        _drop_label(10),
+        "RunInfo differs from turn_queued",
+    ),
+    "library-error-not-retryable": (
+        "run-error-turn-lost",
+        _retryable(9, False),
+        "a library RUN_ERROR code is always retryable",
+    ),
+    "library-error-without-retryable": (
+        "turn-failed",
+        _retryable(8, None),
+        "a library RUN_ERROR code is always retryable",
+    ),
+}
+
+
+def _broken(name: str, edit: Callable[[_Log], None]) -> list[EventRecord]:
+    log = [
+        json.loads(line)
+        for line in _lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
+    ]
+    edit(log)
+    return [EventRecord.model_validate_json(json.dumps(record)) for record in log]
+
+
+@pytest.mark.parametrize("case", _BROKEN_STREAMS)
+def test_stream_check_refuses_a_broken_log(case: str) -> None:
+    name, edit, message = _BROKEN_STREAMS[case]
+    records = _broken(name, edit)
+
+    with pytest.raises(pytest.fail.Exception, match=re.escape(message)):
+        check_stream(records)
+
+
+# Each writes items together with the terminal event, closing them in an order
+# rule 17 forbids for items that were open when the append began.
+_TERMINAL_APPENDS_WITH_WHOLE_ITEMS = {
+    # x2 closes before x1 and the message before x1; none was open before.
+    "tools-and-message-opened-in-the-append": (
+        "tool-call-overlap",
+        _chain(
+            _reorder(range(9, 16), [12, 13, 11, 14, 15, 9, 10]),
+            _stamp(range(5, 17), _RUN_STARTED_AT + 100),
+        ),
+    ),
+    # A whole message comes before the closing of x1, which was open before.
+    "message-opened-in-the-append": (
+        "intent-chip",
+        _chain(
+            _reorder(range(3, 8), [5, 6, 7, 3, 4]),
+            _stamp(range(3, 9), _RUN_STARTED_AT + 200),
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", _TERMINAL_APPENDS_WITH_WHOLE_ITEMS)
+def test_stream_check_orders_only_the_items_open_before_the_terminal_append(
+    case: str,
+) -> None:
+    name, edit = _TERMINAL_APPENDS_WITH_WHOLE_ITEMS[case]
+
+    check_stream(_broken(name, edit))
+
+
+def test_stream_check_parts_appends_that_share_a_timestamp() -> None:
+    # The handler ends the message in its own append; the cancel append then
+    # closes the tool call at the same clock reading (§2.4 allows it).
+    records = _broken("cancel-mid-message", _reorder(range(9, 12), [11, 9, 10]))
+
+    check_stream(records, append_starts={10})
 
 
 @pytest.mark.parametrize("path", _by_name(INVALID_FILES))
@@ -197,8 +385,16 @@ def test_spec_example_is_the_text_turn_fixture() -> None:
 #
 # The AG-UI schema checks single events and leaves ordering to the consumer, so
 # this walker checks the grammar and the numbered rules of CONTRACT.md §5 that
-# a log shows on its own. The fixtures stamp every record of one append with
-# the same timestamp, which is how it tells appends apart.
+# a log shows on its own. A server stamps every record of one append with the
+# same timestamp (§2.4), and the fixtures also stamp each append later than the
+# one before, which is how the walker tells appends apart. A server log may
+# give two appends one timestamp, so a caller that knows where its appends
+# start passes them to the walker.
+
+# The default turnMaxSeconds (§2.7), which the valid logs assume.
+_TURN_MAX_MS = 600_000
+
+_LIBRARY_ERRORS = frozenset({"turn_failed", "turn_lost", "turn_timeout"})
 
 
 @dataclass
@@ -210,6 +406,9 @@ class _Card:
 @dataclass
 class _Stream:
     records: list[EventRecord]
+    turn_max_ms: int = _TURN_MAX_MS
+    # The seqs where an append is known to start, besides timestamp changes.
+    append_starts: frozenset[int] = frozenset()
     thread_id: str | None = None
     open_run: str | None = None
     started: set[str] = field(default_factory=set[str])
@@ -218,6 +417,9 @@ class _Stream:
     open_message: TextMessageStart | None = None
     open_tools: set[str] = field(default_factory=set[str])
     tool_ids: set[str] = field(default_factory=set[str])
+    # The index of each tool call's TOOL_CALL_START, for rule 17's order.
+    tool_starts: dict[str, int] = field(default_factory=dict[str, int])
+    run_started_at: int | None = None
     # Text messages, tool results and cards share one id space (§2.3).
     message_ids: set[str] = field(default_factory=set[str])
     cards: dict[str, _Card] = field(default_factory=dict[str, _Card])
@@ -239,14 +441,23 @@ def _dequeued(event: Custom) -> TurnDequeuedValue:
     return TurnDequeuedValue.model_validate_json(json.dumps(event.value))
 
 
-def _same_append(first: EventRecord, second: EventRecord | None) -> bool:
-    return second is not None and second.event.timestamp == first.event.timestamp
+def _same_append(
+    stream: _Stream, first: EventRecord, second: EventRecord | None
+) -> bool:
+    # Records of one append share a timestamp (§2.4); a known append start
+    # between them parts records that share one too.
+    if second is None or second.event.timestamp != first.event.timestamp:
+        return False
+    low, high = sorted((first.seq, second.seq))
+    return not any(low < seq <= high for seq in stream.append_starts)
 
 
 def _start_of_append(stream: _Stream, index: int) -> list[EventRecord]:
     # The records written before `index` in the same append, in log order.
     start = index
-    while start > 0 and _same_append(stream.records[index], stream.records[start - 1]):
+    while start > 0 and _same_append(
+        stream, stream.records[index], stream.records[start - 1]
+    ):
         start -= 1
     return stream.records[start:index]
 
@@ -255,14 +466,33 @@ def _rest_of_append(stream: _Stream, index: int) -> list[EventRecord]:
     # The records written after `index` in the same append.
     end = index + 1
     while end < len(stream.records) and _same_append(
-        stream.records[index], stream.records[end]
+        stream, stream.records[index], stream.records[end]
     ):
         end += 1
     return stream.records[index + 1 : end]
 
 
-def _check_stream(records: list[EventRecord]) -> None:
-    stream = _Stream(records)
+def check_stream(
+    records: list[EventRecord],
+    turn_max_ms: int = _TURN_MAX_MS,
+    append_starts: Collection[int] = (),
+) -> None:
+    """Check one log against the grammar and the rules a log shows (§5).
+
+    An append ends wherever the timestamp changes. Two appends may share a
+    timestamp (§2.4), so a caller that knows where appends start passes them.
+
+    Args:
+        records: The log, in `seq` order.
+        turn_max_ms: The turnMaxSeconds the log was written under, in ms.
+        append_starts: The seq of each record known to start an append.
+
+    Raises:
+        pytest.fail.Exception: When the log breaks the grammar or a rule of §5.
+    """
+    stream = _Stream(
+        records, turn_max_ms=turn_max_ms, append_starts=frozenset(append_starts)
+    )
     for index, record in enumerate(records):
         previous = stream.at(index - 1)
         if previous is not None:
@@ -272,12 +502,18 @@ def _check_stream(records: list[EventRecord]) -> None:
                 "timestamp decreases",
             )
             if isinstance(previous.event, ToolCallEnd):
-                # Rule 15: the result immediately follows the end.
+                # Rule 15: the result immediately follows the end; rule 3:
+                # both are one append.
                 _require(
                     isinstance(record.event, ToolCallResult)
                     and record.event.tool_call_id == previous.event.tool_call_id,
                     record,
                     "TOOL_CALL_RESULT must follow TOOL_CALL_END",
+                )
+                _require(
+                    _same_append(stream, previous, record),
+                    record,
+                    "TOOL_CALL_END and TOOL_CALL_RESULT are not one append",
                 )
         if not isinstance(record.event, RunStarted):
             # Rule 4: every event lies inside a run.
@@ -310,7 +546,8 @@ def _check_event(stream: _Stream, index: int) -> None:
         case ToolCallStart():
             _require(event.tool_call_id not in stream.tool_ids, record, "id reused")
             if event.parent_message_id is not None:
-                # Rule 16: the parent is the assistant message it overlaps.
+                # Rule 16: the parent is the assistant message open at
+                # TOOL_CALL_START.
                 _require(
                     stream.open_message is not None
                     and stream.open_message.message_id == event.parent_message_id
@@ -320,6 +557,7 @@ def _check_event(stream: _Stream, index: int) -> None:
                 )
             stream.tool_ids.add(event.tool_call_id)
             stream.open_tools.add(event.tool_call_id)
+            stream.tool_starts[event.tool_call_id] = index
         case ToolCallEnd():
             _require(
                 event.tool_call_id in stream.open_tools, record, "call is not open"
@@ -377,7 +615,7 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
             following = stream.at(index + 1)
             _require(
                 following is not None
-                and _same_append(record, following)
+                and _same_append(stream, record, following)
                 and isinstance(following.event, ActivitySnapshot)
                 and following.event.message_id == info.card_id
                 and isinstance(following.event.content, AnsweredCard),
@@ -388,6 +626,7 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
         _check_user_text(stream, index + 1, None if head is None else head.text)
     stream.started.add(event.run_id)
     stream.open_run = event.run_id
+    stream.run_started_at = event.timestamp
 
 
 def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> None:
@@ -403,7 +642,7 @@ def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> No
     events = [
         record.event
         for record in stream.records[index : index + 3]
-        if _same_append(run_started, record)
+        if _same_append(stream, run_started, record)
     ]
     match events:
         case [
@@ -423,14 +662,110 @@ def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> No
             )
 
 
+def _is_dequeue(record: EventRecord) -> bool:
+    return isinstance(record.event, Custom) and record.event.name == TURN_DEQUEUED
+
+
 def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) -> None:
     record = stream.records[index]
     if isinstance(event, RunFinished):
         _require(event.run_id == stream.open_run, record, "ends another run")
         _require(event.thread_id == stream.thread_id, record, "another thread")
-    # Rule 17: every item is closed before the terminal event.
+    # Rule 17: every item is closed before the terminal event, the tool calls
+    # in the order they started, then the message.
     _require(stream.open_message is None, record, "message left open")
     _require(not stream.open_tools, record, "tool call left open")
+    # The order applies to items open when the append began: a handler may
+    # write whole items together with its terminal event (rule 7).
+    append = _start_of_append(stream, index)
+    messages_opened = {
+        earlier.event.message_id
+        for earlier in append
+        if isinstance(earlier.event, TextMessageStart)
+    }
+    tools_opened = {
+        earlier.event.tool_call_id
+        for earlier in append
+        if isinstance(earlier.event, ToolCallStart)
+    }
+    closing = [
+        earlier
+        for earlier in append
+        if not (
+            isinstance(earlier.event, TextMessageEnd)
+            and earlier.event.message_id in messages_opened
+        )
+        and not (
+            isinstance(earlier.event, ToolCallEnd | ToolCallResult)
+            and earlier.event.tool_call_id in tools_opened
+        )
+    ]
+    ends = [
+        stream.tool_starts[earlier.event.tool_call_id]
+        for earlier in closing
+        if isinstance(earlier.event, ToolCallEnd)
+    ]
+    _require(
+        ends == sorted(ends), record, "tool calls are closed out of their start order"
+    )
+    message_end = next(
+        (
+            n
+            for n, earlier in enumerate(closing)
+            if isinstance(earlier.event, TextMessageEnd)
+        ),
+        None,
+    )
+    _require(
+        message_end is None
+        or not any(
+            isinstance(later.event, ToolCallEnd) for later in closing[message_end:]
+        ),
+        record,
+        "a tool call is closed after the message",
+    )
+    # Rule 11: a cancel of a queued turn that meets due recovery writes its
+    # turn_dequeued before recovery's closing records.
+    # True for a turn_dequeued, False for a closing record; every True must
+    # come first.
+    dequeue_flags = [
+        isinstance(earlier.event, Custom)
+        for earlier in closing
+        if _is_dequeue(earlier)
+        or isinstance(earlier.event, ToolCallEnd | ToolCallResult | TextMessageEnd)
+    ]
+    _require(
+        dequeue_flags == sorted(dequeue_flags, reverse=True),
+        record,
+        "the terminal append closes an item before it dequeues a turn",
+    )
+    # Rule 11, from the other end: recovery that is due comes before an
+    # acceptance, so no turn is queued ahead of a terminal event in its append.
+    _require(
+        not any(
+            isinstance(earlier.event, Custom) and earlier.event.name == TURN_QUEUED
+            for earlier in append
+        ),
+        record,
+        "an acceptance comes before recovery in one append",
+    )
+    if isinstance(event, RunError):
+        if event.code in _LIBRARY_ERRORS:
+            # §9.3: the library's codes are always written retryable.
+            _require(
+                event.metadata is not None and event.metadata.chat_kit.retryable,
+                record,
+                "a library RUN_ERROR code is always retryable",
+            )
+        if event.code == "turn_timeout":
+            # §2.4: the duration starts at RUN_STARTED and must exceed the
+            # limit.
+            assert stream.run_started_at is not None
+            _require(
+                event.timestamp - stream.run_started_at > stream.turn_max_ms,
+                record,
+                "turn_timeout within turnMaxSeconds of RUN_STARTED",
+            )
     # Rule 7: exactly one terminal event; the run is closed from here on.
     stream.open_run = None
     if stream.queue:
@@ -438,7 +773,7 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
         following = stream.at(index + 1)
         _require(
             following is not None
-            and _same_append(record, following)
+            and _same_append(stream, record, following)
             and isinstance(following.event, RunStarted),
             record,
             "the next queued turn does not start in the terminal append",
@@ -465,6 +800,7 @@ def _check_card(stream: _Stream, index: int, event: ActivitySnapshot) -> None:
             record,
             f"another {event.activity_type} card is open",
         )
+        # Rule 22: an open card is never written inside a message.
         _require(stream.open_message is None, record, "card inside a message")
         stream.message_ids.add(event.message_id)
         stream.cards[event.message_id] = _Card(event.activity_type, "open")
@@ -480,7 +816,7 @@ def _check_card(stream: _Stream, index: int, event: ActivitySnapshot) -> None:
         following = stream.at(index + 1)
         _require(
             following is not None
-            and _same_append(record, following)
+            and _same_append(stream, record, following)
             and isinstance(following.event, ActivitySnapshot)
             and isinstance(following.event.content, OpenCard)
             and following.event.activity_type == event.activity_type,
@@ -497,7 +833,7 @@ def _check_card(stream: _Stream, index: int, event: ActivitySnapshot) -> None:
     elif isinstance(previous.event, Custom) and previous.event.name == TURN_QUEUED:
         info = _queued(previous.event).info
     _require(
-        _same_append(previous, record)
+        _same_append(stream, previous, record)
         and isinstance(info, CardSource)
         and info.card_id == event.message_id
         and info.action == content.action,
@@ -565,7 +901,7 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
         following = stream.at(index + 1)
         _require(
             following is not None
-            and _same_append(record, following)
+            and _same_append(stream, record, following)
             and isinstance(following.event, RunFinished)
             and index + 2 == len(stream.records),
             record,
@@ -596,7 +932,7 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
         previous = stream.at(index - 1)
         idle = (
             previous is not None
-            and _same_append(previous, record)
+            and _same_append(stream, previous, record)
             and isinstance(previous.event, RunStarted)
             and isinstance(previous.event.metadata.chat_kit, ServerSource)
         )

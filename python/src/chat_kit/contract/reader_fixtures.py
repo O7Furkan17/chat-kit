@@ -473,6 +473,36 @@ def _() -> Checkpoints:
     ]
 
 
+@_expect("card-during-tool-call")
+def _() -> Checkpoints:
+    request = _user("u1", "Delete my old meeting note.", "t1")
+    card = _card("card1", "confirm_delete", "card", _open(_DELETE, _DELETE_DATA), "t1")
+    return [
+        (
+            6,
+            _timeline(
+                6,
+                [request, _tool("x1", "Finding the note…", "t1", running=True), card],
+                {"t1": "running"},
+                open_run="t1",
+            ),
+        ),
+        (
+            12,
+            _timeline(
+                12,
+                [
+                    request,
+                    _tool("x1", "Finding the note…", "t1"),
+                    card,
+                    _bot("a1", "Please confirm.", "t1"),
+                ],
+                {"t1": "succeeded"},
+            ),
+        ),
+    ]
+
+
 @_expect("queued-two-text-turns-fifo")
 def _() -> Checkpoints:
     second = "Also check the second page."
@@ -697,12 +727,13 @@ def _() -> Checkpoints:
 def _() -> Checkpoints:
     return [
         (
-            8,
+            11,
             _timeline(
-                8,
+                11,
                 [
                     _user("u1", "Find every mention of pricing.", "t1"),
                     _tool("x1", "Searching the site…", "t1"),
+                    _tool("x2", "Searching the help center…", "t1"),
                     _error(
                         "t1",
                         "turn_timeout",
@@ -713,6 +744,124 @@ def _() -> Checkpoints:
                 {"t1": "failed"},
             ),
         )
+    ]
+
+
+@_expect("timeout-starts-queued")
+def _() -> Checkpoints:
+    question = _user("u1", "Check every page for broken links.", "t1")
+    follow_up = "Only the first page, please."
+    return [
+        (
+            7,
+            _timeline(
+                7,
+                [
+                    question,
+                    _bot("a1", "Checking ", "t1", streaming=True),
+                    _pending_text("t2", follow_up),
+                ],
+                {"t1": "running", "t2": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            17,
+            _timeline(
+                17,
+                [
+                    question,
+                    _bot("a1", "Checking ", "t1"),
+                    _error(
+                        "t1",
+                        "turn_timeout",
+                        "This took too long. Please try again.",
+                        retryable=True,
+                    ),
+                    _user("u2", follow_up, "t2"),
+                    _bot("a2", "The first page has no broken links.", "t2"),
+                ],
+                {"t1": "failed", "t2": "succeeded"},
+            ),
+        ),
+    ]
+
+
+@_expect("turn-failed")
+def _() -> Checkpoints:
+    return [
+        (
+            8,
+            _timeline(
+                8,
+                [
+                    _user("u1", "Summarize this page.", "t1"),
+                    _bot("a1", "The page ", "t1"),
+                    _error(
+                        "t1",
+                        "turn_failed",
+                        "Something went wrong. Please try again.",
+                        retryable=True,
+                    ),
+                ],
+                {"t1": "failed"},
+            ),
+        )
+    ]
+
+
+@_expect("cancel-queued-during-recovery")
+def _() -> Checkpoints:
+    question = _user("u1", "Summarize the release notes.", "t1")
+    lost = _error(
+        "t1",
+        "turn_lost",
+        "The reply stopped unexpectedly. Please try again.",
+        retryable=True,
+    )
+    return [
+        (
+            8,
+            _timeline(
+                8,
+                [
+                    question,
+                    _bot("a1", "The release ", "t1", streaming=True),
+                    _pending_text("t2", "Skip the fixes."),
+                    _pending_intent("t3", "refresh_context"),
+                ],
+                {"t1": "running", "t2": "queued", "t3": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            12,
+            _timeline(
+                12,
+                [
+                    question,
+                    _bot("a1", "The release ", "t1"),
+                    lost,
+                    _chip("t3", "refresh_context"),
+                ],
+                {"t1": "failed", "t2": "cancelled", "t3": "running"},
+                open_run="t3",
+            ),
+        ),
+        (
+            16,
+            _timeline(
+                16,
+                [
+                    question,
+                    _bot("a1", "The release ", "t1"),
+                    lost,
+                    _chip("t3", "refresh_context"),
+                    _bot("a3", "Done. I read the page again.", "t3"),
+                ],
+                {"t1": "failed", "t2": "cancelled", "t3": "succeeded"},
+            ),
+        ),
     ]
 
 
@@ -730,6 +879,77 @@ def _() -> Checkpoints:
                 {"t1": "succeeded", "t2": "succeeded"},
             ),
         )
+    ]
+
+
+@_expect("server-run-held-behind-user-turns")
+def _() -> Checkpoints:
+    done = [
+        _user("u1", "Summarize the changes.", "t1"),
+        _bot("a1", "Three pages changed.", "t1"),
+        _user("u2", "And list the authors.", "t2"),
+        _bot("a2", "Ana and Ben wrote them.", "t2"),
+    ]
+    return [
+        (
+            19,
+            _timeline(
+                19,
+                [*done, _pending_intent("t3", "refresh_context")],
+                {
+                    "t1": "succeeded",
+                    "t2": "succeeded",
+                    "t3": "queued",
+                    "s1": "running",
+                },
+                open_run="s1",
+            ),
+        ),
+        (
+            26,
+            _timeline(
+                26,
+                [
+                    *done,
+                    _chip("t3", "refresh_context"),
+                    _bot("a3", "Done. I read the page again.", "t3"),
+                ],
+                {
+                    "t1": "succeeded",
+                    "t2": "succeeded",
+                    "t3": "succeeded",
+                    "s1": "succeeded",
+                },
+            ),
+        ),
+    ]
+
+
+@_expect("archive-running-server-run")
+def _() -> Checkpoints:
+    first = [
+        _user("u1", "Any news?", "t1"),
+        _bot("a1", "Not yet. I will check the feeds.", "t1"),
+    ]
+    return [
+        (
+            11,
+            _timeline(
+                11,
+                [*first, _pending_text("t2", "Show me the news.")],
+                {"t1": "succeeded", "s1": "running", "t2": "queued"},
+                open_run="s1",
+            ),
+        ),
+        (
+            14,
+            _timeline(
+                14,
+                first,
+                {"t1": "succeeded", "s1": "cancelled", "t2": "cancelled"},
+                archived=True,
+            ),
+        ),
     ]
 
 
@@ -981,6 +1201,18 @@ def _() -> Tolerance:
             },
         )
     )
+    s.add(_snapshot("card3", "poll", _open(_actions(("yes", "Yes", "primary")), {})))
+    s.add(
+        _snapshot(
+            "card3",
+            "poll",
+            {
+                "state": "pending_review",
+                "actions": _actions(("yes", "Yes", "primary")),
+                "data": {},
+            },
+        )
+    )
     s.add(_queued("t2", {"source": "scheduled"}))
     s.add(_queued("t3", _text_info("k3"), "Later."))
     s.add(_dequeued("t3", "superseded"))
@@ -989,12 +1221,13 @@ def _() -> Tolerance:
     s.add(_run_finished("t2"))
     return Tolerance(
         "Open-set fallbacks (§1.4): an unknown run source draws no chip or pending"
-        " item, an unknown action role becomes secondary, an unknown card state is"
-        " kept hidden with only its state, an unknown dequeue reason means"
-        " cancelled, and an unknown outcome means succeeded.",
+        " item, an unknown action role becomes secondary, a card in an unknown"
+        " state, its first or a later one, is kept hidden with only its state, an"
+        " unknown dequeue reason means cancelled, and an unknown outcome means"
+        " succeeded.",
         s.steps,
         _timeline(
-            9,
+            11,
             [
                 _card(
                     "card1",
@@ -1004,6 +1237,7 @@ def _() -> Tolerance:
                     "t1",
                 ),
                 _card("card2", "review", "hidden", {"state": "pending_review"}, "t1"),
+                _card("card3", "poll", "hidden", {"state": "pending_review"}, "t1"),
             ],
             {"t1": "succeeded", "t2": "succeeded", "t3": "cancelled"},
         ),
@@ -1301,6 +1535,56 @@ def _() -> Tolerance:
     )
 
 
+@_tolerance("card-inside-message")
+def _() -> Tolerance:
+    ok = _actions(("ok", "OK", "primary"))
+    s = _Steps()
+    s.add(_run_started("t1", _text_info("k1")))
+    s.add(_start("a1"))
+    s.add(_delta("a1", "Two notices follow."))
+    s.add(
+        _snapshot("cardM", "notice", _open(ok, {"n": 1})),
+        Outcome("applied", reported=True),
+    )
+    s.add(
+        _snapshot("cardM", "notice", _expired(ok, {"n": 1})),
+        Outcome("applied", reported=True),
+    )
+    s.add(
+        _snapshot("cardM", "notice", {"state": "pending_review", "actions": ok}),
+        SKIPPED,
+    )
+    s.add(
+        _snapshot("cardN", "notice", _open(ok, {"n": 2})),
+        Outcome("applied", reported=True),
+    )
+    s.add(
+        _snapshot("cardP", "review", {"state": "pending_review", "actions": ok}),
+    )
+    s.add(_end("a1"))
+    s.add(_run_finished("t1"))
+    return Tolerance(
+        "An open or expired card snapshot between a message's START and END is"
+        " applied and reported (§5.6 rule 22, §5.7): an expiry with the newer card"
+        " of its kind (rule 20) and a lone new card alike. A snapshot in an"
+        " unknown state there is an open-set fallback (§1.4), applied without a"
+        " report, unless its card is already in a final state: then it is skipped"
+        " and reported like any snapshot after a final state. The cards keep the"
+        " positions of their first snapshots.",
+        s.steps,
+        _timeline(
+            10,
+            [
+                _bot("a1", "Two notices follow.", "t1"),
+                _card("cardM", "notice", "hidden", _expired(ok, {"n": 1}), "t1"),
+                _card("cardN", "notice", "card", _open(ok, {"n": 2}), "t1"),
+                _card("cardP", "review", "hidden", {"state": "pending_review"}, "t1"),
+            ],
+            {"t1": "succeeded"},
+        ),
+    )
+
+
 @_tolerance("duplicate-starts-and-overlap")
 def _() -> Tolerance:
     s = _Steps()
@@ -1366,6 +1650,7 @@ def _() -> Tolerance:
         _custom("acme.progress", {"pct": 50}),
         Outcome("applied", reported=True, app=True),
     )
+    s.add(_custom("chat-kit.future", {"turnId": "t1"}), Outcome("applied", app=True))
     s.add(_queued("t2", _text_info("k2"), "Next"))
     s.add(_queued("t2", _text_info("k2"), "Next"), SKIPPED)
     s.add(_dequeued("t1", "cancelled"), SKIPPED)
@@ -1382,13 +1667,15 @@ def _() -> Tolerance:
     s.add(_run_started("t3", {"source": "server"}), Outcome("applied", reported=True))
     s.add(_run_finished("t3"), Outcome("applied", reported=True))
     return Tolerance(
-        "An app CUSTOM inside an open message is applied and reported;"
-        " turn_queued for a known turn and turn_dequeued for a turn that is not"
+        "An app CUSTOM inside an open message is applied and reported; a"
+        " chat-kit name this version does not define is applied there without a"
+        " report, because a later patch may write it there; turn_queued for a"
+        " known turn and turn_dequeued for a turn that is not"
         " queued are skipped; after conversation_archived, every event except its"
         " run's terminal event is applied and reported (§5.7).",
         s.steps,
         _timeline(
-            19,
+            20,
             [_bot("a1", "Working", "t1"), _user("u2", "Next", "t2")],
             {"t1": "succeeded", "t2": "succeeded", "t3": "succeeded"},
             archived=True,

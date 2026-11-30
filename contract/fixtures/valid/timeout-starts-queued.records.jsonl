@@ -1,0 +1,17 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Check every page for broken links."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000200,"messageId":"a1","role":"assistant"}}
+{"seq":6,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000300,"messageId":"a1","delta":"Checking "}}
+{"seq":7,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"chat-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2"},"text":"Only the first page, please."}}}
+{"seq":8,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000600500,"messageId":"a1"}}
+{"seq":9,"event":{"type":"RUN_ERROR","timestamp":1764000600500,"code":"turn_timeout","message":"This took too long. Please try again.","metadata":{"chat-kit":{"retryable":true}}}}
+{"seq":10,"event":{"type":"RUN_STARTED","timestamp":1764000600500,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"text","clientTurnId":"k2"}}}}
+{"seq":11,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000600500,"messageId":"u2","role":"user"}}
+{"seq":12,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000600500,"messageId":"u2","delta":"Only the first page, please."}}
+{"seq":13,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000600500,"messageId":"u2"}}
+{"seq":14,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000600600,"messageId":"a2","role":"assistant"}}
+{"seq":15,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000600700,"messageId":"a2","delta":"The first page has no broken links."}}
+{"seq":16,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000600800,"messageId":"a2"}}
+{"seq":17,"event":{"type":"RUN_FINISHED","timestamp":1764000600900,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}

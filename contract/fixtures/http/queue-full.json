@@ -1,0 +1,537 @@
+{
+  "description": "queuedTurnsMax counts the user turns waiting behind the open run, queued intents and card answers included: at 5, five wait and a sixth is refused with nothing written. A replay is not refused.",
+  "rules": [
+    "§2.7",
+    "§9.2"
+  ],
+  "app": {
+    "intents": [
+      {
+        "name": "summarize_page",
+        "scopes": "*",
+        "needsCapability": false
+      }
+    ],
+    "cardKinds": [
+      {
+        "kind": "confirm",
+        "actions": [
+          {
+            "id": "no",
+            "label": "Not now",
+            "role": "dismiss"
+          },
+          {
+            "id": "yes",
+            "label": "Save summary",
+            "role": "primary"
+          }
+        ]
+      }
+    ]
+  },
+  "ids": [
+    "t1",
+    "u1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6"
+  ],
+  "clock": 1764000001000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c1",
+            "runId": "t0",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k0"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u0",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u0",
+            "delta": "Summarize this page."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u0"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "ACTIVITY_SNAPSHOT",
+            "timestamp": 1764000000200,
+            "messageId": "card1",
+            "activityType": "confirm",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              }
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000300,
+            "threadId": "c1",
+            "runId": "t0",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "handler": "idle"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Go."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000001000,
+                "threadId": "c1",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "delta": "Go."
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000001000,
+                "messageId": "u1"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Also 2."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 11,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t2",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  },
+                  "text": "Also 2."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/intents",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k3",
+            "intent": "summarize_page"
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t3",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 12,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t3",
+                  "info": {
+                    "source": "intent",
+                    "clientTurnId": "k3",
+                    "intent": "summarize_page"
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k4",
+            "text": "Also 4."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t4",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 13,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t4",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k4"
+                  },
+                  "text": "Also 4."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k5",
+            "text": "Also 5."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t5",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 14,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t5",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k5"
+                  },
+                  "text": "Also 5."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/cards/card1/answer",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k6",
+            "action": "yes"
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t6",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 15,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t6",
+                  "info": {
+                    "source": "card",
+                    "clientTurnId": "k6",
+                    "cardId": "card1",
+                    "action": "yes"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 16,
+              "event": {
+                "type": "ACTIVITY_SNAPSHOT",
+                "timestamp": 1764000001000,
+                "messageId": "card1",
+                "activityType": "confirm",
+                "content": {
+                  "state": "answered",
+                  "actions": [
+                    {
+                      "id": "no",
+                      "label": "Not now",
+                      "role": "dismiss"
+                    },
+                    {
+                      "id": "yes",
+                      "label": "Save summary",
+                      "role": "primary"
+                    }
+                  ],
+                  "data": {
+                    "title": "Save the summary?"
+                  },
+                  "action": "yes",
+                  "summary": "Save summary."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k7",
+            "text": "One more."
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_queue_full"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Also 2."
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "queued",
+            "created": false
+          }
+        },
+        "appended": []
+      }
+    }
+  ]
+}

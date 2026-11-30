@@ -70,8 +70,9 @@ extra top-level field. The whole log, read in `seq` order, is also a valid
 AG-UI event stream: runs follow one another, never overlap, and every event
 sits inside a run.
 
-The **transport** differs from AG-UI's HTTP binding: `POST` routes answer
-`202`, and one long-lived, resumable stream per conversation carries every run.
+The **transport** differs from AG-UI's HTTP binding: the routes that accept a
+turn (typed text, intent, card answer) answer `202` for a new turn, and one
+long-lived, resumable stream per conversation carries every run.
 A stock AG-UI `HttpAgent` needs a thin adapter. §11 lists every departure from
 AG-UI.
 
@@ -80,6 +81,7 @@ AG-UI.
 | Term         | Meaning                                                                                                                                                   |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Conversation | A chat thread that belongs to one caller and one `scope`. It owns one event log.                                                                          |
+| Caller       | The identity the app's authenticator returns for a request (§7.0). It owns conversations (§2.9) and is the unit of the per-caller limits (§2.7).          |
 | Scope        | A string the app chooses to keep its chat surfaces apart, for example `help-panel` or `page:42`. It is a claim by the caller, not proof of access (§2.9). |
 | Event log    | The append-only list of `EventRecord {seq, event}` of one conversation.                                                                                   |
 | Append       | A set of records committed together in one transaction. Readers see all of them or none.                                                                  |
@@ -153,14 +155,20 @@ intent and card `args`, `pageContext` and conversation `context`.
    default) and MAY return `contracts: string[]`, every version it serves
    (§7.8). The client calls it once at startup.
 3. **Every client request** carries `Chat-Kit-Contract: <client version>`.
-   - A malformed value answers `400 contract_unsupported`.
+   - A malformed value (§7.0 says how the header is read) answers
+     `400 contract_unsupported`.
    - When the server serves a version compatible with the requested one
      (§1.4), it answers in one and echoes it in the response header: the
      highest it serves in the requested `MAJOR.MINOR`, or, when it serves none
      there, the highest compatible one. Otherwise it answers
-     `400 contract_unsupported`. `GET /health` is exempt.
+     `400 contract_unsupported`.
    - When the header is absent, the server serves its default version. This
      keeps curl and native `EventSource` working.
+   - A `400 contract_unsupported` names the server's default version in its
+     `Chat-Kit-Contract` response header.
+   - **`GET /health`** ignores the request header: it never answers
+     `400 contract_unsupported`, and every `/health` response names the
+     server's default version.
 4. **Client behaviour.**
    - The **negotiated version** is the version the server answers the client
      in. From the versions `/health` reports (`contract` and every entry of
@@ -169,7 +177,8 @@ intent and card `args`, `pageContext` and conversation `context`.
      the highest one compatible with it (§1.4). While the contract is 0.x the
      second case cannot arise. Versions compare numerically, part by part:
      `0.1.10` is above `0.1.9`. Entries that are not version strings (§1.3)
-     are ignored.
+     are ignored. The client takes the versions of `/health` from its body and
+     does not check its response header.
    - Until `/health` has chosen a version, the first compatible response
      header gives the negotiated version. The `/health` choice replaces it,
      and later headers do not change it.
@@ -178,9 +187,10 @@ intent and card `args`, `pageContext` and conversation `context`.
    - When `/health` reports versions but none is compatible, the client stops
      as below. When it reports no version string at all, the client warns
      once, as for a response with no header, and goes on.
-   - If any response, at startup or mid-session (for example after a server
-     deploy), reports an incompatible `MAJOR.MINOR`, the client stops: it
-     closes the stream, sends nothing more and reports `contract_mismatch`.
+   - If any response other than `/health`, at startup or mid-session (for
+     example after a server deploy), reports an incompatible `MAJOR.MINOR`,
+     the client stops: it closes the stream, sends nothing more and reports
+     `contract_mismatch`.
    - A compatible response with a higher patch is accepted silently. A
      response with no header, or with a header that is not a version string
      (§1.3), produces one warning, and the client goes on.
@@ -195,8 +205,10 @@ intent and card `args`, `pageContext` and conversation `context`.
 - All bodies are UTF-8 JSON without a BOM. Requests with a body use
   `Content-Type: application/json` (an optional `charset=utf-8` parameter is
   allowed). Responses are `application/json; charset=utf-8`, except the stream
-  route (`text/event-stream`).
-- Only `GET` and `POST` are used.
+  route (`text/event-stream; charset=utf-8`, §8.2).
+- Routes use only `GET` and `POST`. `OPTIONS` is served only as a CORS
+  preflight (§7.10); any other `OPTIONS` on a known path answers `405`, and on
+  a path that is not known `404` (§7.0).
 - Field names are **camelCase** (snake_case in the Python models). The one
   exception is the metadata key `"chat-kit"`.
 - Event `type` values are **SCREAMING_SNAKE**, as in AG-UI. Enum values and
@@ -225,18 +237,31 @@ intent and card `args`, `pageContext` and conversation `context`.
 
 Text messages, tool results and cards share **one `messageId` space** per
 conversation, because AG-UI treats an activity as a message. An id, once bound
-to an item kind, stays bound to it.
+to an item kind, stays bound to it. A server never mints the conversation id
+`current`, because `/conversations/current` names a route (§7.0).
 
 ### 2.4 Time
 
 - Every time value on the wire is an **integer number of milliseconds since
   the Unix epoch, UTC**: the event `timestamp` and every REST field whose name
   ends in `At`.
-- The server assigns `timestamp` and `*At` values **inside the append
-  transaction from one clock** (the database clock), clamped per conversation
-  to `max(previous timestamp, now)`. Timestamps therefore never decrease along
-  `seq`.
-- Leases and `turnMaxSeconds` are measured with that same clock.
+- The server takes **one clock reading per append**, inside the append
+  transaction, and stamps every record of that append with the same
+  `timestamp`: `max(previous timestamp, now)`, where the previous timestamp of
+  a conversation whose log is empty is its `createdAt`. Timestamps therefore
+  never decrease along `seq` and are never below `createdAt`. Two appends MAY
+  share a timestamp, so a timestamp does not identify an append.
+- All writers of a conversation read one clock: the database clock when the
+  store has one, otherwise the clock of the one host that runs them all.
+  `createdAt` is that clock's reading when the conversation is created.
+- `lastActiveAt` is the `timestamp` of the acceptance append (§5.2) of the
+  conversation's most recently accepted text, intent or card-answer turn, or
+  `createdAt` while none has been accepted. A replay (§7.4) writes nothing of
+  its own and does not change it.
+- Leases and `turnMaxSeconds` are measured with that same clock. A run's
+  duration starts at its `RUN_STARTED` timestamp, so a
+  `RUN_ERROR turn_timeout` is stamped more than `turnMaxSeconds` after it.
+  Readers do not check this.
 - Times are informational. **Order comes from `seq` alone.** Clients MUST NOT
   compare event timestamps with the local clock for any logic, and clamp
   negative displayed durations to 0.
@@ -257,7 +282,11 @@ to an item kind, stays bound to it.
 
 - Request bodies MUST be parsed with a **depth-limited** parser. A parser
   depth or syntax error answers `422 invalid_request`, never `500`.
-  `jsonMaxDepth` applies to the whole body.
+  `jsonMaxDepth` applies to the whole body. **Depth** counts objects and
+  arrays, empty ones included: the outermost one is depth 1, and one nested
+  directly in a container at depth n is at depth n + 1. Strings, numbers,
+  `true`, `false` and `null` add nothing. A body exactly `jsonMaxDepth` deep
+  passes this check; a deeper one answers `422 invalid_request`.
 - U+0000 (NUL) is refused in every request string **and object key**,
   including those nested in opaque JSON: `422 invalid_request`. Unpaired
   UTF-16 surrogates are refused the same way.
@@ -270,8 +299,16 @@ to an item kind, stays bound to it.
   `JSON.parse` does) and MUST NOT use the first.
 - `bodyMaxBytes` is enforced **while the body is read**, including chunked
   transfer. `413 body_too_large` is sent before the whole body is buffered.
-- Text lengths are counted in Unicode code points. JSON sizes are counted in
-  bytes of compact UTF-8 JSON.
+- Text lengths are counted in Unicode code points.
+- A JSON size, such as `jsonMaxBytes`, is the number of UTF-8 bytes of the
+  **parsed value** written as compact JSON: no whitespace outside strings;
+  `"` and `\` escaped as `\"` and `\\`; U+0008, U+000C, U+000A, U+000D and
+  U+0009 as their short escapes `\b`, `\f`, `\n`, `\r` and `\t`; every other
+  character from U+0001 to U+001F as `\u00XX`; every other character written
+  as itself, `/` included. How the request spelled the value does not count:
+  `\u00e9` and `\/` in a request count as `é` and `/`. JSON writers spell
+  some numbers differently (`5.0` or `5`, `1e-07` or `1e-7`), so the server's
+  count decides.
 - **Server output.** Before writing model-produced strings, the server strips
   NUL and replaces unpaired surrogates with U+FFFD. Long assistant text is
   split into deltas only on code-point boundaries.
@@ -284,7 +321,8 @@ closed models before appending. It never emits a field, event type or
 
 **The server as a reader of requests is strict.** An unknown body field,
 unknown query parameter, repeated query parameter, wrong type, missing required
-field or exceeded limit answers `422 invalid_request`. The `422` message MUST
+field or exceeded field limit (§2.7: text, JSON size, depth) answers
+`422 invalid_request`. The `422` message MUST
 NOT echo input values. This is why any new request field is a minor bump
 (§1.4).
 
@@ -309,27 +347,41 @@ AG-UI's [processing model][ag-ui-processing].
 - Timeline logic only ever sees decoded events. The generated TypeScript types
   describe what the writer sends; the decoder is the reader.
 
-| Input                                                 | Client behaviour                                                                                                                                                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unknown field on a response, record or known event    | Ignore it.                                                                                                                                                                                                    |
-| Unknown `metadata` key                                | Keep it; AG-UI never strips metadata keys.                                                                                                                                                                    |
-| Unknown open-set value                                | Apply the fallback in §1.4.                                                                                                                                                                                   |
-| Unknown event `type`, unknown CUSTOM name             | As in §1.4.                                                                                                                                                                                                   |
-| Decoder result **invalid**                            | Skip the event, **advance the cursor**, report `invalid_event`. MUST NOT stop the stream (that would loop) and MUST NOT guess the event's meaning.                                                            |
-| Record without a usable `seq`                         | Invalid, as above, but the cursor **stays** where it is: there is no `seq` to move it to. Report `invalid_event`; it is never a duplicate or a gap. On a stream, a record's `seq` is its frame's `id` (§8.3). |
-| Structurally valid event that breaks a lifecycle rule | Apply the reader rules in §5.7.                                                                                                                                                                               |
+| Input                                                 | Client behaviour                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unknown field on a response, record or known event    | Ignore it.                                                                                                                                                                                                                                                                                                |
+| Unknown `metadata` key                                | Keep it; AG-UI never strips metadata keys.                                                                                                                                                                                                                                                                |
+| Unknown open-set value                                | Apply the fallback in §1.4.                                                                                                                                                                                                                                                                               |
+| Unknown event `type`, unknown CUSTOM name             | As in §1.4.                                                                                                                                                                                                                                                                                               |
+| Decoder result **invalid**                            | Skip the event, **advance the cursor**, report `invalid_event`. MUST NOT stop the stream (that would loop) and MUST NOT guess the event's meaning.                                                                                                                                                        |
+| Record without a usable `seq`                         | Invalid, as above, but the cursor **stays** where it is: there is no `seq` to move it to. Report `invalid_event`; it is never a duplicate or a gap. On a stream, a record's `seq` is its frame's `id`; unlike other invalid records, a frame without a usable one also makes the reader reconnect (§8.3). |
+| Structurally valid event that breaks a lifecycle rule | Apply the reader rules in §5.7.                                                                                                                                                                                                                                                                           |
 
 ### 2.7 Limits
 
 The server enforces these limits and publishes its effective values in
 `GET /health` under `limits` (§7.8). All values are integers. An
 implementation MAY lower a limit that has a default; raising one above its
-default is a contract change.
+default is a contract change. A lowered limit stays a positive integer and is
+published and enforced like its default. When `eventsPageMax` or
+`conversationsPageMax` is lowered below its route default (100 or 20), the
+route default becomes that maximum.
 
 The three per-caller limits (`activeTurnsMaxPerCaller`,
 `conversationsCreatePerMinute`, `streamsMaxPerCaller`) are **off by default**.
 The developer who deploys the server turns each one on and chooses its value;
 until then the server does not enforce it and `limits` leaves its key out.
+Each per-caller limit holds for the whole deployment, not for each process.
+
+- `conversationsCreatePerMinute`: a conversation counts while less than
+  60 000 ms have passed since its `createdAt`, across all scopes. Only a
+  request that would create a conversation is refused, and a refused request
+  does not count: `POST /conversations/current` that returns an existing
+  conversation never answers `429` for this limit. The refusal's `Retry-After`
+  is the number of seconds, rounded up, until the caller could create a
+  conversation again.
+- `streamsMaxPerCaller`: a stream counts from its `200` until the server
+  closes it or sees its connection close, across all conversations.
 
 | Limit                                                           | Default                                  | `limits` key                   | When exceeded                                                                                       |
 | --------------------------------------------------------------- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -339,9 +391,9 @@ until then the server does not enforce it and `limits` leaves its key out.
 | Nesting depth of a request body                                 | 32                                       | `jsonMaxDepth`                 | `422 invalid_request`                                                                               |
 | Queued user turns per conversation                              | 5                                        | `queuedTurnsMax`               | `429 turn_queue_full`                                                                               |
 | Running plus queued user turns per caller, across conversations | Off                                      | `activeTurnsMaxPerCaller`      | `429 rate_limited`                                                                                  |
-| Conversations created per caller per minute                     | Off                                      | `conversationsCreatePerMinute` | `429 rate_limited` + `Retry-After`                                                                  |
+| Conversations created per caller in any 60 seconds              | Off                                      | `conversationsCreatePerMinute` | `429 rate_limited` + `Retry-After`                                                                  |
 | Open streams per caller                                         | Off                                      | `streamsMaxPerCaller`          | `429 rate_limited` on the stream route                                                              |
-| Run duration, `RUN_STARTED` to terminal                         | 600 s                                    | `turnMaxSeconds`               | The run ends with `RUN_ERROR turn_timeout`.                                                         |
+| Run duration, `RUN_STARTED` to terminal                         | 600 s                                    | `turnMaxSeconds`               | Recovery writes `RUN_ERROR turn_timeout`, or `turn_lost` if the lease expired first (§5.3 rule 11). |
 | Stream lifetime                                                 | 300 s                                    | `streamMaxSeconds`             | The server closes the stream (§8.5).                                                                |
 | `limit` on `GET …/events`                                       | default 100, max 500                     | `eventsPageMax`                | Clamped.                                                                                            |
 | `limit` on `GET /conversations`                                 | default 20, max 100                      | `conversationsPageMax`         | Clamped.                                                                                            |
@@ -354,6 +406,10 @@ engines disagree on `\s`, so the schema spells the set out.
 
 Server-initiated turns (§5.1 rule 8) do not count toward `queuedTurnsMax` or
 `activeTurnsMaxPerCaller`. A user turn never gets `429` because of server runs.
+
+`queuedTurnsMax` counts the user turns that wait behind the open run. At 5,
+five can wait and a sixth is refused. Queued intents and card answers count;
+the open run does not.
 
 ### 2.8 Rendering and untrusted text
 
@@ -386,16 +442,23 @@ tool output, web pages). Every wire string is therefore untrusted.
    on conversation create, get-or-create, `GET /conversations/current`, list
    and `GET /capabilities`. A denial answers `404 scope_not_found`, the same
    answer as a scope that does not exist, so access to a scope cannot be
-   probed.
-3. **Conversation visibility.** A conversation the caller cannot see answers
+   probed. On `GET /conversations` without `scope`, a denial leaves that
+   scope's conversations out instead (§7.2).
+3. **Conversation visibility.** A conversation the caller cannot see fails
+   the conversation lookup (§7.0 step 8), which answers
    `404 conversation_not_found`, never `403`.
 4. **Nested resources.** `turnId` and `cardId` are looked up by the pair
    `(conversationId, id)` after the caller's access to the conversation is
    checked. An id from another conversation answers `404 turn_not_found` or
-   `404 card_not_found`.
-5. **Intents.** `POST …/intents` applies the same per-caller filter as
-   `GET /capabilities`. An intent the caller cannot see answers
-   `422 intent_unknown`, so the listing and execution never disagree.
+   `404 card_not_found` where the route's order of checks reaches that lookup
+   (§7.0, §7.4); on an archived conversation, a card answer stops at
+   `409 conversation_archived` first.
+5. **Intents.** `POST …/intents` checks the intent against the
+   conversation's `scope`. The intent is visible to the caller when a
+   capability that `GET /capabilities` lists for this caller and that scope
+   names it, or when the app accepts it without a capability in that scope.
+   An intent that is not visible answers `422 intent_unknown`, so an intent
+   the listing offers is never refused as unknown.
 6. **Ids.** The server mints every wire id (`conversationId`, `turnId`,
    `messageId`, `toolCallId`, card id). It never takes an id from a handler's
    raw output, the model or the model provider.
@@ -499,9 +562,16 @@ type RunInfo =
 - `clientTurnId` lets the tab that sent the turn match the run to its
   optimistic item, even when the stream delivers the run before the `POST`
   response.
-- `intent` and `label` let the timeline draw a user-side chip. `label` is the
-  capability label, resolved on the server; absent when the intent does not
-  come from a capability.
+- `intent` and `label` let the timeline draw a user-side chip. The server
+  resolves `label` once, at acceptance, from the capabilities
+  `GET /capabilities` lists for the caller and the conversation's scope
+  (§7.7). It takes the label of the first capability, in list order, whose
+  `intent` equals the request's and whose `args` equal the request's `args` as
+  RFC 8785 canonical JSON (§7.4), an absent `args` counting as `{}`; otherwise
+  the label of the first capability with the same `intent`; otherwise `label`
+  is absent.
+- The `info` of a queued turn's `chat-kit.turn_queued` equals the `RunInfo` of
+  that turn's later `RUN_STARTED`.
 - `cardId` and `action` tie a card turn to its answer.
 - `source: "server"` marks a server-initiated run (§5.1 rule 8).
 - `args` and `pageContext` are **never** written to the log.
@@ -561,7 +631,9 @@ below and against each rule a log shows on its own (§10).
      replica to catch up.
 3. **Atomic appends.** Records written together are committed together: an
    acceptance (§5.2); a terminal event plus the next turn's start (rule 6); an
-   expiry plus a new card (rule 20); a cancel (rule 12); an archive (rule 13).
+   expiry plus a new card (rule 20); a cancel or an archive, with any recovery
+   it carries (rules 11–13); a tool call's `TOOL_CALL_END` and
+   `TOOL_CALL_RESULT` (rule 15).
 4. **Every event lies inside a run.** Nothing is written before the first
    `RUN_STARTED` or between two runs (see [AG-UI lifecycle
    events][ag-ui-lifecycle]).
@@ -575,20 +647,31 @@ below and against each rule a log shows on its own (§10).
 7. **Exactly one terminal event per started turn.** Every turn that started
    ends with exactly one `RUN_FINISHED` or `RUN_ERROR`; nothing of that turn is
    appended afterwards.
-   - **Fencing:** an append succeeds only while the writer's run is the open
-     run and only under that run's current lease.
+   - **Fencing:** an append that a turn's handler writes (its events or its
+     own terminal event) succeeds only while that turn's run is the open run,
+     its lease has not expired and its deadline has not passed (rule 11).
+     Every other append (acceptance, cancel, archive, timeout, recovery, the
+     start of a server-initiated run) needs no lease and is ordered by the
+     per-conversation transaction of rule 2; one that writes a `RUN_STARTED`
+     takes that run's lease as rule 11 says.
    - A turn removed from the queue (`turn_dequeued`) never started and has no
      terminal event.
 8. **Server-initiated runs.** A server MAY start a run without a request, for
    example to deliver CUSTOM events from a background job.
    - It has `RunInfo {source: "server"}` and no input records, and is the only
      way to emit events outside a user turn.
-   - It waits in the queue behind any open run, but it does **not** count
-     toward `queuedTurnsMax` or `activeTurnsMaxPerCaller`; the server applies
-     its own bound. No `turn_queued` is written for it.
-   - It is refused on an archived conversation, except the archive run itself
-     (rule 13).
-   - Clients cannot cancel it: `409 turn_not_cancellable`.
+   - While it waits it is **held**: it joins the same first in, first out
+     queue as user turns at the moment the server requests it (rule 6), and
+     survives a restart like a queued user turn (rule 10). No `turn_queued` is
+     written for it, so the log shows its place only at its `RUN_STARTED`.
+   - It does **not** count toward `queuedTurnsMax` or
+     `activeTurnsMaxPerCaller`. The server bounds held server runs separately
+     and refuses one beyond that bound with nothing written.
+   - It is refused, with nothing written, on an archived conversation, except
+     the archive run itself (rule 13).
+   - Clients cannot cancel it before it ends: `409 turn_not_cancellable`
+     (rule 12). Archive still ends a running one with
+     `RUN_FINISHED{cancelled}` (rule 13).
 
 **Grammar** (order only; overlap is governed by rules 14–22):
 
@@ -632,33 +715,90 @@ answers**, so the `turnId` in the response is always in the log.
 
 ### 5.3 Execution, leases and recovery
 
-9. **Serial execution.** At most one turn per conversation executes: the turn
-   whose run is open. Its output appears only inside its own run.
+9. **Serial execution.** Only the turn whose run is open may append output,
+   and its output appears only inside its own run (fencing, rule 7).
+   - When a run ends by cancel, archive, timeout or recovery, the server stops
+     that run's handler if it is still running. A worker whose append or
+     heartbeat is fenced stops its handler too.
+   - A worker starts no handler for a conversation while a handler it started
+     for an earlier run of that conversation is still running.
+   - A handler on another worker stops only once that worker learns its run
+     ended. After a cancel, archive or timeout, a server SHOULD keep this
+     under 1 s. Until then the old handler's effects outside the log can
+     overlap the next turn's start; fencing keeps its output out of the log.
 10. **Bounded life.** Every started turn reaches its terminal event:
 
-    | How it ends              | Terminal event                             |
-    | ------------------------ | ------------------------------------------ |
-    | Completes                | `RUN_FINISHED{outcome:{type:"success"}}`   |
-    | Cancelled (rule 12)      | `RUN_FINISHED{outcome:{type:"cancelled"}}` |
-    | Handler fails            | `RUN_ERROR{code:"turn_failed"}`            |
-    | Exceeds `turnMaxSeconds` | `RUN_ERROR{code:"turn_timeout"}`           |
-    | The worker dies          | `RUN_ERROR{code:"turn_lost"}`              |
+    | How it ends                         | Terminal event                             |
+    | ----------------------------------- | ------------------------------------------ |
+    | Completes                           | `RUN_FINISHED{outcome:{type:"success"}}`   |
+    | Cancelled (rule 12)                 | `RUN_FINISHED{outcome:{type:"cancelled"}}` |
+    | Handler fails                       | `RUN_ERROR{code:"turn_failed"}`            |
+    | Its deadline passes first (rule 11) | `RUN_ERROR{code:"turn_timeout"}`           |
+    | Its lease expires first (rule 11)   | `RUN_ERROR{code:"turn_lost"}`              |
 
     Execution is **at most once**: a lost turn is never re-run automatically.
     Queued turns are durable; their `pageContext` is stored with the turn until
     it ends, so they survive a restart and run in order.
 
 11. **Leases and recovery** (defaults are server settings, not published).
-    - Execution holds a lease, default TTL **30 s** (always less than
-      `turnMaxSeconds`), renewed by a heartbeat.
+    - Execution holds a lease with a time-to-live (TTL), default **30 s**. The
+      TTL is always less than `turnMaxSeconds`, so a server that lowers
+      `turnMaxSeconds` to 30 s or less also shortens the TTL. Taking the
+      lease, each heartbeat and each append of the run's handler set its
+      expiry to that clock reading plus the TTL. A lease has expired when the
+      clock reading is at or past its expiry, and an expired lease is never
+      renewed.
+    - A run's **deadline** is its `RUN_STARTED` timestamp plus
+      `turnMaxSeconds`; it has passed when the clock reading is past it
+      (§2.4). From then on the handler's appends fail, as under an expired
+      lease (rule 7).
     - Whoever writes a `RUN_STARTED` takes that run's lease and MUST dispatch
       its handler. If the lease lapses before the handler starts, the normal
-      `turn_lost` path applies.
-    - Recovery runs at least once per TTL, and opportunistically on any request
-      that touches the conversation. When it finds an expired lease, it writes
-      the closing records, `RUN_ERROR turn_lost` and the next queued
-      `RUN_STARTED` in one append.
-    - Worst case: `turn_lost` appears within 2 × TTL of the worker's death.
+      `turn_lost` path applies. The archive run written while no run is open
+      (rule 13) is the exception: its `RUN_STARTED` and terminal event share
+      one append, so it has no handler and takes no lease.
+    - Recovery runs at least once per TTL, and on every request that touches
+      the conversation: one that passes the conversation's lookup (§7.0
+      step 8). Except for a cancel or an archive (below), such a request
+      writes the recovery that is due before it reads the log. The current
+      and list routes (§7.2) look no conversation up by id, so they touch none
+      and write no recovery: a `Conversation` they return shows the open run
+      until a request that touches it writes recovery. When the open run's
+      deadline has passed or its lease has expired, recovery writes in one
+      append the closing records, `RUN_ERROR` and the next queued
+      `RUN_STARTED`. The code names the first cause: `turn_timeout` when the
+      deadline is earlier than the lease's expiry, `turn_lost` otherwise. A
+      handler that keeps its lease but never ends therefore ends with
+      `turn_timeout`. A cancel of the open run and an archive end that run as
+      rules 12 and 13 say, whatever its deadline and lease.
+    - **Cancel and archive come first.** A cancel (rule 12) or an archive
+      (rule 13) that arrives while recovery would end the open run is decided
+      on the log as it stands. Its records come first in one append, and
+      recovery writes in the same append only what is still due:
+      - cancel of the open run ends it with `RUN_FINISHED{cancelled}`, and
+        archive writes its form for an open run; that run gets no
+        `RUN_ERROR`;
+      - cancel of a queued turn writes its `turn_dequeued`, then recovery's
+        closing records, `RUN_ERROR` and the next queued `RUN_STARTED`, if
+        any; the cancelled turn never starts;
+      - a refused cancel (`409 turn_not_cancellable`) writes nothing of its
+        own; recovery writes as usual.
+    - **A request that writes nothing of its own** still writes the recovery
+      that is due, and its response reads the log after it: a read
+      (`GET /conversations/{id}`, `/events`, `/stream`), a replay (§7.4), a
+      cancel of an ended turn (rule 12) and a refused request. A cancel is
+      decided on the log before recovery (above), any other request on the
+      log after it. A replay therefore answers `failed` for the turn whose
+      run recovery ended, and `running` for the queued turn recovery started.
+    - **Recovery comes before an acceptance.** When a new text turn, intent or
+      card answer arrives while recovery would end the open run, recovery's
+      records are written first, in their own append or at the start of the
+      acceptance append, and the acceptance (§5.2) is decided on the log after
+      them. The new turn's `status` (§7.4) and the queue's capacity
+      (`429 turn_queue_full`) therefore count the queued turn that recovery
+      started as running, not as waiting.
+    - Worst case: a run ends within 2 × TTL of its worker's death, and within
+      one TTL of its deadline.
 
 **Derived status.** Each turn's status follows from the log alone; route
 responses use the same five values:
@@ -673,19 +813,27 @@ responses use the same five values:
 
 ### 5.4 Cancel and archive
 
-12. **Cancel** (`POST …/turns/{turnId}/cancel`, §7.5).
-    - **Running turn.** The server stops the handler and, in one append, closes
-      every open item (rule 17), writes `RUN_FINISHED{cancelled}` and the next
-      queued `RUN_STARTED`. The server SHOULD tell the model on the next turn
-      that the user cancelled.
-    - **Queued text or intent turn.** The server writes
+12. **Cancel** (`POST …/turns/{turnId}/cancel`, §7.5). The cases are checked
+    in this order, under the conversation's append lock:
+    - **Ended turn** (status `succeeded`, `cancelled` or `failed`), whatever
+      its source. The cancel writes nothing of its own; recovery that is due
+      for the open run is still written, and the turn's final status is the
+      one the log gave before it (rule 11). The route returns that status.
+      Cancel is idempotent.
+    - **Queued card-answer turn, or a server-initiated turn that has not
+      ended.** Refused with `409 turn_not_cancellable`. An accepted answer is
+      already `answered` in the log and cannot be revoked.
+    - **Queued text or intent turn.** The route writes
       `turn_dequeued{reason:"cancelled"}` inside the open run. The turn never
       runs.
-    - **Queued card-answer turn, or any server-initiated turn.** Refused with
-      `409 turn_not_cancellable`. An accepted answer is already `answered` in
-      the log and cannot be revoked.
-    - **Ended turn.** Nothing is written; the route returns the final status.
-      Cancel is idempotent.
+    - **Running turn.** The route writes one append, committed before it
+      answers: the closing records of every open item (rule 17),
+      `RUN_FINISHED{cancelled}` and the next queued `RUN_STARTED`. This holds
+      even when the turn's lease has lapsed or its deadline has passed: the
+      cancel ends the run, and recovery writes no `RUN_ERROR` for it
+      (rule 11). The server then stops the handler; fencing (rule 7) refuses
+      anything the handler still appends. The server SHOULD tell the model on
+      the next turn that the user cancelled.
     - **Race.** When cancel and completion race, the first terminal event
       appended wins.
     - **A disconnect never cancels.** Closing a stream, reloading or losing the
@@ -694,8 +842,8 @@ responses use the same five values:
     - **If a run is open:** (1) `turn_dequeued{reason:"archived"}` for every
       queued turn, oldest first; (2) closing records for the running turn's
       open items; (3) `CUSTOM chat-kit.conversation_archived {}`;
-      (4) `RUN_FINISHED{cancelled}`. Queued server-initiated turns are dropped
-      without a notice.
+      (4) `RUN_FINISHED{cancelled}`. The server stops the running turn's
+      handler (rule 9). Held server runs are dropped without a notice.
     - **If no run is open:** `RUN_STARTED{source:"server"}`,
       `CUSTOM chat-kit.conversation_archived {}`, `RUN_FINISHED{success}`.
     - The conversation is then marked archived; nothing is appended afterwards.
@@ -712,12 +860,16 @@ responses use the same five values:
     `TOOL_CALL_RESULT{content:""}`, all with one `toolCallId`; the result
     immediately follows the end.
 16. Tool calls may overlap one another and an assistant message.
-    `parentMessageId`, when present, names that message.
+    `parentMessageId`, when present, names the assistant message open at the
+    call's `TOOL_CALL_START`; a call MAY leave it out even while that message
+    is open.
 17. **Closing is mandatory.** Every message and tool call a run opened MUST be
     closed before its terminal event, whatever the terminal event is. The
     writer of the terminal append derives the open items from the log and
-    writes `TEXT_MESSAGE_END` and `TOOL_CALL_END` + `TOOL_CALL_RESULT` for
-    each, in the same append.
+    writes their closing records in the same append, in this order:
+    `TOOL_CALL_END` + `TOOL_CALL_RESULT` for each open tool call, in the `seq`
+    order of their `TOOL_CALL_START`; then `TEXT_MESSAGE_END` for the open
+    message.
 18. A cancelled or failed assistant message stays in the log, closed and
     partial.
 
@@ -731,11 +883,12 @@ responses use the same five values:
 21. A card's snapshots, in `seq` order, are exactly one `open` and then at most
     one `answered` or `expired`. Nothing follows a final state. Every snapshot
     of a card has the `activityType` of its first one.
-22. **CUSTOM placement.** CUSTOM events may appear anywhere inside a run,
-    except between a text message's `START` and `END`. Exception:
-    `chat-kit.turn_queued`, `chat-kit.turn_dequeued` and an acceptance's
-    `answered` snapshot MAY appear there (AG-UI allows CUSTOM and activity
-    events anywhere in an open run, see [AG-UI passthrough
+22. **Placement inside a message.** Between a text message's `START` and
+    `END`, the log holds only that message's `CONTENT`, tool call records
+    (rule 16), `chat-kit.turn_queued`, `chat-kit.turn_dequeued` and an
+    acceptance's `answered` snapshot. App CUSTOM events and `open` or
+    `expired` card snapshots are never written there, although AG-UI allows
+    CUSTOM and activity events anywhere in an open run (see [AG-UI passthrough
     events][ag-ui-passthrough]).
 23. **Producer enforcement.** The server checks at append time, and refuses
     with an internal error (never written):
@@ -743,13 +896,16 @@ responses use the same five values:
     - a `messageId` already bound to another item kind;
     - a snapshot for a card in a final state, or a non-`open` first snapshot;
     - a snapshot whose `activityType` differs from its card's first snapshot;
+    - an app CUSTOM event, or an `open` or `expired` card snapshot, while a
+      text message is open (rule 22);
     - app CUSTOM names and card kinds with the `chat-kit.` prefix.
 
 ### 5.7 Reader rules
 
 Readers apply these when a structurally valid event breaks a lifecycle rule.
 They also cover readers that start partway through a log. Each case reports
-`invalid_event`, except the first row: an event while no run is open.
+`invalid_event`, except the first row (an event while no run is open) and the
+two open-set cases listed after the table.
 
 | Situation                                                                                      | Reader action                                                                                                                                   |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -759,7 +915,7 @@ They also cover readers that start partway through a log. Each case reports
 | Terminal event with items still open                                                           | Close them, as AG-UI does.                                                                                                                      |
 | `TEXT_MESSAGE_CONTENT` / `END` for an unknown `messageId`                                      | Drop it.                                                                                                                                        |
 | `TOOL_CALL_END` / `RESULT` without a `START`                                                   | Drop it.                                                                                                                                        |
-| Non-`open` snapshot for an unknown card                                                        | Create the card item at this position in that state.                                                                                            |
+| `answered` or `expired` snapshot for an unknown card                                           | Create the card item at this position in that state.                                                                                            |
 | Snapshot after a final state                                                                   | Skip it.                                                                                                                                        |
 | Snapshot whose `activityType` differs from the card's first snapshot                           | Skip it. The kind chooses the renderer and the shape of `data`, so it never changes.                                                            |
 | A `messageId` reused for another item kind                                                     | Skip the event.                                                                                                                                 |
@@ -771,12 +927,21 @@ They also cover readers that start partway through a log. Each case reports
 | `TOOL_CALL_END` for a closed call; `TOOL_CALL_RESULT` before the call's `END` or a second time | Drop it.                                                                                                                                        |
 | A text message starts while another is open                                                    | Apply it; both stay open.                                                                                                                       |
 | A second `open` snapshot for an open card                                                      | Update the card in place.                                                                                                                       |
-| An app CUSTOM between a message's `START` and `END`                                            | Apply it.                                                                                                                                       |
+| An app CUSTOM, or an `open` or `expired` card snapshot, between a message's `START` and `END`  | Apply it.                                                                                                                                       |
 | `turn_queued` for a turn already known                                                         | Skip it.                                                                                                                                        |
 | `turn_dequeued` for a turn that is not queued                                                  | Skip it.                                                                                                                                        |
 | `chat-kit.conversation_archived` while a message or tool call is open                          | Apply it. The run's terminal event closes the open items. With no run open, the notice closes them itself: no `RUN_STARTED` follows an archive. |
 | A second `chat-kit.conversation_archived`                                                      | Skip it. The first one decides which run's terminal event is expected.                                                                          |
 | An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it. An unknown `type` still goes to the app's event callback (§1.4).                                                                      |
+
+A card snapshot in an unknown state is applied without a report wherever it
+lands, unless another row of this table skips it: a snapshot after a final
+state, or one whose `activityType` differs. As the first snapshot of an
+unknown card, it creates the card item in that state. Card states are an open
+set (§1.4), so a reader cannot tell whether a newer writer allows that state
+there. For the same reason, a `chat-kit.*` name this version
+does not define is applied without a report between a message's `START` and
+`END`: a later patch may add a notice that is written there (§4.2).
 
 ### 5.8 Timeline ordering
 
@@ -992,40 +1157,111 @@ A card's view is a pure function of its latest `content`:
 - Requests carry `Authorization: Bearer <token>`, checked by an app-provided
   authenticator. Cookie authentication is allowed (§7.10). Tokens MUST NOT be
   accepted in query strings.
-- Every non-2xx response has the error body of §9.
-- **POST bodies.** Every `POST` MUST have `Content-Type: application/json` and
-  a JSON body; anything else answers `415 unsupported_media_type` **before any
-  state change**. Routes with no input (archive, cancel) take exactly `{}`.
-- **Unknown method** on a known path: `405 method_not_allowed` with an `Allow`
-  header. Unknown path: `404 not_found`.
+- Every non-2xx response has the error body of §9, except a response to
+  `HEAD`, which has no body.
+- **POST bodies.** The `Content-Type` of every `POST` MUST be the media type
+  `application/json`, parsed as in RFC 9110 §8.3.1: the type, the subtype and
+  parameter names compare case-insensitively, and the only parameter allowed
+  is `charset` with the value `utf-8` in any case, quoted or not. A missing
+  `Content-Type`, one given more than once, another media type or another
+  parameter, and an empty body (zero bytes) answer
+  `415 unsupported_media_type` **before any state change**. A non-empty body
+  that is not one JSON value in UTF-8 (a byte order mark, invalid UTF-8, only
+  whitespace, a syntax error) answers `422 invalid_request` (§2.5). Routes
+  with no input (archive, cancel) take exactly `{}`. A `GET` ignores any body
+  and its `Content-Type`.
+- **Methods and paths.** A known path is a route path of this section, with
+  any one non-empty segment in place of `{id}`, `{turnId}` or `{cardId}`. Ids
+  are checked against their pattern later (Parameters below). A literal
+  segment wins over `{id}`: `/conversations/current` is only the path of the
+  two current routes, while `/conversations/current/events` is the events
+  path of a conversation `current`, which does not exist. A path that is
+  not known, including one with a trailing slash, answers `404 not_found` for
+  every method and is never redirected. On a known path, a method the path
+  does not serve, `HEAD` included, answers `405 method_not_allowed` with an
+  `Allow` header that lists the path's methods in the order `GET, POST`.
+  `OPTIONS` is a CORS preflight when §7.10
+  makes it one; any other `OPTIONS` answers `405` like any other method.
 - **Common errors.** Every route MAY also return `400 contract_unsupported`
   (not `/health`), `401 unauthorized` (not `/health`), `403 forbidden`,
+  `422 invalid_request` (query parameters, and `Last-Event-ID` on
+  `GET …/stream`, step 6),
   `429 rate_limited`, `500 internal` and `503 unavailable`. Every `POST` MAY
   also return `413 body_too_large`, `415 unsupported_media_type` and
-  `422 invalid_request`. Route tables list only route-specific codes.
+  `422 invalid_request` for its body. Route tables list only route-specific
+  codes, and also name `429 rate_limited` on the routes where a per-caller
+  limit of §2.7 can answer it.
+
+**Order of checks.** The server checks a request in this order and answers
+the first failure:
+
+1. Route: `404 not_found`, or `405 method_not_allowed`. A CORS preflight
+   (§7.10) is answered at this step and goes no further.
+2. `Chat-Kit-Contract` (not on `/health`): `400 contract_unsupported`.
+3. Readiness: `503 unavailable` while the server starts or shuts down.
+4. Authentication (not on `/health`): `401 unauthorized`; then the route's
+   authorization: `403 forbidden`.
+5. Path ids, from left to right: an id that does not match its pattern
+   answers its resource's `404` (table below).
+6. Query parameters, and `Last-Event-ID` on `GET …/stream`:
+   `422 invalid_request`.
+7. A `POST` body: `Content-Type` and an empty body (`415`), then size while
+   the body is read (`413`), then parsing and validation (`422`).
+8. On the routes that take `scope`, the scope check: `404 scope_not_found`.
+   Then the conversation, looked up by id and caller:
+   `404 conversation_not_found`.
+9. The route's own checks: on the turn routes, the replay check, then the
+   state checks, such as intent visibility (§2.9) and, for a new card answer,
+   the order of §7.4; on `/events` and `/stream`, `409 cursor_ahead`. A
+   per-caller `429 rate_limited` comes last.
+
+`500 internal`, and `503 unavailable` for an outage, can answer at any step. A
+malformed `cardId` therefore answers `404 card_not_found` even on an archived
+conversation, while a well-formed unknown one answers
+`409 conversation_archived` (§7.4). A proxy in front of the server may answer
+earlier; a client acts on the code it gets, never on this order.
 
 **Parameters:**
 
-| Name                | In     | Format                                | Required                                                                                     | Default       | Invalid value                       |
-| ------------------- | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------- | ------------- | ----------------------------------- |
-| `id` (conversation) | path   | Id pattern                            | yes                                                                                          | –             | `404 conversation_not_found`        |
-| `turnId`            | path   | Id pattern                            | yes                                                                                          | –             | `404 turn_not_found`                |
-| `cardId`            | path   | Id pattern                            | yes                                                                                          | –             | `404 card_not_found`                |
-| `scope`             | query  | Scope pattern                         | yes on `/conversations/current` and `/capabilities`; no on `GET /conversations` (all scopes) | –             | `422 invalid_request`               |
-| `archived`          | query  | `true` or `false`                     | no                                                                                           | `false`       | `422`                               |
-| `limit`             | query  | `^[1-9][0-9]{0,3}$`                   | no                                                                                           | route default | `422`; above the maximum is clamped |
-| `cursor`            | query  | opaque, ≤ 512 characters              | no                                                                                           | –             | unknown or stale: `422`             |
-| `after`             | query  | `^(0\|[1-9][0-9]{0,15})$`, ≤ 2^53 − 1 | no                                                                                           | `0`           | `422`                               |
-| `Last-Event-ID`     | header | same as `after`                       | no                                                                                           | –             | `422`                               |
+| Name                | In     | Format                                | Required                                                                                             | Default       | Invalid value                                                                |
+| ------------------- | ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------- |
+| `id` (conversation) | path   | Id pattern                            | yes                                                                                                  | –             | `404 conversation_not_found`                                                 |
+| `turnId`            | path   | Id pattern                            | yes                                                                                                  | –             | `404 turn_not_found`                                                         |
+| `cardId`            | path   | Id pattern                            | yes                                                                                                  | –             | `404 card_not_found`                                                         |
+| `scope`             | query  | Scope pattern                         | yes on `GET /conversations/current` and `GET /capabilities`; no on `GET /conversations` (all scopes) | –             | `422 invalid_request`                                                        |
+| `archived`          | query  | `true` or `false`                     | no                                                                                                   | `false`       | `422`                                                                        |
+| `limit`             | query  | `^[1-9][0-9]{0,3}$`                   | no                                                                                                   | route default | `422`; above the maximum is clamped                                          |
+| `cursor`            | query  | opaque, ≤ 512 characters              | no                                                                                                   | –             | unreadable, or from a request with other `scope` or `archived` (§7.2): `422` |
+| `after`             | query  | `^(0\|[1-9][0-9]{0,15})$`, ≤ 2^53 − 1 | no                                                                                                   | `0`           | `422`                                                                        |
+| `Last-Event-ID`     | header | same as `after`                       | no                                                                                                   | –             | `422`                                                                        |
+
+A query string is read as `application/x-www-form-urlencoded`. It is split on
+`&`, and empty parts are skipped. Each part is split on its first `=`; a part
+without `=` has the empty value. Names and values are then percent-decoded as
+UTF-8, with `+` read as a space, and only then checked against the names,
+patterns and lengths above. So `scope=page%3A42` is the scope `page:42`, and
+`after=1&%61fter=2` repeats `after`. A value that is empty, contains NUL
+(§2.5) or is not valid UTF-8 after decoding answers `422 invalid_request`,
+never `500`. A parameter the route does not take is unknown, so `scope` on
+`POST /conversations/current`, which reads its scope from the body, answers
+`422`.
 
 Unknown or repeated query parameters answer `422 invalid_request`.
+
+Only `GET …/stream` reads `Last-Event-ID` (§8.4). Every other route ignores
+the header, whatever its value. The server reads `Chat-Kit-Contract` and
+`Last-Event-ID` without the spaces and tabs at either end of the value. Either
+header sent on more than one line is malformed, even when the lines are equal.
+A malformed `Chat-Kit-Contract` answers as §1.5 says
+(`400 contract_unsupported`, except on `GET /health`). A malformed
+`Last-Event-ID` answers `422 invalid_request` on `GET …/stream`.
 
 ### 7.1 Shapes
 
 ```ts
-Conversation   = { id, scope, title?, context?: object, archived: boolean,
-                   lastSeq: integer ≥ 0, openRunSeq?: integer ≥ 1,
-                   createdAt: ms, lastActiveAt: ms }
+Conversation   = { id, scope, title?: string (1–200), context?: object,
+                   archived: boolean, lastSeq: integer ≥ 0,
+                   openRunSeq?: integer ≥ 1, createdAt: ms, lastActiveAt: ms }
 TurnStatus     = "queued" | "running" | "succeeded" | "cancelled" | "failed"
 TurnAccepted   = { turnId, status: TurnStatus, created: boolean }
 CancelResult   = { turnId, status: TurnStatus }
@@ -1040,9 +1276,11 @@ ErrorBody      = { code, message, retryable?: boolean }
   and never written to events. It is a caller claim (§2.9).
 - `lastSeq` is 0 for an empty log. `openRunSeq` is the `seq` of the open run's
   `RUN_STARTED`, absent when no run is open; so `openRunSeq ≤ lastSeq`.
-- **`lastActiveAt` is user activity:**
-  `max(createdAt, acceptance time of the last text, intent or card-answer turn)`.
-  Assistant output and server-initiated runs do not change it. So
+- A `Conversation` or an `EventsPage` is built from one read of the
+  conversation, so its fields agree: when `archived` is true, `lastSeq` is the
+  `seq` of the log's last record, the archive's `RUN_FINISHED` (§5.4 rule 13).
+- **`lastActiveAt` is user activity** (§2.4): assistant output,
+  server-initiated runs and the start of a queued turn do not change it. So
   `lastActiveAt ≥ createdAt`.
 - **Rules only the models check.** JSON Schema cannot compare two fields, so
   the schema accepts a `Conversation` that breaks `openRunSeq ≤ lastSeq` or
@@ -1062,14 +1300,29 @@ ErrorBody      = { code, message, retryable?: boolean }
 | `POST /conversations/{id}/archive`                   | `{}`                                   | `200 Conversation` with `archived: true`. Idempotent. | `404 conversation_not_found`                        |
 
 - **Current** is the caller's non-archived conversation in `scope` with the
-  greatest `lastActiveAt` (ties broken by greatest `id`). A conversation
-  created by "New chat" is current until the user acts in another one.
+  greatest `lastActiveAt`, ties broken by the greatest `id`. Ids are compared
+  byte by byte. Nothing else decides it. A conversation created by "New chat"
+  is current until the user acts in another one, unless another conversation
+  in the scope is ahead of it in this order. One can be ahead if it has the
+  same `lastActiveAt` and a greater `id`, or if the server clock stepped back.
 - `POST /conversations/current` is an **atomic get-or-create**; two tabs
   opening at once share one conversation. `context` is used only when a
   conversation is created.
 - `POST /conversations` does not archive the previous conversation.
-- **List** is ordered by `lastActiveAt` descending. `archived=true` lists only
-  archived conversations. `nextCursor` absent means no more pages.
+- **List** holds only the caller's conversations, ordered by `lastActiveAt`
+  descending, then by `id` descending (byte by byte). `archived=true` lists
+  only archived conversations. Without `scope`, the scope check (§2.9) runs
+  once for each scope the caller has conversations in, without `context`. The
+  conversations of a denied scope are left out, and the route does not answer
+  `404 scope_not_found`. A page may hold fewer than `limit` conversations.
+  Only an absent `nextCursor` means no more pages.
+- **The list is live.** A page continues after the last conversation of the
+  page before it, in the order above. A conversation that becomes active while
+  a client pages moves above the cursor, so later pages do not hold it,
+  whether or not an earlier page did.
+- A `cursor` is valid only with the `scope` and `archived` values of the
+  request that returned it. A cursor the server cannot read, or one sent with
+  other values, answers `422 invalid_request`.
 - **Archive** follows rule 13. Archived conversations stay readable through
   `/events` and `/stream`.
 
@@ -1097,25 +1350,33 @@ Both return `202` or `200 TurnAccepted` and share the errors of §7.3.
   by a unique key on `(conversationId, clientTurnId)` and kept for the
   conversation's lifetime.
 - **Replay.** A known `clientTurnId` returns `200` with that turn's `turnId`,
-  its current `status` and `created: false`. Nothing is written.
+  its current `status` and `created: false`. A replay writes nothing of its
+  own. Recovery that is due is still written first, and `status` is read on
+  the log after it (§5.3 rule 11).
 - **Meaning fields.** A replay must use the same route and the same meaning
   fields: `text` (typed turn); `intent`, `args` (intent); `cardId`, `action`,
   `args` (answer). Otherwise `409 idempotency_conflict`. `pageContext` is not
   compared.
 - **Comparison.** Meaning fields are compared as the
   [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JCS) canonical JSON of
-  the parsed values: key order is ignored, `true` differs from `1`, `text` is
-  compared code point for code point without normalization. The server stores
-  a hash of the canonical form with the turn.
+  the parsed values. Key order is ignored, an absent `args` counts as `{}`,
+  and `true` differs from `1`. `text` is compared code point for code point,
+  without normalization. The server stores a hash of the canonical form with
+  the turn.
 - **Order of checks.** The replay check runs after authentication,
   conversation lookup and schema validation, and before every state check. It
   is **repeated under the append lock** inside the acceptance transaction, so
   two concurrent identical requests produce one turn: the loser takes the
-  replay path (200 or 409), never a second turn and never a `5xx`.
+  replay path (200 or 409), never a second turn and never a `5xx`. The state
+  checks that can change while the request waits also run under that lock,
+  `409 conversation_archived` first, so no acceptance is appended after an
+  archive (§5.4 rule 13).
 - **Client duty.** The client creates `clientTurnId` once per user action and
   reuses it for every retry of that action. It repeats a turn, intent or answer
-  `POST` only after a network error, `408` or `5xx`, and never when the error
-  is not retryable (§9.1).
+  `POST` only after a network error, after a `408` or `5xx` unless the error
+  is not retryable (§9.1), or once after a `401` with a refreshed token
+  (§9.2). It does not repeat one after a `429`: there `retryable` means the
+  user may try again later, which is a new action with a new `clientTurnId`.
 
 **Order of checks for a new card answer:** (1) archived →
 `409 conversation_archived`; (2) card exists in this conversation →
@@ -1123,25 +1384,32 @@ Both return `202` or `200 TurnAccepted` and share the errors of §7.3.
 `409 card_expired`; (4) `action` is listed → `422 card_action_unknown`;
 (5) `args` valid for the kind → `422 invalid_args`; (6) capacity →
 `429 turn_queue_full` / `429 rate_limited`. Steps 3–6 and the acceptance append
-run under the conversation's append lock.
+run under the conversation's append lock, and step 1 is repeated there first,
+so an archive that commits after step 1 still answers
+`409 conversation_archived`.
 
 - `pageContext` is an object of at most `jsonMaxBytes`, passed to the turn's
   handler, never logged or echoed, and deleted when the turn ends or is
   dequeued.
 - `args` is untrusted and validated per intent and per card kind.
-- `status` in `TurnAccepted` is the status when the response is sent
-  (`running` or `queued` for a new turn). The log is the source of truth.
+- For a new turn (`created: true`), `status` in `TurnAccepted` is the status
+  its acceptance append (§5.2) gives it: `running` when the append starts its
+  run, `queued` when it writes `turn_queued`. This holds even when the turn
+  has moved on before the response is sent. The log is the source of truth.
 
 ### 7.5 Cancel
 
 `POST /conversations/{id}/turns/{turnId}/cancel` with `{}`.
 
-- Returns `200 CancelResult {turnId, status}`. A queued turn reads
-  `cancelled`; a running turn may still read `running` while cancellation
-  propagates. The outcome always arrives in the log (rule 12).
-- Idempotent: an ended turn returns its final status unchanged.
+- Returns `200 CancelResult {turnId, status}`, the turn's status after the
+  request. A queued text or intent turn, or a running turn that is not
+  server-initiated, reads `cancelled`, because the cancel is in the log before
+  the response.
+- Idempotent: an ended turn returns its final status unchanged, whatever its
+  source (rule 12).
 - Route errors: `404 conversation_not_found`, `404 turn_not_found`,
-  `409 turn_not_cancellable` (queued card answer, or a server-initiated turn).
+  `409 turn_not_cancellable` (a queued card answer, or a server-initiated turn
+  that has not ended).
 
 ### 7.6 Events (polling) and stream
 
@@ -1151,9 +1419,11 @@ run under the conversation's append lock.
 | `GET /conversations/{id}/stream?after=`        | `200 text/event-stream` (§8) | `404 conversation_not_found`, `409 cursor_ahead`, `429 rate_limited` |
 
 - `events` holds the records with `seq > after`, ascending, at most `limit`.
-  `lastSeq` is read with the page; `hasMore` is true when `lastSeq` exceeds the
-  last returned `seq`.
-- **`after > lastSeq`** means the client holds a log the server does not have
+  `lastSeq` and `archived` come from the same read (§7.1). `hasMore` is true
+  when `lastSeq` exceeds the last returned `seq`; an empty page has
+  `hasMore: false`.
+- **A cursor above `lastSeq`** (the `after` value on `/events`, the cursor of
+  §8.4 on `/stream`) means the client holds a log the server does not have
   (for example after a restore). Before answering `409 cursor_ahead`, the
   server SHOULD wait up to 2 s for `lastSeq` to reach the cursor.
 
@@ -1189,8 +1459,10 @@ Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMa
   sends a page `limit` outside 1 to the maximum of §2.7.
 - The host can mount `/health` outside the authenticated base path; clients
   default to `<baseUrl>/health`.
-- When not healthy, the server answers `503` with the error body
-  (`code: "unavailable"`, `retryable: true`).
+- It takes no query parameters: any parameter answers `422 invalid_request`
+  (§2.6).
+- When it is not healthy, the server answers `503 unavailable` (§9.2) with the
+  error body.
 
 ### 7.9 Response headers
 
@@ -1203,6 +1475,18 @@ Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMa
 - Methods `GET`, `POST`. Allowed request headers: `Authorization`,
   `Content-Type`, `Last-Event-ID`, `Chat-Kit-Contract`. Exposed response
   headers: `Chat-Kit-Contract`, `Retry-After`.
+- **Preflight.** `OPTIONS` on a known path (§7.0) is a preflight when CORS is
+  on, `Origin` is an allowed origin and `Access-Control-Request-Method` names
+  a method the path serves. A browser sends a preflight without credentials,
+  so it is answered before the version check and authentication: `204` with
+  no body, `Access-Control-Allow-Origin` set to that origin,
+  `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` with the
+  lists above, comma-separated in that order, `Vary: Origin`,
+  `Chat-Kit-Contract` with the server's default version (§1.5),
+  `Access-Control-Max-Age` when the server sets one, and
+  `Access-Control-Allow-Credentials: true` when it allows credentials. Any
+  other `OPTIONS` on a known path answers `405` (§7.0) without
+  `Access-Control-Allow-Origin`.
 - Origins come from an **explicit allowlist**. A server never sends
   `Access-Control-Allow-Origin: *` together with credentials and never
   reflects an arbitrary `Origin`. It sends `Vary: Origin`, and SHOULD send
@@ -1225,10 +1509,10 @@ GET /conversations/{id}/stream?after=41
 Authorization: Bearer …
 Accept: text/event-stream
 Chat-Kit-Contract: 0.1.0
-Last-Event-ID: 41
 ```
 
-`Last-Event-ID` is optional.
+`Last-Event-ID` is optional. A client that sends `Authorization`, as this one
+does, sends `after` and leaves `Last-Event-ID` out (§8.4).
 
 ### 8.2 Response
 
@@ -1240,6 +1524,10 @@ X-Accel-Buffering: no
 Chat-Kit-Contract: 0.1.0
 ```
 
+- The `200` response MUST carry `Content-Type: text/event-stream; charset=utf-8`
+  and `Cache-Control: no-cache, no-transform`, and SHOULD carry
+  `X-Accel-Buffering: no`. It is never compressed: it has no
+  `Content-Encoding` header. The server ignores the request's `Accept` header.
 - Errors found **before** the stream opens are normal JSON error responses.
 - Once open, the server never writes an error frame. A turn's failure is a
   `RUN_ERROR` record.
@@ -1274,7 +1562,10 @@ data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t
     (`^[1-9][0-9]{0,15}$`, at most 2^53 − 1), is a protocol error. The reader
     drops the frame, reports `invalid_event`, leaves the cursor in place and
     reconnects from the cursor with the backoff of §8.7, as after a network
-    error. An `id:` line that contains NUL is ignored (WHATWG).
+    error. Every record in the log has a `seq`, so the id was lost on the way
+    and the reconnect asks for the record again. If the same frame comes back,
+    the backoff spaces the attempts, so the reader never loops without a
+    pause. An `id:` line that contains NUL is ignored (WHATWG).
   - A frame with a usable id whose `data` is not JSON is an invalid record
     (§2.6). The reader takes it through §8.6 like any other record: it is
     skipped, and the cursor advances to its id.
@@ -1303,9 +1594,14 @@ data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t
   restarts).
 - A close is not an error and says nothing about any turn. The stream covers
   every turn of the conversation.
-- After writing `chat-kit.conversation_archived`, the server closes the stream
-  once the client has caught up. A stream opened on an archived conversation
-  with `cursor = lastSeq` is answered with an empty stream that closes at once.
+- On an archived conversation the server sends every record with
+  `seq > cursor` and then closes the stream right after the record whose `seq`
+  is `lastSeq`, the terminal event of the archive run (§5.4 rule 13), instead
+  of staying open (§8.4). A stream that is open when the archive is written
+  closes the same way.
+- A stream opened on an archived conversation with `cursor = lastSeq` is
+  answered with `200` and the headers of §8.2. Its body holds nothing but the
+  optional `retry:` line of §8.3, and the stream closes at once.
 
 ### 8.6 Client receive algorithm
 
@@ -1315,7 +1611,8 @@ Applied to every record, from the stream or from polling:
 cursor = seq of the last applied record (0 at start)
 
 on record r:
-  if r has no usable seq:        skip + invalid_event (§2.6); cursor unchanged
+  if r has no usable seq:        skip + invalid_event (§2.6); cursor unchanged;
+                                 on a stream, reconnect from the cursor (§8.3)
   elif r.seq <= cursor:          drop (duplicate)
   elif r.seq == cursor + 1:      decode and apply (or skip + invalid_event, §2.6); cursor = r.seq
   else:                          # gap
@@ -1346,7 +1643,7 @@ dropped as a duplicate, and it never moves the cursor.
 
 | Situation                                                                                  | Client action                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Network error, server close, 40 s without bytes, `5xx`, `408`                              | Reconnect from the cursor after 1 s, 3 s, then every 10 s, each with ±20 % jitter. Reset to 1 s after a frame arrives. A `Retry-After` on the response makes the wait at least that long (§7.9).                                                                                           |
+| Network error, server close, 40 s without bytes, `5xx`, `408`                              | Reconnect from the cursor after 1 s, 3 s, then every 10 s, each with ±20 % jitter. Reset to 1 s after a frame with a usable `seq` arrives (§8.3). A `Retry-After` on the response makes the wait at least that long (§7.9).                                                                |
 | `429`                                                                                      | Wait for `Retry-After` (or 10 s), but at least 1 s, then reconnect.                                                                                                                                                                                                                        |
 | `401`                                                                                      | Refresh the token and retry once; if it fails again, stop and report.                                                                                                                                                                                                                      |
 | `409 cursor_ahead`                                                                         | Reset as in §8.6.                                                                                                                                                                                                                                                                          |
@@ -1354,6 +1651,9 @@ dropped as a duplicate, and it never moves the cursor.
 | `Conversation.archived` (or `EventsPage.archived`) is true and the cursor equals `lastSeq` | Do not open a stream.                                                                                                                                                                                                                                                                      |
 | Any other `4xx`, an error body with `retryable: false`, or a contract mismatch             | Stop and report. Permanent.                                                                                                                                                                                                                                                                |
 
+- The `401` and `409 cursor_ahead` rows apply whatever the error body's
+  `retryable` says. On any other error, a body with `retryable: false` stops
+  the client, even on a `5xx`, `408` or `429`.
 - Every request a client waits on while it follows the log is given up after
   40 s without an answer and handled as a network error: reading the
   conversation, opening the stream, and each `GET …/events` page, including
@@ -1392,50 +1692,56 @@ dropped as a duplicate, and it never moves the cursor.
   or echoed input values.
 - `retryable` is optional; when absent, the default from the tables applies.
   For an HTTP error the default is also true whenever the status is `408`,
-  `429` or `5xx`, so a code §9.2 does not list follows its status.
+  `429` or `5xx`, so a code §9.2 does not list follows its status. A
+  retryable `429` on a turn, intent or answer `POST` is left to the user; the
+  client does not repeat that request (§7.4).
 - `RUN_ERROR` uses the same `code`/`message` pair; its `retryable` travels as
   `metadata["chat-kit"].retryable`.
 
 ### 9.2 HTTP error codes
 
-| Code                     | Status | Default `retryable`                      | When                                                                                         |
-| ------------------------ | ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                 |
-| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                      |
-| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.     |
-| `not_found`              | 404    | false                                    | Unknown route                                                                                |
-| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                       |
-| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                           |
-| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                                |
-| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                                |
-| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                          |
-| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                           |
-| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                          |
-| `card_answered`          | 409    | false                                    | The card was already answered                                                                |
-| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                    |
-| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer or a server-initiated turn                                    |
-| `cursor_ahead`           | 409    | false (reset, then reload)               | `after` > `lastSeq`                                                                          |
-| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                     |
-| `unsupported_media_type` | 415    | false                                    | `POST` without `Content-Type: application/json` or without a JSON body                       |
-| `invalid_request`        | 422    | false                                    | Schema failure, unknown field or parameter, NUL, depth, limit exceeded                       |
-| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                             |
-| `intent_unknown`         | 422    | false                                    | Intent not registered for the scope or not visible to the caller                             |
-| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                     |
-| `turn_queue_full`        | 429    | true                                     | More than `queuedTurnsMax` queued turns in the conversation                                  |
-| `rate_limited`           | 429    | true                                     | A per-caller limit that is on (§2.7), or an app or deployment limit; may carry `Retry-After` |
-| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                         |
-| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                     |
+| Code                     | Status | Default `retryable`                      | When                                                                                          |
+| ------------------------ | ------ | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                  |
+| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                       |
+| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.      |
+| `not_found`              | 404    | false                                    | Unknown route                                                                                 |
+| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                        |
+| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                            |
+| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                                 |
+| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                                 |
+| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                           |
+| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                            |
+| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                           |
+| `card_answered`          | 409    | false                                    | The card was already answered                                                                 |
+| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                     |
+| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer, or of a server-initiated turn that has not ended              |
+| `cursor_ahead`           | 409    | false (reset, then reload)               | The request's cursor (§7.6) > `lastSeq`                                                       |
+| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                      |
+| `unsupported_media_type` | 415    | false                                    | `POST` with a missing, repeated or other `Content-Type`, or with an empty body (§7.0)         |
+| `invalid_request`        | 422    | false                                    | Body that is not JSON, schema failure, unknown field or parameter, NUL, depth, limit exceeded |
+| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                              |
+| `intent_unknown`         | 422    | false                                    | Intent not visible to the caller in the conversation's scope (§2.9)                           |
+| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                      |
+| `turn_queue_full`        | 429    | true                                     | The conversation already has `queuedTurnsMax` queued user turns                               |
+| `rate_limited`           | 429    | true                                     | A per-caller limit that is on (§2.7), or an app or deployment limit; may carry `Retry-After`  |
+| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                          |
+| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                      |
 
 ### 9.3 `RUN_ERROR` codes
 
-| Code           | Default `retryable`                 | Meaning                                           |
-| -------------- | ----------------------------------- | ------------------------------------------------- |
-| `turn_failed`  | true                                | The handler or the model failed. Generic default. |
-| `turn_lost`    | true                                | The worker died; recovery wrote this (rule 11).   |
-| `turn_timeout` | true                                | The turn exceeded `turnMaxSeconds`.               |
-| app codes      | set by the app; `false` when absent | Open set; the client shows `message`.             |
+| Code                       | Default `retryable`                 | Meaning                                                                                 |
+| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `turn_failed`              | true                                | The handler or the model failed. Generic default.                                       |
+| `turn_lost`                | true                                | The worker died: recovery found its lease expired first (rule 11).                      |
+| `turn_timeout`             | true                                | The turn exceeded `turnMaxSeconds`: recovery found its deadline passed first (rule 11). |
+| app codes (any other code) | set by the app; `false` when absent | Open set; the client shows `message`.                                                   |
 
-When `RUN_ERROR` carries no `retryable`, a reader uses the default above.
+`turn_failed`, `turn_lost` and `turn_timeout` belong to the library. A server
+writes them only for the endings §5.3 gives them, always with
+`metadata["chat-kit"].retryable: true`, and never passes one of them through
+as an app's code. When `RUN_ERROR` carries no `retryable`, a reader uses the
+default above.
 
 A retry is always a **new** turn with a new `clientTurnId`. The server never
 re-runs a turn by itself.
@@ -1460,15 +1766,21 @@ lists every fixture and the rule it shows.
 
 - **`valid/<name>.records.jsonl`**: one conversation log per file, one
   `EventRecord` per line in compact JSON, in `seq` order from 1. Ids and
-  timestamps are deterministic; records written in one append share a
-  timestamp. Each log is validated against `contract.schema.json` and the
-  vendored AG-UI schema, and checked as one whole AG-UI stream. The Python
-  tests check that every record parses with the models and re-serializes byte
-  for byte, validates against `#/$defs/EventRecord`, and that its event
-  validates against the AG-UI schema; they also walk each log in `seq` order
-  and check the grammar and what a log shows of rules 4–8, 13–17 and 19–22 of
-  §5. The TypeScript
-  tests validate every record against `#/$defs/EventRecord` with Ajv.
+  timestamps are deterministic. Records written in one append share a
+  timestamp (§2.4), and each append is stamped later than the one before. The
+  clamp allows equal timestamps, but these fixtures never use them, so the
+  tests can tell appends apart. The logs assume the default limits of §2.7.
+  A log whose recovery depends on the lease TTL (§5.3 rule 11), which is not
+  a limit, names the TTL it is read with in its description. Each log is
+  validated against `contract.schema.json` and the vendored AG-UI schema, and
+  checked as one whole AG-UI stream. The Python tests check that every record
+  parses with the models and re-serializes byte for byte, validates against
+  `#/$defs/EventRecord`, and that its event validates against the AG-UI
+  schema; they also walk each log in `seq` order and check the grammar, the
+  `turn_timeout` stamp of §2.4, the `retryable` of the library's `RUN_ERROR`
+  codes (§9.3) and what a log shows of rules 3–8, 11, 13–17 and 19–22 of §5.
+  The TypeScript tests validate every record against `#/$defs/EventRecord`
+  with Ajv.
 - **`invalid/<name>.json`**: `{description, rejectedBySchema, record}`. The
   models MUST reject every `record`. When `rejectedBySchema` is true,
   `contract.schema.json` rejects it too. When it is false, the record breaks
@@ -1491,28 +1803,121 @@ lists every fixture and the rule it shows.
   `id:` line that contains NUL is ignored), and `seq`: the record's `seq`, or
   `null` when the frame is a protocol error (§8.3). Frames a reader ignores are
   not listed. They pin the framing rules of §8.3.
+- **`http/<name>.json`**: the exchanges of a server with clients, as
+  `{description, rules, settings?, app?, ids, clock, seed, steps}`. They pin
+  the rules of §1.5, §2, §4.1, §7, §8.2, §8.4, §8.5 and §9 that a log cannot
+  show, and the server's side of §5 (queue, cancel, archive, recovery) at the
+  HTTP boundary.
+  - `settings` holds the server settings the file changes: lowered or
+    per-caller `limits`, as `/health` publishes them (§2.7), the lease TTL
+    `leaseTtlMs` (§5.3 rule 11, not published) and the CORS allowlist (§7.10).
+  - `app` describes what the app provides: the caller each bearer token
+    authenticates, the scopes the scope check denies, each intent with the
+    scopes where it needs no capability, the capabilities per scope and
+    caller, the card kinds, the title and whether the server is healthy.
+  - A server mints its own ids (§2.9), and a fixture cannot know them, so
+    `ids` lists the ids the fixture writes for them, in the order they first
+    appear: exchange by exchange, in the appended records and then in the
+    response body. A replay compares ids up to that renaming: the server's
+    ids, in the order they first appear, stand for the entries of `ids` in
+    order, and a later request that names an entry sends the server's id for
+    it. Every id but a conversation id is renamed within its conversation,
+    where it is looked up (§2.9 rule 4), so it may also name a seeded record
+    of another conversation. An id minted for a request that writes and
+    returns nothing never appears, so it takes no entry. Since a minted id is
+    known only by its order, an expected current conversation or list never
+    breaks a `lastActiveAt` tie (§7.2) between a minted conversation and
+    another one.
+  - `clock` is where the scripted clock starts, in ms.
+  - `seed` holds the conversations that exist before the first step, each
+    with its committed log: a `valid/` log or a list of records. An open run
+    in a seeded log has no live handler, and its lease expired before the
+    first step and before the run's deadline.
+  - A step moves the clock forward, sets what each handler dispatched from
+    then on does, or holds one `exchange`. An `idle` handler blocks until its
+    run ends and keeps its lease: when the clock moves, the replay heartbeats
+    for it often enough that its lease never expires. A `dead` handler never
+    writes or heartbeats, so its lease expires one TTL after the clock reading
+    at which its `RUN_STARTED` was written. A `finish` handler ends its run
+    with `RUN_FINISHED{success}` at once.
+  - An exchange is a `request`, the expected `response` and the records the
+    exchange `appended`, which may be none. The request gives the method, the
+    raw path and query, the headers, sent exactly as listed, and at most one
+    body: `body` as JSON, `bodyText` as UTF-8 text or `bodyBase64` as bytes,
+    since some requests are malformed on purpose. The response gives the
+    status, the headers it must carry with their values, the headers it must
+    not carry, and either the exact `body`, an `error` code (an error body of
+    §9 with any safe `message`), the `bodyText` of a stream, read until the
+    server closes it, or none of them for a response that has no body (a
+    `HEAD` response, a `204` preflight), which the server sends without one.
+    A `bodyText` holds frames only: a stream matches it once its optional
+    leading `retry:` line (§8.3) and its comment lines (§8.5) are removed.
+  - `appended` holds every append committed from the time the request is sent
+    until the server is idle: the response is complete and every `finish`
+    handler dispatched by then has returned and its records are committed.
+    The next step starts only then. Each append is a non-empty list of the
+    records committed together (rule 3), in commit order. Appends cannot be
+    seen on the wire, so a replay compares the records of all appends in
+    order; the split is one the contract allows, and the tests walk the log
+    with it.
+  - The `message` of a `RUN_ERROR` is the server's text (§9.1), so in
+    `appended` and in page and stream bodies it matches any non-empty safe
+    text, as in an error body; every other field matches exactly.
+  - The replay runs no background recovery: recovery that the clock makes due
+    is written by the next exchange that touches the conversation (§5.3
+    rule 11), before that exchange reads the log, or after the records of a
+    cancel or an archive.
+  - Until a server replays them, the Python tests check each file on its own:
+    it parses with a closed model and round-trips byte for byte; every request
+    expected to succeed matches its route's model, and a body a `422` claims
+    is broken breaks the model or a rule of §2.5; every success body matches
+    its model, every `error` is a code of §9.2 with its status, an error
+    response without one answers a `HEAD`, every `405` carries the `Allow`
+    its path's routes give and every response `Chat-Kit-Contract`;
+    every `OPTIONS` answers as a preflight with the headers of §7.10 exactly
+    when it is one; every stream body splits into
+    frames (§8.3) that carry events; the appended records continue the
+    conversation's log, and the seeded and appended records pass the checks
+    of the `valid/` logs; each append is stamped as §2.4 says from the
+    scripted clock; every turn status in a body is the one the log gives
+    (§5.3, §7.4, §7.5), a replay and a cancel of an ended turn write only the
+    recovery that is due, and only a new turn answers `202`; recovery is
+    written exactly when due, by every exchange that touches the conversation
+    and answers `2xx` or a code of §7.0 step 9 that only a passed lookup
+    reaches (a `404` for a well-formed turn or card id among them), and names
+    the first cause, from the handler modes and the lease TTL;
+    current and each list page hold the caller's conversations of §7.2 in
+    its order, and no expected order rests on a minted id; an events or list
+    page holds at most its `limit`, clamped and lowered as §2.7 says; each
+    intent `label` is the one §4.1 resolves from the app's capabilities;
+    every lowered limit stays positive and at most its default, and the
+    lease TTL stays below `turnMaxSeconds`; `ids` lists the minted ids in the
+    order they first appear. Which check of §7.0 answers a request that breaks
+    several, and what a scenario shows beyond these checks, are checked by
+    reviewing the fixture's diff.
 
 The expected timelines are written by hand in
-`python/src/chat_kit/contract/reader_fixtures.py` and the expected frames in
-`stream_fixtures.py` next to it; no reader produces either. The tests that
-replay the fixtures are in `python/tests/contract/`,
-`typescript/core/tests/contract/` and `typescript/client/tests/contract/`.
+`python/src/chat_kit/contract/reader_fixtures.py`, the expected frames in
+`stream_fixtures.py` and the expected exchanges in `http_fixtures.py` next to
+them; no reader or server produces any of them. The tests that replay the
+fixtures are in `python/tests/contract/`, `typescript/core/tests/contract/`
+and `typescript/client/tests/contract/`.
 
 ---
 
 ## 11. Departures from AG-UI
 
-| Topic                      | AG-UI                                                          | chat-kit                                                                                                          |
-| -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Transport                  | One `POST RunAgentInput` → one SSE stream per run, no resume   | `POST` routes answer `202`; one resumable per-conversation stream plus polling                                    |
-| Run input                  | `RunAgentInput` with messages, tools, state                    | Turn routes with `text`, `intent` or card answer; history lives on the server                                     |
-| `toolCallName`             | A dispatchable tool name                                       | A human status label; the internal tool name never leaves the server                                              |
-| Tool arguments and results | `TOOL_CALL_ARGS`, result content                               | Not sent; `TOOL_CALL_RESULT.content` is always `""`                                                               |
-| Required fields            | `timestamp`, `RUN_ERROR.code`, `RUN_FINISHED.outcome` optional | Always sent                                                                                                       |
-| `protocolVersion`          | On `RUN_STARTED`                                               | Not sent                                                                                                          |
-| Activities                 | Snapshots and JSON Patch deltas                                | Snapshots only                                                                                                    |
-| Interrupts                 | Pause a run until resumed                                      | Not used; cards are activities that outlive runs                                                                  |
-| Late `RUN_ERROR`           | After `RUN_FINISHED`, marks the finished run as failed         | Never sent. It carries no run id, so a reader ends the open run with it and ignores it when no run is open (§5.7) |
+| Topic                      | AG-UI                                                          | chat-kit                                                                                                                      |
+| -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Transport                  | One `POST RunAgentInput` → one SSE stream per run, no resume   | Turn routes (typed text, intent, card answer) answer `202` for a new turn; one resumable per-conversation stream plus polling |
+| Run input                  | `RunAgentInput` with messages, tools, state                    | Turn routes with `text`, `intent` or card answer; history lives on the server                                                 |
+| `toolCallName`             | A dispatchable tool name                                       | A human status label; the internal tool name never leaves the server                                                          |
+| Tool arguments and results | `TOOL_CALL_ARGS`, result content                               | Not sent; `TOOL_CALL_RESULT.content` is always `""`                                                                           |
+| Required fields            | `timestamp`, `RUN_ERROR.code`, `RUN_FINISHED.outcome` optional | Always sent                                                                                                                   |
+| `protocolVersion`          | On `RUN_STARTED`                                               | Not sent                                                                                                                      |
+| Activities                 | Snapshots and JSON Patch deltas                                | Snapshots only                                                                                                                |
+| Interrupts                 | Pause a run until resumed                                      | Not used; cards are activities that outlive runs                                                                              |
+| Late `RUN_ERROR`           | After `RUN_FINISHED`, marks the finished run as failed         | Never sent. It carries no run id, so a reader ends the open run with it and ignores it when no run is open (§5.7)             |
 
 ---
 
