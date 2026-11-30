@@ -1,0 +1,71 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Any news?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Not yet. I will check the feeds.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Show me the news."
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "s1": "running",
+          "t2": "queued"
+        },
+        "openRunId": "s1",
+        "archived": false,
+        "cursor": 11
+      }
+    },
+    {
+      "afterSeq": 14,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Any news?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Not yet. I will check the feeds.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "s1": "cancelled",
+          "t2": "cancelled"
+        },
+        "archived": true,
+        "cursor": 14
+      }
+    }
+  ]
+}

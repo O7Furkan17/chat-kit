@@ -1,0 +1,12 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Delete my old meeting note."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TOOL_CALL_START","timestamp":1764000000200,"toolCallId":"x1","toolCallName":"Finding the note…"}}
+{"seq":6,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000300,"messageId":"card1","activityType":"confirm_delete","content":{"state":"open","actions":[{"id":"keep","label":"Keep it","role":"dismiss"},{"id":"delete","label":"Delete note","role":"danger"}],"data":{"note":"Meeting notes, 3 March"}}}}
+{"seq":7,"event":{"type":"TOOL_CALL_END","timestamp":1764000000400,"toolCallId":"x1"}}
+{"seq":8,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000000400,"messageId":"r1","toolCallId":"x1","content":""}}
+{"seq":9,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000500,"messageId":"a1","role":"assistant"}}
+{"seq":10,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000600,"messageId":"a1","delta":"Please confirm."}}
+{"seq":11,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000700,"messageId":"a1"}}
+{"seq":12,"event":{"type":"RUN_FINISHED","timestamp":1764000000800,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}

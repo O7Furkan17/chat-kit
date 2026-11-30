@@ -1,0 +1,832 @@
+{
+  "description": "A page's lastSeq and archived come from one read and an empty page has hasMore false. The stream cursor is the larger of after and a trimmed Last-Event-ID, which only the stream reads. On an archived conversation the stream sends the records after the cursor with the §8.2 headers, uncompressed whatever Accept or Accept-Encoding says, and closes after the last one.",
+  "rules": [
+    "§7.6",
+    "§8.2",
+    "§8.4",
+    "§8.5",
+    "§7.0 header reading"
+  ],
+  "ids": [
+    "s1"
+  ],
+  "clock": 1764000001000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": "valid/text-turn.records.jsonl"
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/archive",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c2",
+            "scope": "help-panel",
+            "archived": true,
+            "lastSeq": 3,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000000
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000001000,
+                "threadId": "c2",
+                "runId": "s1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "server"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000001000,
+                "name": "chat-kit.conversation_archived",
+                "value": {}
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000001000,
+                "threadId": "c2",
+                "runId": "s1",
+                "outcome": {
+                  "type": "success"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=0&limit=4",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000000100,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k1"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              },
+              {
+                "seq": 3,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "delta": "What does this page cover?"
+                }
+              },
+              {
+                "seq": 4,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1"
+                }
+              }
+            ],
+            "hasMore": true,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=6&limit=4",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 7,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000400,
+                  "messageId": "a1",
+                  "delta": "installation, "
+                }
+              },
+              {
+                "seq": 8,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000500,
+                  "messageId": "a1",
+                  "delta": "configuration and upgrades."
+                }
+              },
+              {
+                "seq": 9,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000600,
+                  "messageId": "a1"
+                }
+              },
+              {
+                "seq": 10,
+                "event": {
+                  "type": "RUN_FINISHED",
+                  "timestamp": 1764000000700,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "outcome": {
+                    "type": "success"
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=10",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": "99"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000000100,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k1"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              },
+              {
+                "seq": 3,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "delta": "What does this page cover?"
+                }
+              },
+              {
+                "seq": 4,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1"
+                }
+              },
+              {
+                "seq": 5,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000200,
+                  "messageId": "a1",
+                  "role": "assistant"
+                }
+              },
+              {
+                "seq": 6,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000300,
+                  "messageId": "a1",
+                  "delta": "It covers "
+                }
+              },
+              {
+                "seq": 7,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000400,
+                  "messageId": "a1",
+                  "delta": "installation, "
+                }
+              },
+              {
+                "seq": 8,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000500,
+                  "messageId": "a1",
+                  "delta": "configuration and upgrades."
+                }
+              },
+              {
+                "seq": 9,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000600,
+                  "messageId": "a1"
+                }
+              },
+              {
+                "seq": 10,
+                "event": {
+                  "type": "RUN_FINISHED",
+                  "timestamp": 1764000000700,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "outcome": {
+                    "type": "success"
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": "abc"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 1,
+                "event": {
+                  "type": "RUN_STARTED",
+                  "timestamp": 1764000000100,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "metadata": {
+                    "chat-kit": {
+                      "source": "text",
+                      "clientTurnId": "k1"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              },
+              {
+                "seq": 3,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "delta": "What does this page cover?"
+                }
+              },
+              {
+                "seq": 4,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1"
+                }
+              },
+              {
+                "seq": 5,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000200,
+                  "messageId": "a1",
+                  "role": "assistant"
+                }
+              },
+              {
+                "seq": 6,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000300,
+                  "messageId": "a1",
+                  "delta": "It covers "
+                }
+              },
+              {
+                "seq": 7,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000400,
+                  "messageId": "a1",
+                  "delta": "installation, "
+                }
+              },
+              {
+                "seq": 8,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000500,
+                  "messageId": "a1",
+                  "delta": "configuration and upgrades."
+                }
+              },
+              {
+                "seq": 9,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000600,
+                  "messageId": "a1"
+                }
+              },
+              {
+                "seq": 10,
+                "event": {
+                  "type": "RUN_FINISHED",
+                  "timestamp": 1764000000700,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "outcome": {
+                    "type": "success"
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/events?after=1&limit=1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 2,
+                "event": {
+                  "type": "CUSTOM",
+                  "timestamp": 1764000001000,
+                  "name": "chat-kit.conversation_archived",
+                  "value": {}
+                }
+              }
+            ],
+            "hasMore": true,
+            "lastSeq": 3,
+            "archived": true
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/events?after=3",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [],
+            "hasMore": false,
+            "lastSeq": 3,
+            "archived": true
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=99",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "cursor_ahead"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/stream?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": "99"
+          }
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "cursor_ahead"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/stream?after=99",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": "3"
+          }
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "cursor_ahead"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": [
+              "1",
+              "1"
+            ]
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": "id: 1\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"metadata\":{\"chat-kit\":{\"source\":\"server\"}}}\n\nid: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=3",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": ""
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": "3"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": ""
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=0",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Last-Event-ID": " 3 "
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": ""
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=3",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Accept": "application/json"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": ""
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c2/stream?after=1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Accept-Encoding": "gzip, br"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform"
+          },
+          "absentHeaders": [
+            "Content-Encoding"
+          ],
+          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

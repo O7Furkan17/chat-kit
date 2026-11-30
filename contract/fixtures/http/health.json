@@ -1,0 +1,134 @@
+{
+  "description": "GET /health ignores the request's Chat-Kit-Contract header, however it is sent, names the default version in its own, and takes no query parameters.",
+  "rules": [
+    "§1.5 point 3",
+    "§7.0 header reading",
+    "§7.8"
+  ],
+  "ids": [],
+  "clock": 1764000000000,
+  "seed": [],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": "9.9.9"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "status": "ok",
+            "contract": "0.1.0",
+            "limits": {
+              "bodyMaxBytes": 65536,
+              "textMaxChars": 4000,
+              "jsonMaxBytes": 16384,
+              "jsonMaxDepth": 32,
+              "queuedTurnsMax": 5,
+              "eventsPageMax": 500,
+              "conversationsPageMax": 100,
+              "turnMaxSeconds": 600,
+              "streamMaxSeconds": 300
+            }
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": "abc"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "status": "ok",
+            "contract": "0.1.0",
+            "limits": {
+              "bodyMaxBytes": 65536,
+              "textMaxChars": 4000,
+              "jsonMaxBytes": 16384,
+              "jsonMaxDepth": 32,
+              "queuedTurnsMax": 5,
+              "eventsPageMax": 500,
+              "conversationsPageMax": 100,
+              "turnMaxSeconds": 600,
+              "streamMaxSeconds": 300
+            }
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": [
+              "0.1.0",
+              "0.1.0"
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "status": "ok",
+            "contract": "0.1.0",
+            "limits": {
+              "bodyMaxBytes": 65536,
+              "textMaxChars": 4000,
+              "jsonMaxBytes": 16384,
+              "jsonMaxDepth": 32,
+              "queuedTurnsMax": 5,
+              "eventsPageMax": 500,
+              "conversationsPageMax": 100,
+              "turnMaxSeconds": 600,
+              "streamMaxSeconds": 300
+            }
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health?x=1",
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

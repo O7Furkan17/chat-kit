@@ -1,0 +1,777 @@
+{
+  "description": "Cancel checks an ended turn first, whatever its source, then refuses a queued card answer or a server run that has not ended, then dequeues a queued text or intent turn, then ends a running turn itself before it answers, so the response reads cancelled.",
+  "rules": [
+    "§5.4 rule 12",
+    "§7.5",
+    "§9.2"
+  ],
+  "app": {
+    "cardKinds": [
+      {
+        "kind": "confirm",
+        "actions": [
+          {
+            "id": "no",
+            "label": "Not now",
+            "role": "dismiss"
+          },
+          {
+            "id": "yes",
+            "label": "Save summary",
+            "role": "primary"
+          }
+        ]
+      }
+    ]
+  },
+  "ids": [
+    "t1",
+    "u1",
+    "t2",
+    "t3"
+  ],
+  "clock": 1764000060000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000,
+        "archived": true
+      },
+      "log": "valid/archive-while-busy.records.jsonl"
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c2",
+            "runId": "t0",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k0"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u0",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u0",
+            "delta": "Summarize this page."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u0"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "ACTIVITY_SNAPSHOT",
+            "timestamp": 1764000000200,
+            "messageId": "card1",
+            "activityType": "confirm",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              }
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000300,
+            "threadId": "c2",
+            "runId": "t0",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c3",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000,
+        "archived": true
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c3",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Hello!"
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000200,
+            "threadId": "c3",
+            "runId": "t1",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000300,
+            "threadId": "c3",
+            "runId": "s1",
+            "metadata": {
+              "chat-kit": {
+                "source": "server"
+              }
+            }
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000300,
+            "name": "chat-kit.conversation_archived",
+            "value": {}
+          }
+        },
+        {
+          "seq": 8,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000300,
+            "threadId": "c3",
+            "runId": "s1",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c4",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c4",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Any news?"
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000200,
+            "threadId": "c4",
+            "runId": "t1",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000200,
+            "threadId": "c4",
+            "runId": "s1",
+            "metadata": {
+              "chat-kit": {
+                "source": "server"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "handler": "idle"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns/t4/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t4",
+            "status": "cancelled"
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c3/turns/s1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "s1",
+            "status": "succeeded"
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns/s1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_not_cancellable"
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Go."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060000,
+                "threadId": "c2",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000060000,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000060000,
+                "messageId": "u1",
+                "delta": "Go."
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "u1"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k2",
+            "text": "Then this."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 11,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t2",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k2"
+                  },
+                  "text": "Then this."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/cards/card1/answer",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k3",
+            "action": "yes"
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t3",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 12,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t3",
+                  "info": {
+                    "source": "card",
+                    "clientTurnId": "k3",
+                    "cardId": "card1",
+                    "action": "yes"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 13,
+              "event": {
+                "type": "ACTIVITY_SNAPSHOT",
+                "timestamp": 1764000060000,
+                "messageId": "card1",
+                "activityType": "confirm",
+                "content": {
+                  "state": "answered",
+                  "actions": [
+                    {
+                      "id": "no",
+                      "label": "Not now",
+                      "role": "dismiss"
+                    },
+                    {
+                      "id": "yes",
+                      "label": "Save summary",
+                      "role": "primary"
+                    }
+                  ],
+                  "data": {
+                    "title": "Save the summary?"
+                  },
+                  "action": "yes",
+                  "summary": "Save summary."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "clock": 1764000060100
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t2/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "cancelled"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 14,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060100,
+                "name": "chat-kit.turn_dequeued",
+                "value": {
+                  "turnId": "t2",
+                  "reason": "cancelled"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t3/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_not_cancellable"
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000060200
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "cancelled"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 15,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000060200,
+                "threadId": "c2",
+                "runId": "t1",
+                "outcome": {
+                  "type": "cancelled"
+                }
+              }
+            },
+            {
+              "seq": 16,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060200,
+                "threadId": "c2",
+                "runId": "t3",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "card",
+                    "clientTurnId": "k3",
+                    "cardId": "card1",
+                    "action": "yes"
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "cancelled"
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t99/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_not_found"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

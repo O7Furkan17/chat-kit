@@ -1,5 +1,5 @@
 {
-  "description": "An app CUSTOM inside an open message is applied and reported; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7).",
+  "description": "An app CUSTOM inside an open message is applied and reported; a chat-kit name this version does not define is applied there without a report, because a later patch may write it there; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7).",
   "steps": [
     {
       "record": {
@@ -71,20 +71,15 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_queued",
+          "name": "chat-kit.future",
           "value": {
-            "turnId": "t2",
-            "info": {
-              "source": "text",
-              "clientTurnId": "k2"
-            },
-            "text": "Next"
+            "turnId": "t1"
           }
         }
       },
       "result": "applied",
       "reported": false,
-      "app": false
+      "app": true
     },
     {
       "record": {
@@ -103,13 +98,34 @@
           }
         }
       },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_queued",
+          "value": {
+            "turnId": "t2",
+            "info": {
+              "source": "text",
+              "clientTurnId": "k2"
+            },
+            "text": "Next"
+          }
+        }
+      },
       "result": "skipped",
       "reported": true,
       "app": false
     },
     {
       "record": {
-        "seq": 7,
+        "seq": 8,
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
@@ -126,7 +142,7 @@
     },
     {
       "record": {
-        "seq": 8,
+        "seq": 9,
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
@@ -143,7 +159,7 @@
     },
     {
       "record": {
-        "seq": 9,
+        "seq": 10,
         "event": {
           "type": "TEXT_MESSAGE_END",
           "timestamp": 1764000000000,
@@ -156,7 +172,7 @@
     },
     {
       "record": {
-        "seq": 10,
+        "seq": 11,
         "event": {
           "type": "RUN_FINISHED",
           "timestamp": 1764000000000,
@@ -173,7 +189,7 @@
     },
     {
       "record": {
-        "seq": 11,
+        "seq": 12,
         "event": {
           "type": "RUN_STARTED",
           "timestamp": 1764000000000,
@@ -193,7 +209,7 @@
     },
     {
       "record": {
-        "seq": 12,
+        "seq": 13,
         "event": {
           "type": "TEXT_MESSAGE_START",
           "timestamp": 1764000000000,
@@ -207,7 +223,7 @@
     },
     {
       "record": {
-        "seq": 13,
+        "seq": 14,
         "event": {
           "type": "TEXT_MESSAGE_CONTENT",
           "timestamp": 1764000000000,
@@ -221,7 +237,7 @@
     },
     {
       "record": {
-        "seq": 14,
+        "seq": 15,
         "event": {
           "type": "TEXT_MESSAGE_END",
           "timestamp": 1764000000000,
@@ -234,7 +250,7 @@
     },
     {
       "record": {
-        "seq": 15,
+        "seq": 16,
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
@@ -248,7 +264,7 @@
     },
     {
       "record": {
-        "seq": 16,
+        "seq": 17,
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
@@ -262,7 +278,7 @@
     },
     {
       "record": {
-        "seq": 17,
+        "seq": 18,
         "event": {
           "type": "RUN_FINISHED",
           "timestamp": 1764000000000,
@@ -279,7 +295,7 @@
     },
     {
       "record": {
-        "seq": 18,
+        "seq": 19,
         "event": {
           "type": "RUN_STARTED",
           "timestamp": 1764000000000,
@@ -298,7 +314,7 @@
     },
     {
       "record": {
-        "seq": 19,
+        "seq": 20,
         "event": {
           "type": "RUN_FINISHED",
           "timestamp": 1764000000000,
@@ -339,6 +355,6 @@
       "t3": "succeeded"
     },
     "archived": true,
-    "cursor": 19
+    "cursor": 20
   }
 }

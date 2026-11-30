@@ -413,7 +413,7 @@ export class TimelineBuilder {
       case 'ACTIVITY_SNAPSHOT':
         return this.snapshotCard(event);
       case 'CUSTOM':
-        return this.custom(notice);
+        return this.custom(event.name, notice);
     }
   }
 
@@ -480,6 +480,12 @@ export class TimelineBuilder {
       return skipped('messageId bound to another kind');
     const key = `card:${event.messageId}`;
     const view = cardView(event.content);
+    // CONTRACT.md §5.6 rule 22: only an acceptance's `answered` snapshot may
+    // land inside an open message. A newer writer may allow an unknown state
+    // there, so §5.7 applies it without a report.
+    const misplaced =
+      this.openMessages > 0 &&
+      (event.content.state === 'open' || event.content.state === 'expired');
     if (bound === undefined) {
       this.messageIds.set(event.messageId, 'card');
       this.add(
@@ -494,9 +500,9 @@ export class TimelineBuilder {
         false,
       );
       // An unknown state is an open-set fallback (§1.4), not a broken rule.
-      return isFinalCard(event.content)
-        ? reportedApply('first snapshot is not open')
-        : APPLIED;
+      if (isFinalCard(event.content))
+        return reportedApply('first snapshot is not open');
+      return misplaced ? reportedApply('card inside an open message') : APPLIED;
     }
     const item = this.get(key) as CardItem;
     if (isFinalCard(item.content)) return skipped('card is in a final state');
@@ -505,12 +511,12 @@ export class TimelineBuilder {
     if (event.activityType !== item.activityType)
       return skipped('card kind changed');
     this.replace(key, { ...item, view, content: event.content });
-    return item.content.state === 'open' && event.content.state === 'open'
-      ? reportedApply('second open snapshot')
-      : APPLIED;
+    if (item.content.state === 'open' && event.content.state === 'open')
+      return reportedApply('second open snapshot');
+    return misplaced ? reportedApply('card inside an open message') : APPLIED;
   }
 
-  private custom(notice: LibraryNotice | undefined): Effect {
+  private custom(name: string, notice: LibraryNotice | undefined): Effect {
     switch (notice?.name) {
       case 'chat-kit.turn_queued': {
         const { turnId, info, text } = notice.value;
@@ -544,8 +550,10 @@ export class TimelineBuilder {
         if (this.openRunId === undefined) this.closeOpenItems(() => true);
         return reportedApply('archive notice while items are open');
       case undefined:
-        // CONTRACT.md §5.6 rule 22: app events stay outside open messages.
-        return this.openMessages > 0
+        // CONTRACT.md §5.6 rule 22: app events stay outside open messages. A
+        // library name this version lacks may be one a later patch writes
+        // there (§5.7), so only an app name is reported.
+        return this.openMessages > 0 && !name.startsWith('chat-kit.')
           ? reportedApply('CUSTOM inside an open message')
           : APPLIED;
     }

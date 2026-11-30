@@ -1,0 +1,1623 @@
+{
+  "description": "A cancel or an archive that arrives while recovery would end the open run is decided on the log first: a cancelled or archived open run gets no RUN_ERROR, a cancelled queued turn is dequeued before recovery's records, and a refused cancel leaves recovery to write as usual, as do a cancel of an unknown turn and a cancel of an ended turn, which returns that turn's final status. A new turn comes after recovery: it starts at once when the queue was empty, and five queued turns behind a due run leave room for a sixth. The current and list routes touch no conversation, so they write no recovery and show the open run, until a read of the conversation writes it.",
+  "rules": [
+    "§5.3 rule 11",
+    "§5.4 rules 12 and 13",
+    "§7.2",
+    "§7.4",
+    "§7.5"
+  ],
+  "app": {
+    "cardKinds": [
+      {
+        "kind": "confirm",
+        "actions": [
+          {
+            "id": "no",
+            "label": "Not now",
+            "role": "dismiss"
+          },
+          {
+            "id": "yes",
+            "label": "Save summary",
+            "role": "primary"
+          }
+        ]
+      }
+    ]
+  },
+  "ids": [
+    "t9",
+    "u9",
+    "t8"
+  ],
+  "clock": 1764000060000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c1",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c2",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c2",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000400,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t2",
+              "info": {
+                "source": "text",
+                "clientTurnId": "k2"
+              },
+              "text": "Skip the fixes."
+            }
+          }
+        },
+        {
+          "seq": 8,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000500,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t3",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k3",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c3",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c3",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000400,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t2",
+              "info": {
+                "source": "text",
+                "clientTurnId": "k2"
+              },
+              "text": "Skip the fixes."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c4",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000010,
+            "threadId": "c4",
+            "runId": "t0",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k0"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000010,
+            "messageId": "u0",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000010,
+            "messageId": "u0",
+            "delta": "Hi."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000010,
+            "messageId": "u0"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "ACTIVITY_SNAPSHOT",
+            "timestamp": 1764000000020,
+            "messageId": "card1",
+            "activityType": "confirm",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              }
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000030,
+            "threadId": "c4",
+            "runId": "t0",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c4",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 8,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 9,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 10,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 11,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 12,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        },
+        {
+          "seq": 13,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000400,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t2",
+              "info": {
+                "source": "card",
+                "clientTurnId": "k2",
+                "cardId": "card1",
+                "action": "yes"
+              }
+            }
+          }
+        },
+        {
+          "seq": 14,
+          "event": {
+            "type": "ACTIVITY_SNAPSHOT",
+            "timestamp": 1764000000400,
+            "messageId": "card1",
+            "activityType": "confirm",
+            "content": {
+              "state": "answered",
+              "actions": [
+                {
+                  "id": "no",
+                  "label": "Not now",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "yes",
+                  "label": "Save summary",
+                  "role": "primary"
+                }
+              ],
+              "data": {
+                "title": "Save the summary?"
+              },
+              "action": "yes",
+              "summary": "Save summary."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c5",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c5",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c6",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c6",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000400,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t2",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k2",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        },
+        {
+          "seq": 8,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000500,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t3",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k3",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        },
+        {
+          "seq": 9,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000600,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t4",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k4",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        },
+        {
+          "seq": 10,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000700,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t5",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k5",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        },
+        {
+          "seq": 11,
+          "event": {
+            "type": "CUSTOM",
+            "timestamp": 1764000000800,
+            "name": "chat-kit.turn_queued",
+            "value": {
+              "turnId": "t6",
+              "info": {
+                "source": "intent",
+                "clientTurnId": "k6",
+                "intent": "refresh_context"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c7",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000010,
+            "threadId": "c7",
+            "runId": "t0",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k0"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000010,
+            "messageId": "u0",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000010,
+            "messageId": "u0",
+            "delta": "Hi."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000010,
+            "messageId": "u0"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000030,
+            "threadId": "c7",
+            "runId": "t0",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c7",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 7,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 8,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 9,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 10,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 11,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c8",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c8",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "c9",
+        "scope": "side-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000100,
+            "threadId": "c9",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000100,
+            "messageId": "u1",
+            "delta": "Summarize the release notes."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000100,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000200,
+            "messageId": "a1",
+            "role": "assistant"
+          }
+        },
+        {
+          "seq": 6,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000300,
+            "messageId": "a1",
+            "delta": "The release "
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "handler": "idle"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns/t1/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "cancelled"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000060000,
+                "threadId": "c1",
+                "runId": "t1",
+                "outcome": {
+                  "type": "cancelled"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c2/turns/t2/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t2",
+            "status": "cancelled"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 9,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.turn_dequeued",
+                "value": {
+                  "turnId": "t2",
+                  "reason": "cancelled"
+                }
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 11,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 12,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060000,
+                "threadId": "c2",
+                "runId": "t3",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "intent",
+                    "clientTurnId": "k3",
+                    "intent": "refresh_context"
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c3/archive",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c3",
+            "scope": "help-panel",
+            "archived": true,
+            "lastSeq": 11,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000400
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 8,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.turn_dequeued",
+                "value": {
+                  "turnId": "t2",
+                  "reason": "archived"
+                }
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.conversation_archived",
+                "value": {}
+              }
+            },
+            {
+              "seq": 11,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000060000,
+                "threadId": "c3",
+                "runId": "t1",
+                "outcome": {
+                  "type": "cancelled"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c4/turns/t2/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 409,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_not_cancellable"
+        },
+        "appended": [
+          [
+            {
+              "seq": 15,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 16,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 17,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060000,
+                "threadId": "c4",
+                "runId": "t2",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "card",
+                    "clientTurnId": "k2",
+                    "cardId": "card1",
+                    "action": "yes"
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c5/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k9",
+            "text": "Retry."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t9",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 9,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060000,
+                "threadId": "c5",
+                "runId": "t9",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k9"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 10,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000060000,
+                "messageId": "u9",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 11,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000060000,
+                "messageId": "u9",
+                "delta": "Retry."
+              }
+            },
+            {
+              "seq": 12,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "u9"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c6/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k8",
+            "text": "Sixth."
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t8",
+            "status": "queued",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 12,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 13,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            },
+            {
+              "seq": 14,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000060000,
+                "threadId": "c6",
+                "runId": "t2",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "intent",
+                    "clientTurnId": "k2",
+                    "intent": "refresh_context"
+                  }
+                }
+              }
+            },
+            {
+              "seq": 15,
+              "event": {
+                "type": "CUSTOM",
+                "timestamp": 1764000060000,
+                "name": "chat-kit.turn_queued",
+                "value": {
+                  "turnId": "t8",
+                  "info": {
+                    "source": "text",
+                    "clientTurnId": "k8"
+                  },
+                  "text": "Sixth."
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c7/turns/t0/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t0",
+            "status": "succeeded"
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 12,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 13,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c8/turns/t99/cancel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {}
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "turn_not_found"
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=side-panel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c9",
+            "scope": "side-panel",
+            "archived": false,
+            "lastSeq": 6,
+            "openRunSeq": 1,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000100
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=side-panel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": [
+              {
+                "id": "c9",
+                "scope": "side-panel",
+                "archived": false,
+                "lastSeq": 6,
+                "openRunSeq": 1,
+                "createdAt": 1764000000000,
+                "lastActiveAt": 1764000000100
+              }
+            ]
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c9",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c9",
+            "scope": "side-panel",
+            "archived": false,
+            "lastSeq": 8,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000100
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 7,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000060000,
+                "messageId": "a1"
+              }
+            },
+            {
+              "seq": 8,
+              "event": {
+                "type": "RUN_ERROR",
+                "timestamp": 1764000060000,
+                "code": "turn_lost",
+                "message": "The reply stopped unexpectedly. Please try again.",
+                "metadata": {
+                  "chat-kit": {
+                    "retryable": true
+                  }
+                }
+              }
+            }
+          ]
+        ]
+      }
+    }
+  ]
+}

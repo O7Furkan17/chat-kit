@@ -1,0 +1,117 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 6,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Delete my old meeting note.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Finding the note…",
+            "state": "running",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm_delete",
+            "view": "card",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "keep",
+                  "label": "Keep it",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "delete",
+                  "label": "Delete note",
+                  "role": "danger"
+                }
+              ],
+              "data": {
+                "note": "Meeting notes, 3 March"
+              }
+            },
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "running"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 6
+      }
+    },
+    {
+      "afterSeq": 12,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Delete my old meeting note.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Finding the note…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "card",
+            "id": "card1",
+            "activityType": "confirm_delete",
+            "view": "card",
+            "content": {
+              "state": "open",
+              "actions": [
+                {
+                  "id": "keep",
+                  "label": "Keep it",
+                  "role": "dismiss"
+                },
+                {
+                  "id": "delete",
+                  "label": "Delete note",
+                  "role": "danger"
+                }
+              ],
+              "data": {
+                "note": "Meeting notes, 3 March"
+              }
+            },
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Please confirm.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded"
+        },
+        "archived": false,
+        "cursor": 12
+      }
+    }
+  ]
+}

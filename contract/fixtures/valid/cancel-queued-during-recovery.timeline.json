@@ -1,0 +1,140 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 8,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize the release notes.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The release ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Skip the fixes."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "intent",
+            "intent": "refresh_context"
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued",
+          "t3": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 8
+      }
+    },
+    {
+      "afterSeq": 12,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize the release notes.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The release ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_lost",
+            "message": "The reply stopped unexpectedly. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "intent",
+            "turnId": "t3",
+            "intent": "refresh_context"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "cancelled",
+          "t3": "running"
+        },
+        "openRunId": "t3",
+        "archived": false,
+        "cursor": 12
+      }
+    },
+    {
+      "afterSeq": 16,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarize the release notes.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "The release ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_lost",
+            "message": "The reply stopped unexpectedly. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "intent",
+            "turnId": "t3",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "message",
+            "id": "a3",
+            "role": "assistant",
+            "text": "Done. I read the page again.",
+            "state": "done",
+            "turnId": "t3"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "cancelled",
+          "t3": "succeeded"
+        },
+        "archived": false,
+        "cursor": 16
+      }
+    }
+  ]
+}
