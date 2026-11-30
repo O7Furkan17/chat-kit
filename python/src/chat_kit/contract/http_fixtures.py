@@ -1062,6 +1062,9 @@ def _(logs: ValidLog) -> dict[str, Json]:
     for content_type in (
         "application/json; charset=latin-1",
         "application/json; charset=utf-8; v=1",
+        'application/json; charset="utf-8',
+        'application/json; "charset"=utf-8',
+        "application/json; charset = utf-8",
         "application/problem+json",
         "text/plain",
         None,
@@ -1072,6 +1075,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
             _err(415, "unsupported_media_type"),
         )
     f.exchange(_post(turns, _Text("")), _err(415, "unsupported_media_type"))
+    # RFC 9110 allows an empty parameter, so this media type is JSON and the
+    # broken body, not the header, decides the answer.
+    f.exchange(
+        _post(turns, _Text("{"), content_type="application/json;"),
+        _err(422, "invalid_request"),
+    )
     turn = b'{"clientTurnId":"k3","text":"BOM."}'
     bom = base64.b64encode(b"\xef\xbb\xbf" + turn).decode()
     invalid_utf8 = base64.b64encode(turn.replace(b"BOM.", b"\xff")).decode()

@@ -349,16 +349,44 @@ def _breaks(raw: bytes, model: type[BaseModel], limits: dict[str, int]) -> str |
     return None
 
 
-def _json_media(request: Request) -> bool:
-    # §7.0: one Content-Type line, the media type application/json, and no
-    # parameter but charset=utf-8, in any case, quoted or not.
-    content_type = _header(request.headers, "Content-Type")
-    if not isinstance(content_type, str):
+_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def _parameter_value(value: str) -> str | None:
+    # RFC 9110 §5.6.6: a token, or a quoted-string whose quoted-pairs stand
+    # for the character they escape.
+    if _TOKEN.fullmatch(value):
+        return value
+    if (quoted := _QUOTED.fullmatch(value)) is not None:
+        return re.sub(r"\\(.)", r"\1", quoted[1])
+    return None
+
+
+def media_type_is_json(content_type: str) -> bool:
+    """§7.0: application/json, parsed as RFC 9110 §8.3.1, and no parameter but
+    charset=utf-8. Names and the charset value compare case-insensitively; an
+    empty parameter is allowed, whitespace around "=" is not."""
+    media_type, *parameters = content_type.split(";")
+    if media_type.strip(" \t").lower() != "application/json":
         return False
-    media_type, *parameters = [part.strip().lower() for part in content_type.split(";")]
-    return media_type == "application/json" and all(
-        parameter.replace('"', "") == "charset=utf-8" for parameter in parameters
-    )
+    for parameter in parameters:
+        parameter = parameter.strip(" \t")
+        if not parameter:
+            continue
+        name, equals, value = parameter.partition("=")
+        if not equals or not _TOKEN.fullmatch(name) or name.lower() != "charset":
+            return False
+        charset = _parameter_value(value)
+        if charset is None or charset.lower() != "utf-8":
+            return False
+    return True
+
+
+def _json_media(request: Request) -> bool:
+    # One Content-Type line holding a JSON media type (§7.0).
+    content_type = _header(request.headers, "Content-Type")
+    return isinstance(content_type, str) and media_type_is_json(content_type)
 
 
 def _json_post(request: Request) -> bool:
@@ -1556,6 +1584,30 @@ def _jcs(value: Any) -> str:
     if isinstance(value, int | float) and not isinstance(value, bool):
         return _es_number(float(value))
     return json.dumps(value, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    ("content_type", "expected"),
+    [
+        ("application/json", True),
+        ("APPLICATION/JSON; Charset=UTF-8", True),
+        ('application/json;charset="utf-8"', True),
+        ('application/json; charset="utf\\-8"', True),
+        ("application/json;", True),
+        ("application/json; ; charset=utf-8", True),
+        ('application/json; charset="utf-8', False),
+        ('application/json; "charset"=utf-8', False),
+        ("application/json; charset = utf-8", False),
+        ("application/json; charset=latin-1", False),
+        ("application/json; charset=utf-8; v=1", False),
+        ("application/json; charset", False),
+        ("application/problem+json", False),
+    ],
+)
+def test_media_type_is_json_parses_as_rfc_9110(
+    content_type: str, expected: bool
+) -> None:
+    assert media_type_is_json(content_type) is expected
 
 
 def test_jcs_sorts_keys_and_keeps_true_apart_from_one() -> None:
