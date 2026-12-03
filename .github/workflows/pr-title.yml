@@ -25,5 +25,6 @@ jobs:
             examples
             ci
             deps
+            deps-dev
             docs
             repo
