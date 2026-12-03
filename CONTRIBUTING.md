@@ -51,7 +51,7 @@ Python, from `python/`:
 - Branch from `dev` and open the pull request against `dev`.
 - Pull requests are merged with a merge commit, so every commit of the branch
   lands on `dev` as it was written.
-- `main` only moves forward to a commit already on `dev`.
+- `main` takes pull requests from `dev` only, merged once the checks pass.
 
 ## Commit messages
 
