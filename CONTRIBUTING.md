@@ -49,15 +49,15 @@ Python, from `python/`:
 
 - `main` holds released code. `dev` is the integration branch.
 - Branch from `dev` and open the pull request against `dev`.
-- Pull requests are squash-merged, so the pull request title becomes the commit
-  message.
-- `main` only moves forward to a commit already on `dev`. History stays linear.
+- Pull requests are merged with a merge commit, so every commit of the branch
+  lands on `dev` as it was written.
+- `main` only moves forward to a commit already on `dev`.
 
 ## Commit messages
 
-Pull request titles follow
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and CI
-checks them:
+Commit messages and pull request titles follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); CI
+checks the titles:
 
 ```
 feat(client): resume the stream from the last sequence number
