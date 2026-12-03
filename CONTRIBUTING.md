@@ -29,6 +29,13 @@ TypeScript, from the repository root:
 | `pnpm build`        | Builds every package            |
 | `pnpm publint`      | Checks the built packages       |
 
+The wire contract, from the repository root (needs both uv and pnpm):
+
+| Command                  | What it does                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `pnpm contract:generate` | Regenerates the JSON Schema, the TypeScript types and the golden fixtures      |
+| `pnpm contract:check`    | Fails if the schema, the types or the fixtures are out of date with the models |
+
 Python, from `python/`:
 
 | Command                      | What it does               |
@@ -42,15 +49,15 @@ Python, from `python/`:
 
 - `main` holds released code. `dev` is the integration branch.
 - Branch from `dev` and open the pull request against `dev`.
-- Pull requests are squash-merged, so the pull request title becomes the commit
-  message.
-- `main` only moves forward to a commit already on `dev`. History stays linear.
+- Pull requests are merged with a merge commit, so every commit of the branch
+  lands on `dev` as it was written.
+- `main` takes pull requests from `dev` only, merged once the checks pass.
 
 ## Commit messages
 
-Pull request titles follow
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and CI
-checks them:
+Commit messages and pull request titles follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); CI
+checks the titles:
 
 ```
 feat(client): resume the stream from the last sequence number
@@ -58,7 +65,8 @@ fix(react): keep the composer focused after sending
 ```
 
 Scopes: `contract`, `python`, `core`, `client`, `react`, `examples`, `ci`,
-`deps`, `docs`, `repo`. A breaking change adds `!` after the scope.
+`deps`, `deps-dev`, `docs`, `repo`. A breaking change adds `!` after the
+scope. Dependabot uses `deps-dev` for development dependencies.
 
 ## Code style
 

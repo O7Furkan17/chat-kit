@@ -8,6 +8,13 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1 only (its peer range).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # The types follow the Node major in .node-version.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         patterns: ['*']

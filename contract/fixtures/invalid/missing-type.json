@@ -1,0 +1,11 @@
+{
+  "description": "An event has no type.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "timestamp": 1764000000000,
+      "messageId": "a1"
+    }
+  }
+}

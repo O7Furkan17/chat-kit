@@ -1,0 +1,14 @@
+{
+  "description": "An optional field is sent as null instead of being left out.",
+  "rejectedBySchema": true,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "TOOL_CALL_START",
+      "timestamp": 1764000000000,
+      "toolCallId": "x1",
+      "toolCallName": "Reading the page…",
+      "parentMessageId": null
+    }
+  }
+}

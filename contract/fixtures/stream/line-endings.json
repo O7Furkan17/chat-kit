@@ -1,0 +1,32 @@
+{
+  "description": "CR, LF and CRLF all end a line, also mixed in one frame. A CRLF cut between two chunks is one line end, and a byte order mark before the first field is dropped.",
+  "chunks": [
+    "\ufeffid: 1\r\ndata: {\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}\r\n\r\n",
+    "id: 2\rdata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\r\r",
+    "id: 3\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\r",
+    "\n\r",
+    "\nid: 4\r\ndata: {\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}\n\r\n"
+  ],
+  "frames": [
+    {
+      "id": "1",
+      "data": "{\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}",
+      "seq": 1
+    },
+    {
+      "id": "2",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": 2
+    },
+    {
+      "id": "3",
+      "data": "{\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}",
+      "seq": 3
+    },
+    {
+      "id": "4",
+      "data": "{\"type\":\"TEXT_MESSAGE_END\",\"timestamp\":1764000000200,\"messageId\":\"a1\"}",
+      "seq": 4
+    }
+  ]
+}

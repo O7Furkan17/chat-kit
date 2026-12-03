@@ -15,6 +15,13 @@ writes what makes it different: its prompts, its tools and its UI cards.
 | `typescript/react`  | `@chat-kit/react`  | Ready-made chat components and hooks for React                  |
 | `python`            | `chat-kit`         | Server core: conversations, turns, streaming and the agent loop |
 
+## Status
+
+chat-kit is in early development, and nothing is published yet. The wire
+contract (`contract/`), `@chat-kit/core` and `@chat-kit/client` are written and
+tested. The Python server and `@chat-kit/react` come next; for now the Python
+package holds only the contract models.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

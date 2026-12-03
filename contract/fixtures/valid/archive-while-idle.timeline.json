@@ -1,0 +1,33 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Hello!",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Hello! How can I help?",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded"
+        },
+        "archived": true,
+        "cursor": 11
+      }
+    }
+  ]
+}

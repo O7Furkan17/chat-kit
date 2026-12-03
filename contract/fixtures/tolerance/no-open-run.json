@@ -1,0 +1,228 @@
+{
+  "description": "Events while no run is open are applied without a turn and not reported, and the next RUN_STARTED closes an item they left open, so later messages are not reported as overlapping it. A terminal event with no open run is ignored and reported, including a RUN_ERROR right after RUN_FINISHED (§5.7, §11).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a0",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a0",
+          "delta": "Welcome."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a0"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t9",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "turn_failed",
+          "message": "Nothing was running."
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "o1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "o1",
+          "delta": "Stray"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "u1",
+          "role": "user"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "u1",
+          "delta": "Hi"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 11,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "u1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 12,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 13,
+        "event": {
+          "type": "RUN_ERROR",
+          "timestamp": 1764000000000,
+          "code": "turn_failed",
+          "message": "Too late."
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a0",
+        "role": "assistant",
+        "text": "Welcome.",
+        "state": "done"
+      },
+      {
+        "kind": "message",
+        "id": "o1",
+        "role": "assistant",
+        "text": "Stray",
+        "state": "done"
+      },
+      {
+        "kind": "message",
+        "id": "u1",
+        "role": "user",
+        "text": "Hi",
+        "state": "done",
+        "turnId": "t1"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded"
+    },
+    "archived": false,
+    "cursor": 13
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 7,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Check every page for broken links.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Checking ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Only the first page, please."
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 7
+      }
+    },
+    {
+      "afterSeq": 17,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Check every page for broken links.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Checking ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_timeout",
+            "message": "This took too long. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Only the first page, please.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "The first page has no broken links.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 17
+      }
+    }
+  ]
+}

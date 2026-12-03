@@ -1,0 +1,11 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Find every mention of pricing."}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"TOOL_CALL_START","timestamp":1764000000200,"toolCallId":"x1","toolCallName":"Searching the site…"}}
+{"seq":6,"event":{"type":"TOOL_CALL_START","timestamp":1764000000300,"toolCallId":"x2","toolCallName":"Searching the help center…"}}
+{"seq":7,"event":{"type":"TOOL_CALL_END","timestamp":1764000600400,"toolCallId":"x1"}}
+{"seq":8,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000600400,"messageId":"r1","toolCallId":"x1","content":""}}
+{"seq":9,"event":{"type":"TOOL_CALL_END","timestamp":1764000600400,"toolCallId":"x2"}}
+{"seq":10,"event":{"type":"TOOL_CALL_RESULT","timestamp":1764000600400,"messageId":"r2","toolCallId":"x2","content":""}}
+{"seq":11,"event":{"type":"RUN_ERROR","timestamp":1764000600400,"code":"turn_timeout","message":"This took too long. Please try again.","metadata":{"chat-kit":{"retryable":true}}}}

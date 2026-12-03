@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from chat_kit.contract import EventRecord
+from chat_kit.contract.fixtures import VALID_SUFFIX
+from chat_kit.contract.reader_fixtures import TIMELINE_SUFFIX, TOLERANCE_SUFFIX
+
+FIXTURES_DIR = Path(__file__).resolve().parents[3] / "contract" / "fixtures"
+TOLERANCE_FILES = sorted((FIXTURES_DIR / "tolerance").glob(f"*{TOLERANCE_SUFFIX}"))
+TIMELINE_FILES = sorted((FIXTURES_DIR / "valid").glob(f"*{TIMELINE_SUFFIX}"))
+RESULTS = {"applied", "skipped", "duplicate", "gap", "invalid", "unknown"}
+
+
+def _load(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _by_name(paths: list[Path]) -> list[Any]:
+    return [pytest.param(path, id=path.name) for path in paths]
+
+
+def test_every_valid_log_has_expected_timelines() -> None:
+    logs = {
+        p.name.removesuffix(VALID_SUFFIX)
+        for p in FIXTURES_DIR.glob(f"valid/*{VALID_SUFFIX}")
+    }
+    timelines = {p.name.removesuffix(TIMELINE_SUFFIX) for p in TIMELINE_FILES}
+    assert logs == timelines
+
+
+@pytest.mark.parametrize("path", _by_name(TIMELINE_FILES))
+def test_checkpoints_follow_their_log(path: Path) -> None:
+    log = path.with_name(path.name.removesuffix(TIMELINE_SUFFIX) + VALID_SUFFIX)
+    last_seq = len(log.read_text(encoding="utf-8").splitlines())
+    seqs = [checkpoint["afterSeq"] for checkpoint in _load(path)["checkpoints"]]
+
+    assert seqs == sorted(set(seqs))
+    assert seqs[-1] == last_seq
+    for checkpoint in _load(path)["checkpoints"]:
+        # A reader that applied every record up to afterSeq holds that cursor.
+        assert checkpoint["timeline"]["cursor"] == checkpoint["afterSeq"]
+
+
+@pytest.mark.parametrize("path", _by_name(TOLERANCE_FILES))
+def test_tolerance_steps_are_well_formed(path: Path) -> None:
+    fixture = _load(path)
+
+    assert fixture["description"]
+    assert fixture["steps"]
+    for step in fixture["steps"]:
+        assert step["result"] in RESULTS
+        assert isinstance(step["reported"], bool)
+        assert isinstance(step["app"], bool)
+
+
+@pytest.mark.parametrize("path", _by_name(TOLERANCE_FILES))
+def test_records_a_reader_cannot_use_are_rejected_by_the_models(path: Path) -> None:
+    # A reader decodes leniently, so it accepts more than the models; what it
+    # calls invalid or unknown must still be something a server never writes.
+    for step in _load(path)["steps"]:
+        if step["result"] not in ("invalid", "unknown"):
+            continue
+        with pytest.raises(ValidationError):
+            EventRecord.model_validate_json(json.dumps(step["record"]))

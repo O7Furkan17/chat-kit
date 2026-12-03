@@ -43,6 +43,16 @@ export default defineConfig(
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
+    // json2ts writes index signatures and turns the schema's minItems and
+    // maxItems into doc tags. The file is never edited by hand, and the schema
+    // it comes from is checked on the Python side.
+    files: ['typescript/core/src/contract.gen.ts'],
+    rules: {
+      '@typescript-eslint/consistent-indexed-object-style': 'off',
+      'tsdoc/syntax': 'off',
+    },
+  },
+  {
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
   },

@@ -1,0 +1,546 @@
+{
+  "description": "Current and the list order by lastActiveAt, then by id compared byte by byte, never by creation order: aa, created first, is ahead of Zz. Only seeded ids tie, since a replay knows minted ids only by their order. Without scope the list leaves out a denied scope; a caller sees only their own conversations.",
+  "rules": [
+    "§7.2",
+    "§2.9 rule 2"
+  ],
+  "app": {
+    "deniedScopes": [
+      "admin"
+    ]
+  },
+  "ids": [
+    "a1",
+    "q9",
+    "q1"
+  ],
+  "clock": 1764000000000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "b1",
+        "scope": "s1",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "Zz",
+        "scope": "s2",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "ad",
+        "scope": "admin",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    },
+    {
+      "conversation": {
+        "id": "aa",
+        "scope": "s2",
+        "caller": "alice",
+        "createdAt": 1763999999900
+      },
+      "log": [
+        {
+          "seq": 1,
+          "event": {
+            "type": "RUN_STARTED",
+            "timestamp": 1764000000000,
+            "threadId": "aa",
+            "runId": "t1",
+            "metadata": {
+              "chat-kit": {
+                "source": "text",
+                "clientTurnId": "k1"
+              }
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "event": {
+            "type": "TEXT_MESSAGE_START",
+            "timestamp": 1764000000000,
+            "messageId": "u1",
+            "role": "user"
+          }
+        },
+        {
+          "seq": 3,
+          "event": {
+            "type": "TEXT_MESSAGE_CONTENT",
+            "timestamp": 1764000000000,
+            "messageId": "u1",
+            "delta": "Hello."
+          }
+        },
+        {
+          "seq": 4,
+          "event": {
+            "type": "TEXT_MESSAGE_END",
+            "timestamp": 1764000000000,
+            "messageId": "u1"
+          }
+        },
+        {
+          "seq": 5,
+          "event": {
+            "type": "RUN_FINISHED",
+            "timestamp": 1764000000000,
+            "threadId": "aa",
+            "runId": "t1",
+            "outcome": {
+              "type": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "conversation": {
+        "id": "bb",
+        "scope": "s1",
+        "caller": "bob",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=s1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "b1",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=s2",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "aa",
+            "scope": "s2",
+            "archived": false,
+            "lastSeq": 5,
+            "createdAt": 1763999999900,
+            "lastActiveAt": 1764000000000
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=s2",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": [
+              {
+                "id": "aa",
+                "scope": "s2",
+                "archived": false,
+                "lastSeq": 5,
+                "createdAt": 1763999999900,
+                "lastActiveAt": 1764000000000
+              },
+              {
+                "id": "Zz",
+                "scope": "s2",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000000,
+                "lastActiveAt": 1764000000000
+              }
+            ]
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000010
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s1"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "a1",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000010,
+            "lastActiveAt": 1764000000010
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=s1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "a1",
+            "scope": "s1",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000010,
+            "lastActiveAt": 1764000000010
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000020
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s3"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "q9",
+            "scope": "s3",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000020,
+            "lastActiveAt": 1764000000020
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "clock": 1764000000030
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "s3"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "q1",
+            "scope": "s3",
+            "archived": false,
+            "lastSeq": 0,
+            "createdAt": 1764000000030,
+            "lastActiveAt": 1764000000030
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=s3",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": [
+              {
+                "id": "q1",
+                "scope": "s3",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000030,
+                "lastActiveAt": 1764000000030
+              },
+              {
+                "id": "q9",
+                "scope": "s3",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000020,
+                "lastActiveAt": 1764000000020
+              }
+            ]
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?cursor=x",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": [
+              {
+                "id": "q1",
+                "scope": "s3",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000030,
+                "lastActiveAt": 1764000000030
+              },
+              {
+                "id": "q9",
+                "scope": "s3",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000020,
+                "lastActiveAt": 1764000000020
+              },
+              {
+                "id": "a1",
+                "scope": "s1",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000010,
+                "lastActiveAt": 1764000000010
+              },
+              {
+                "id": "b1",
+                "scope": "s1",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000000,
+                "lastActiveAt": 1764000000000
+              },
+              {
+                "id": "aa",
+                "scope": "s2",
+                "archived": false,
+                "lastSeq": 5,
+                "createdAt": 1763999999900,
+                "lastActiveAt": 1764000000000
+              },
+              {
+                "id": "Zz",
+                "scope": "s2",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000000,
+                "lastActiveAt": 1764000000000
+              }
+            ]
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=admin",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "scope_not_found"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations",
+          "headers": {
+            "Authorization": "Bearer tok-bob",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": [
+              {
+                "id": "bb",
+                "scope": "s1",
+                "archived": false,
+                "lastSeq": 0,
+                "createdAt": 1764000000000,
+                "lastActiveAt": 1764000000000
+              }
+            ]
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=s2",
+          "headers": {
+            "Authorization": "Bearer tok-bob",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "conversations": []
+          }
+        },
+        "appended": []
+      }
+    }
+  ]
+}

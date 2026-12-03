@@ -1,0 +1,323 @@
+{
+  "description": "A query string is form-urlencoded: empty parts are skipped, names and values are percent-decoded before they are checked, a repeated name counts after decoding, and an empty, NUL or non-UTF-8 value answers 422, never 500. A parameter a route does not take is unknown, and a token in the query is refused.",
+  "rules": [
+    "§7.0 parameters",
+    "§2.6"
+  ],
+  "ids": [],
+  "clock": 1764000001000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "page:42",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": "valid/text-turn.records.jsonl"
+    }
+  ],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=page%3A42",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "id": "c1",
+            "scope": "page:42",
+            "archived": false,
+            "lastSeq": 10,
+            "createdAt": 1764000000000,
+            "lastActiveAt": 1764000000100
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=%31&limit=2",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 2,
+                "event": {
+                  "type": "TEXT_MESSAGE_START",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "role": "user"
+                }
+              },
+              {
+                "seq": 3,
+                "event": {
+                  "type": "TEXT_MESSAGE_CONTENT",
+                  "timestamp": 1764000000100,
+                  "messageId": "u1",
+                  "delta": "What does this page cover?"
+                }
+              }
+            ],
+            "hasMore": true,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?&after=8&",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "events": [
+              {
+                "seq": 9,
+                "event": {
+                  "type": "TEXT_MESSAGE_END",
+                  "timestamp": 1764000000600,
+                  "messageId": "a1"
+                }
+              },
+              {
+                "seq": 10,
+                "event": {
+                  "type": "RUN_FINISHED",
+                  "timestamp": 1764000000700,
+                  "threadId": "c1",
+                  "runId": "t1",
+                  "outcome": {
+                    "type": "success"
+                  }
+                }
+              }
+            ],
+            "hasMore": false,
+            "lastSeq": 10,
+            "archived": false
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?scope=",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=1&after=1",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1/events?after=1&%61fter=2",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?cursor=%00",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations?cursor=%FF",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/c1?access_token=t",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/current?scope=help-panel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "scope": "help-panel"
+          }
+        },
+        "response": {
+          "status": 422,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "invalid_request"
+        },
+        "appended": []
+      }
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/conversations/current?scope=help-panel",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "conversation_not_found"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

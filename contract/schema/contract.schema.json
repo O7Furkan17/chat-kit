@@ -1,0 +1,1413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:chat-kit:contract:0.1.0",
+  "title": "ChatKitContract",
+  "description": "A container for the contract's definitions; it describes no wire value itself. Validate a record or body against the definition of its type, for example #/$defs/EventRecord resolved against $id.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "ActivitySnapshot": {
+      "additionalProperties": false,
+      "description": "A card opens, is answered or expires. Every change is a full snapshot.",
+      "properties": {
+        "type": {
+          "const": "ACTIVITY_SNAPSHOT",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "activityType": {
+          "not": {
+            "pattern": "^chat-kit\\."
+          },
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/CardContent"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "messageId",
+        "activityType",
+        "content"
+      ],
+      "title": "ActivitySnapshot",
+      "type": "object"
+    },
+    "AnswerCard": {
+      "additionalProperties": false,
+      "description": "Request body of a card answer.",
+      "properties": {
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        },
+        "action": {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "pageContext": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "clientTurnId",
+        "action"
+      ],
+      "title": "AnswerCard",
+      "type": "object"
+    },
+    "AnsweredCard": {
+      "additionalProperties": false,
+      "description": "A card the user answered.",
+      "properties": {
+        "state": {
+          "const": "answered",
+          "type": "string"
+        },
+        "actions": {
+          "contains": {
+            "properties": {
+              "role": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "role"
+            ],
+            "type": "object"
+          },
+          "items": {
+            "$ref": "#/$defs/CardAction"
+          },
+          "maxContains": 1,
+          "maxItems": 8,
+          "minContains": 0,
+          "minItems": 1,
+          "type": "array"
+        },
+        "data": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "action": {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "actions",
+        "data",
+        "action"
+      ],
+      "title": "AnsweredCard",
+      "type": "object"
+    },
+    "CancelResult": {
+      "additionalProperties": false,
+      "description": "Response of the cancel route.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TurnStatus"
+        }
+      },
+      "required": [
+        "turnId",
+        "status"
+      ],
+      "title": "CancelResult",
+      "type": "object"
+    },
+    "Capability": {
+      "additionalProperties": false,
+      "description": "An entry the UI offers, for example in a menu, that starts an intent.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "intent": {
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "description": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "icon": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "intent"
+      ],
+      "title": "Capability",
+      "type": "object"
+    },
+    "CapabilityList": {
+      "additionalProperties": false,
+      "description": "Response of the capabilities route, already filtered for the caller.",
+      "properties": {
+        "capabilities": {
+          "items": {
+            "$ref": "#/$defs/Capability"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "capabilities"
+      ],
+      "title": "CapabilityList",
+      "type": "object"
+    },
+    "CardAction": {
+      "additionalProperties": false,
+      "description": "One button on a card.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/CardActionRole"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "role"
+      ],
+      "title": "CardAction",
+      "type": "object"
+    },
+    "CardActionRole": {
+      "description": "What choosing an action means. The UI derives look and order from it.",
+      "enum": [
+        "primary",
+        "secondary",
+        "danger",
+        "dismiss"
+      ],
+      "type": "string"
+    },
+    "CardContent": {
+      "description": "The content of a card snapshot, tagged by `state`.",
+      "discriminator": {
+        "propertyName": "state"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/OpenCard"
+        },
+        {
+          "$ref": "#/$defs/AnsweredCard"
+        },
+        {
+          "$ref": "#/$defs/ExpiredCard"
+        }
+      ],
+      "type": "object"
+    },
+    "CardSource": {
+      "additionalProperties": false,
+      "description": "A run started by the answer to a card.",
+      "properties": {
+        "source": {
+          "const": "card",
+          "type": "string"
+        },
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        },
+        "cardId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "action": {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "clientTurnId",
+        "cardId",
+        "action"
+      ],
+      "title": "CardSource",
+      "type": "object"
+    },
+    "ChatEvent": {
+      "description": "Every event type chat-kit emits, tagged by `type`.",
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RunStarted"
+        },
+        {
+          "$ref": "#/$defs/RunFinished"
+        },
+        {
+          "$ref": "#/$defs/RunError"
+        },
+        {
+          "$ref": "#/$defs/TextMessageStart"
+        },
+        {
+          "$ref": "#/$defs/TextMessageContent"
+        },
+        {
+          "$ref": "#/$defs/TextMessageEnd"
+        },
+        {
+          "$ref": "#/$defs/ToolCallStart"
+        },
+        {
+          "$ref": "#/$defs/ToolCallEnd"
+        },
+        {
+          "$ref": "#/$defs/ToolCallResult"
+        },
+        {
+          "$ref": "#/$defs/ActivitySnapshot"
+        },
+        {
+          "$ref": "#/$defs/Custom"
+        }
+      ],
+      "type": "object"
+    },
+    "Conversation": {
+      "additionalProperties": false,
+      "description": "A conversation.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "scope": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "lastSeq": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "openRunSeq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "createdAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lastActiveAt": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "archived",
+        "lastSeq",
+        "createdAt",
+        "lastActiveAt"
+      ],
+      "title": "Conversation",
+      "type": "object"
+    },
+    "ConversationArchivedValue": {
+      "additionalProperties": false,
+      "description": "The value of `chat-kit.conversation_archived`: always an empty object.",
+      "properties": {},
+      "title": "ConversationArchivedValue",
+      "type": "object"
+    },
+    "ConversationList": {
+      "additionalProperties": false,
+      "description": "One page of conversations, most recently active first.",
+      "properties": {
+        "conversations": {
+          "items": {
+            "$ref": "#/$defs/Conversation"
+          },
+          "type": "array"
+        },
+        "nextCursor": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversations"
+      ],
+      "title": "ConversationList",
+      "type": "object"
+    },
+    "CreateConversation": {
+      "additionalProperties": false,
+      "description": "Request body to create, or get or create, a conversation.",
+      "properties": {
+        "scope": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "scope"
+      ],
+      "title": "CreateConversation",
+      "type": "object"
+    },
+    "Custom": {
+      "additionalProperties": false,
+      "description": "An app event, or a `chat-kit.*` library notice.",
+      "properties": {
+        "type": {
+          "const": "CUSTOM",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 128,
+          "not": {
+            "not": {
+              "enum": [
+                "chat-kit.conversation_archived",
+                "chat-kit.turn_dequeued",
+                "chat-kit.turn_queued"
+              ]
+            },
+            "pattern": "^chat-kit\\."
+          },
+          "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "name",
+        "value"
+      ],
+      "title": "Custom",
+      "type": "object"
+    },
+    "EmptyBody": {
+      "additionalProperties": false,
+      "description": "The body of routes that take no input: exactly `{}`.",
+      "properties": {},
+      "title": "EmptyBody",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "additionalProperties": false,
+      "description": "The body of every non-2xx response.",
+      "properties": {
+        "code": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "EventRecord": {
+      "additionalProperties": false,
+      "description": "One entry of a conversation's event log.",
+      "properties": {
+        "seq": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "event": {
+          "$ref": "#/$defs/ChatEvent"
+        }
+      },
+      "required": [
+        "seq",
+        "event"
+      ],
+      "title": "EventRecord",
+      "type": "object"
+    },
+    "EventsPage": {
+      "additionalProperties": false,
+      "description": "One page of the event log.",
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/EventRecord"
+          },
+          "type": "array"
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "lastSeq": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "hasMore",
+        "lastSeq",
+        "archived"
+      ],
+      "title": "EventsPage",
+      "type": "object"
+    },
+    "ExpiredCard": {
+      "additionalProperties": false,
+      "description": "A card replaced by a newer card of the same kind.",
+      "properties": {
+        "state": {
+          "const": "expired",
+          "type": "string"
+        },
+        "actions": {
+          "contains": {
+            "properties": {
+              "role": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "role"
+            ],
+            "type": "object"
+          },
+          "items": {
+            "$ref": "#/$defs/CardAction"
+          },
+          "maxContains": 1,
+          "maxItems": 8,
+          "minContains": 0,
+          "minItems": 1,
+          "type": "array"
+        },
+        "data": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "state",
+        "actions",
+        "data"
+      ],
+      "title": "ExpiredCard",
+      "type": "object"
+    },
+    "Health": {
+      "additionalProperties": false,
+      "description": "Response of `GET /health`.",
+      "properties": {
+        "status": {
+          "const": "ok",
+          "type": "string"
+        },
+        "contract": {
+          "pattern": "^(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})$",
+          "type": "string"
+        },
+        "contracts": {
+          "items": {
+            "pattern": "^(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})\\.(0|[1-9][0-9]{0,14})$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "server": {
+          "$ref": "#/$defs/ServerInfo"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        }
+      },
+      "required": [
+        "status",
+        "contract",
+        "limits"
+      ],
+      "title": "Health",
+      "type": "object"
+    },
+    "IntentSource": {
+      "additionalProperties": false,
+      "description": "A run started by an intent, for example a menu item.",
+      "properties": {
+        "source": {
+          "const": "intent",
+          "type": "string"
+        },
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        },
+        "intent": {
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "clientTurnId",
+        "intent"
+      ],
+      "title": "IntentSource",
+      "type": "object"
+    },
+    "JsonValue": {
+      "title": "JsonValue",
+      "description": "Any JSON value. Numbers are finite; whole numbers lie between -(2^53 - 1) and 2^53 - 1.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number",
+          "minimum": -1.7976931348623157e+308,
+          "maximum": 1.7976931348623157e+308,
+          "not": {
+            "type": "integer",
+            "not": {
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        }
+      ]
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "description": "The limits the server enforces, as published by `GET /health`.",
+      "properties": {
+        "bodyMaxBytes": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "textMaxChars": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "jsonMaxBytes": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "jsonMaxDepth": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "queuedTurnsMax": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "activeTurnsMaxPerCaller": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "conversationsCreatePerMinute": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "streamsMaxPerCaller": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "eventsPageMax": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "conversationsPageMax": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "turnMaxSeconds": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "streamMaxSeconds": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bodyMaxBytes",
+        "textMaxChars",
+        "jsonMaxBytes",
+        "jsonMaxDepth",
+        "queuedTurnsMax",
+        "eventsPageMax",
+        "conversationsPageMax",
+        "turnMaxSeconds",
+        "streamMaxSeconds"
+      ],
+      "title": "Limits",
+      "type": "object"
+    },
+    "MessageRole": {
+      "description": "Who a text message is from.",
+      "enum": [
+        "user",
+        "assistant"
+      ],
+      "type": "string"
+    },
+    "OpenCard": {
+      "additionalProperties": false,
+      "description": "A card waiting for an answer.",
+      "properties": {
+        "state": {
+          "const": "open",
+          "type": "string"
+        },
+        "actions": {
+          "contains": {
+            "properties": {
+              "role": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "role"
+            ],
+            "type": "object"
+          },
+          "items": {
+            "$ref": "#/$defs/CardAction"
+          },
+          "maxContains": 1,
+          "maxItems": 8,
+          "minContains": 0,
+          "minItems": 1,
+          "type": "array"
+        },
+        "data": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "state",
+        "actions",
+        "data"
+      ],
+      "title": "OpenCard",
+      "type": "object"
+    },
+    "RunError": {
+      "additionalProperties": false,
+      "description": "A turn fails. Closes the open run, which it does not name.",
+      "properties": {
+        "type": {
+          "const": "RUN_ERROR",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/RunErrorMeta"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "code",
+        "message"
+      ],
+      "title": "RunError",
+      "type": "object"
+    },
+    "RunErrorInfo": {
+      "additionalProperties": false,
+      "description": "The chat-kit part of a `RUN_ERROR`'s metadata.",
+      "properties": {
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "retryable"
+      ],
+      "title": "RunErrorInfo",
+      "type": "object"
+    },
+    "RunErrorMeta": {
+      "additionalProperties": false,
+      "description": "The `metadata` of `RUN_ERROR`.",
+      "properties": {
+        "chat-kit": {
+          "$ref": "#/$defs/RunErrorInfo"
+        }
+      },
+      "required": [
+        "chat-kit"
+      ],
+      "title": "RunErrorMeta",
+      "type": "object"
+    },
+    "RunFinished": {
+      "additionalProperties": false,
+      "description": "A turn ends normally or after a cancel.",
+      "properties": {
+        "type": {
+          "const": "RUN_FINISHED",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threadId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/RunOutcome"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "threadId",
+        "runId",
+        "outcome"
+      ],
+      "title": "RunFinished",
+      "type": "object"
+    },
+    "RunInfo": {
+      "description": "What started a run, tagged by `source`.",
+      "discriminator": {
+        "propertyName": "source"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextSource"
+        },
+        {
+          "$ref": "#/$defs/IntentSource"
+        },
+        {
+          "$ref": "#/$defs/CardSource"
+        },
+        {
+          "$ref": "#/$defs/ServerSource"
+        }
+      ],
+      "type": "object"
+    },
+    "RunOutcome": {
+      "additionalProperties": false,
+      "description": "Why a run ended without failing.",
+      "properties": {
+        "type": {
+          "enum": [
+            "success",
+            "cancelled"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "RunOutcome",
+      "type": "object"
+    },
+    "RunStarted": {
+      "additionalProperties": false,
+      "description": "A turn starts. The first event of every turn.",
+      "properties": {
+        "type": {
+          "const": "RUN_STARTED",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threadId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/RunStartedMeta"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "threadId",
+        "runId",
+        "metadata"
+      ],
+      "title": "RunStarted",
+      "type": "object"
+    },
+    "RunStartedMeta": {
+      "additionalProperties": false,
+      "description": "The `metadata` of `RUN_STARTED`.",
+      "properties": {
+        "chat-kit": {
+          "$ref": "#/$defs/RunInfo"
+        }
+      },
+      "required": [
+        "chat-kit"
+      ],
+      "title": "RunStartedMeta",
+      "type": "object"
+    },
+    "ServerInfo": {
+      "additionalProperties": false,
+      "description": "The server implementation, sent only when the host opts in.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ServerInfo",
+      "type": "object"
+    },
+    "ServerSource": {
+      "additionalProperties": false,
+      "description": "A run the server started on its own, without a request.",
+      "properties": {
+        "source": {
+          "const": "server",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "ServerSource",
+      "type": "object"
+    },
+    "SubmitIntent": {
+      "additionalProperties": false,
+      "description": "Request body of an intent turn.",
+      "properties": {
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        },
+        "intent": {
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "pageContext": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "clientTurnId",
+        "intent"
+      ],
+      "title": "SubmitIntent",
+      "type": "object"
+    },
+    "SubmitTurn": {
+      "additionalProperties": false,
+      "description": "Request body of a typed turn.",
+      "properties": {
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]",
+          "type": "string"
+        },
+        "pageContext": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "clientTurnId",
+        "text"
+      ],
+      "title": "SubmitTurn",
+      "type": "object"
+    },
+    "TextMessageContent": {
+      "additionalProperties": false,
+      "description": "Text to append to an open message.",
+      "properties": {
+        "type": {
+          "const": "TEXT_MESSAGE_CONTENT",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "delta": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "messageId",
+        "delta"
+      ],
+      "title": "TextMessageContent",
+      "type": "object"
+    },
+    "TextMessageEnd": {
+      "additionalProperties": false,
+      "description": "A text message is closed.",
+      "properties": {
+        "type": {
+          "const": "TEXT_MESSAGE_END",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "messageId"
+      ],
+      "title": "TextMessageEnd",
+      "type": "object"
+    },
+    "TextMessageStart": {
+      "additionalProperties": false,
+      "description": "User text is recorded, or the assistant starts a reply.",
+      "properties": {
+        "type": {
+          "const": "TEXT_MESSAGE_START",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/MessageRole"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "messageId",
+        "role"
+      ],
+      "title": "TextMessageStart",
+      "type": "object"
+    },
+    "TextSource": {
+      "additionalProperties": false,
+      "description": "A run started by text the user typed.",
+      "properties": {
+        "source": {
+          "const": "text",
+          "type": "string"
+        },
+        "clientTurnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,100}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "clientTurnId"
+      ],
+      "title": "TextSource",
+      "type": "object"
+    },
+    "ToolCallEnd": {
+      "additionalProperties": false,
+      "description": "A tool call finished, successfully or not.",
+      "properties": {
+        "type": {
+          "const": "TOOL_CALL_END",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCallId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "toolCallId"
+      ],
+      "title": "ToolCallEnd",
+      "type": "object"
+    },
+    "ToolCallResult": {
+      "additionalProperties": false,
+      "description": "Closes a tool call for AG-UI consumers without revealing its result.",
+      "properties": {
+        "type": {
+          "const": "TOOL_CALL_RESULT",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "toolCallId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "content": {
+          "const": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "messageId",
+        "toolCallId",
+        "content"
+      ],
+      "title": "ToolCallResult",
+      "type": "object"
+    },
+    "ToolCallStart": {
+      "additionalProperties": false,
+      "description": "A tool with a status label starts.",
+      "properties": {
+        "type": {
+          "const": "TOOL_CALL_START",
+          "type": "string"
+        },
+        "timestamp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCallId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "toolCallName": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "parentMessageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "timestamp",
+        "toolCallId",
+        "toolCallName"
+      ],
+      "title": "ToolCallStart",
+      "type": "object"
+    },
+    "TurnAccepted": {
+      "additionalProperties": false,
+      "description": "Response of the three turn routes.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TurnStatus"
+        },
+        "created": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "turnId",
+        "status",
+        "created"
+      ],
+      "title": "TurnAccepted",
+      "type": "object"
+    },
+    "TurnDequeuedValue": {
+      "additionalProperties": false,
+      "description": "The value of `chat-kit.turn_dequeued`.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "cancelled",
+            "archived"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "turnId",
+        "reason"
+      ],
+      "title": "TurnDequeuedValue",
+      "type": "object"
+    },
+    "TurnQueuedValue": {
+      "additionalProperties": false,
+      "description": "The value of `chat-kit.turn_queued`.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "info": {
+          "$ref": "#/$defs/RunInfo"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]",
+          "type": "string"
+        }
+      },
+      "required": [
+        "turnId",
+        "info"
+      ],
+      "title": "TurnQueuedValue",
+      "type": "object"
+    },
+    "TurnStatus": {
+      "description": "A turn's status, derived from the event log.",
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "cancelled",
+        "failed"
+      ],
+      "type": "string"
+    }
+  }
+}

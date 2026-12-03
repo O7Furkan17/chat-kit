@@ -13,18 +13,24 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "publint": "pnpm --recursive --filter \"./typescript/*\" run publint"
+    "publint": "pnpm --recursive --filter \"./typescript/*\" run publint",
+    "contract:generate": "uv --directory python run python -m chat_kit.contract.export && uv --directory python run python -m chat_kit.contract.fixtures && node scripts/generate-contract-types.js",
+    "contract:check": "uv --directory python run python -m chat_kit.contract.export --check && uv --directory python run python -m chat_kit.contract.fixtures --check && node scripts/generate-contract-types.js --check",
+    "bench": "pnpm --filter @chat-kit/core run build && node scripts/bench-core.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@types/node": "^24.19.4",
+    "ajv": "^8.20.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-tsdoc": "^0.5.4",
+    "json-schema-to-typescript": "16.0.0",
     "prettier": "^3.10.1",
     "publint": "^0.3.25",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.70.0",
-    "vitest": "^5.1.1"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

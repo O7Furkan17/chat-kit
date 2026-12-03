@@ -1,0 +1,75 @@
+"""Library notices: the `chat-kit.*` CUSTOM names and their typed values."""
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final, Literal, Self
+
+from pydantic import model_validator
+
+from chat_kit.contract.runs import RunInfo
+from chat_kit.contract.wire import Id, Opt, TurnText, WireModel
+
+RESERVED_CUSTOM_PREFIX: Final = "chat-kit."
+"""The CUSTOM name and card kind prefix reserved for this contract."""
+
+TURN_QUEUED: Final = "chat-kit.turn_queued"
+"""A user turn was accepted while another run was open."""
+
+TURN_DEQUEUED: Final = "chat-kit.turn_dequeued"
+"""A queued turn was removed before it started."""
+
+CONVERSATION_ARCHIVED: Final = "chat-kit.conversation_archived"
+"""The conversation was archived; only its run's terminal event follows."""
+
+
+class TurnQueuedValue(WireModel):
+    """The value of `chat-kit.turn_queued`.
+
+    Attributes:
+        turn_id: The queued turn.
+        info: What started the turn, as its `RUN_STARTED` will carry it. Never
+            a server source: server-initiated turns are queued without a
+            notice.
+        text: The full typed text. Present exactly when `info.source` is
+            `"text"`.
+    """
+
+    turn_id: Id
+    info: RunInfo
+    text: Opt[TurnText] = None
+
+    @model_validator(mode="after")
+    def _check_source(self) -> Self:
+        # The schema describes a CUSTOM value as any JSON, so checking a record
+        # against it never reaches these rules; only this model enforces them.
+        if self.info.source == "server":
+            raise ValueError("server-initiated turns are never announced")
+        if (self.text is not None) != (self.info.source == "text"):
+            raise ValueError("text is present exactly when info.source is 'text'")
+        return self
+
+
+class TurnDequeuedValue(WireModel):
+    """The value of `chat-kit.turn_dequeued`.
+
+    Attributes:
+        turn_id: The removed turn. It never gets a `RUN_STARTED`.
+        reason: Why the turn was removed.
+    """
+
+    turn_id: Id
+    reason: Literal["cancelled", "archived"]
+
+
+class ConversationArchivedValue(WireModel):
+    """The value of `chat-kit.conversation_archived`: always an empty object."""
+
+
+LIBRARY_CUSTOM_VALUES: Final[Mapping[str, type[WireModel]]] = MappingProxyType(
+    {
+        TURN_QUEUED: TurnQueuedValue,
+        TURN_DEQUEUED: TurnDequeuedValue,
+        CONVERSATION_ARCHIVED: ConversationArchivedValue,
+    }
+)
+"""Every `chat-kit.*` CUSTOM name this contract version defines, with its value."""

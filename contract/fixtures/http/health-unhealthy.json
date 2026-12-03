@@ -1,0 +1,34 @@
+{
+  "description": "A server whose health probe fails answers GET /health with 503 unavailable and the error body.",
+  "rules": [
+    "§7.8",
+    "§9.2"
+  ],
+  "app": {
+    "healthy": false
+  },
+  "ids": [],
+  "clock": 1764000000000,
+  "seed": [],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 503,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "error": "unavailable"
+        },
+        "appended": []
+      }
+    }
+  ]
+}

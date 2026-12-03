@@ -4,7 +4,10 @@ version = "0.0.0"
 description = "Server core for streaming chat applications."
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14,<3",
+    "typing-extensions>=4.14.1",
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -22,12 +25,21 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chat_kit"]
+# Repository tools: they write into a checkout's contract/ folder, so an
+# installed package must not carry them.
+exclude = [
+    "src/chat_kit/contract/export.py",
+    "src/chat_kit/contract/fixtures.py",
+    "src/chat_kit/contract/http_fixtures.py",
+]
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "pyright>=1.1.414",
     "pytest>=9.2",
     "ruff>=0.17",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [tool.ruff]

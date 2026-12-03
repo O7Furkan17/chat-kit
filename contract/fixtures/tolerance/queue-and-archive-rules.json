@@ -1,0 +1,360 @@
+{
+  "description": "An app CUSTOM inside an open message is applied and reported; a chat-kit name this version does not define is applied there without a report, because a later patch may write it there; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k1"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Working"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "acme.progress",
+          "value": {
+            "pct": 50
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.future",
+          "value": {
+            "turnId": "t1"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_queued",
+          "value": {
+            "turnId": "t2",
+            "info": {
+              "source": "text",
+              "clientTurnId": "k2"
+            },
+            "text": "Next"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_queued",
+          "value": {
+            "turnId": "t2",
+            "info": {
+              "source": "text",
+              "clientTurnId": "k2"
+            },
+            "text": "Next"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_dequeued",
+          "value": {
+            "turnId": "t1",
+            "reason": "cancelled"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.turn_dequeued",
+          "value": {
+            "turnId": "t5",
+            "reason": "cancelled"
+          }
+        }
+      },
+      "result": "skipped",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 11,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 12,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t2",
+          "metadata": {
+            "chat-kit": {
+              "source": "text",
+              "clientTurnId": "k2"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 13,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "role": "user"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 14,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "delta": "Next"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 15,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "u2"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 16,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "chat-kit.conversation_archived",
+          "value": {}
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 17,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "acme.late",
+          "value": {}
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": true
+    },
+    {
+      "record": {
+        "seq": 18,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t2",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 19,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t3",
+          "metadata": {
+            "chat-kit": {
+              "source": "server"
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 20,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t3",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": true,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "Working",
+        "state": "done",
+        "turnId": "t1"
+      },
+      {
+        "kind": "message",
+        "id": "u2",
+        "role": "user",
+        "text": "Next",
+        "state": "done",
+        "turnId": "t2"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded",
+      "t2": "succeeded",
+      "t3": "succeeded"
+    },
+    "archived": true,
+    "cursor": 20
+  }
+}

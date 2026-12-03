@@ -1,0 +1,39 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "When was this page last changed?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Checking the page history…",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "It was last changed on 3 March.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded"
+        },
+        "archived": false,
+        "cursor": 11
+      }
+    }
+  ]
+}

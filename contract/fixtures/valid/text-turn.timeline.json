@@ -1,0 +1,61 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 7,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "What does this page cover?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "It covers installation, ",
+            "state": "streaming",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "running"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 7
+      }
+    },
+    {
+      "afterSeq": 10,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "What does this page cover?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "It covers installation, configuration and upgrades.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded"
+        },
+        "archived": false,
+        "cursor": 10
+      }
+    }
+  ]
+}
