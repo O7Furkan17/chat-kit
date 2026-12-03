@@ -65,7 +65,8 @@ fix(react): keep the composer focused after sending
 ```
 
 Scopes: `contract`, `python`, `core`, `client`, `react`, `examples`, `ci`,
-`deps`, `docs`, `repo`. A breaking change adds `!` after the scope.
+`deps`, `deps-dev`, `docs`, `repo`. A breaking change adds `!` after the
+scope. Dependabot uses `deps-dev` for development dependencies.
 
 ## Code style
 
