@@ -743,7 +743,7 @@ answers**, so the `turnId` in the response is always in the log.
 11. **Leases and recovery** (defaults are server settings, not published).
     - Execution holds a lease with a time-to-live (TTL), default **30 s**. The
       TTL is always less than `turnMaxSeconds`, so a server that lowers
-      `turnMaxSeconds` to 30 s or less also shortens the TTL. Taking the
+      `turnMaxSeconds` to 30 s or less needs a shorter TTL as well. Taking the
       lease, each heartbeat and each append of the run's handler set its
       expiry to that clock reading plus the TTL. A lease has expired when the
       clock reading is at or past its expiry, and an expired lease is never

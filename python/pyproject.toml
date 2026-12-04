@@ -25,12 +25,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chat_kit"]
-# Repository tools: they write into a checkout's contract/ folder, so an
-# installed package must not carry them.
+# Repository tools and the data they write into a checkout's contract/
+# folder, so an installed package must not carry them.
 exclude = [
     "src/chat_kit/contract/export.py",
     "src/chat_kit/contract/fixtures.py",
     "src/chat_kit/contract/http_fixtures.py",
+    "src/chat_kit/contract/reader_fixtures.py",
+    "src/chat_kit/contract/stream_fixtures.py",
 ]
 
 [dependency-groups]
