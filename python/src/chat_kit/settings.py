@@ -107,6 +107,8 @@ class Settings:
             append (CONTRACT.md §5.3 rule 11). Must be shorter than
             `turn_max_seconds`: a lowered `turn_max_seconds` needs a lease
             TTL set to match, which the settings never pick by themselves.
+        server_runs_max: Most server-initiated runs that may wait in one
+            conversation (§5.1 rule 8).
         cors: The cross-origin allowlist, or `None` to serve no CORS headers.
 
     Raises:
@@ -128,6 +130,7 @@ class Settings:
     conversations_create_per_minute: _PerCaller = None
     streams_max_per_caller: _PerCaller = None
     lease_ttl_ms: int = Field(default=30_000, ge=1, kw_only=True)
+    server_runs_max: int = Field(default=20, ge=1, kw_only=True)
     cors: Cors | None = None
 
     def __post_init__(self) -> None:

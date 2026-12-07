@@ -1,0 +1,1027 @@
+import json
+from itertools import count
+from typing import Any, Literal
+
+import pytest
+from pydantic import ValidationError
+
+from chat_kit.contract import CardAction, CardSource, IntentSource, TextSource
+from chat_kit.contract.wire import MAX_SAFE_INTEGER
+from chat_kit.log.guard import LogViolationError
+from chat_kit.log.kernel import (
+    Accept,
+    Accepted,
+    AppError,
+    AppEvent,
+    Archive,
+    Cancel,
+    Cancelled,
+    CardOpen,
+    Delta,
+    Done,
+    Emit,
+    Emitted,
+    Fail,
+    Fenced,
+    Finish,
+    MessageEnd,
+    MessageStart,
+    Plan,
+    Recover,
+    Refused,
+    Renew,
+    StartServerRun,
+    ToolEnd,
+    ToolStart,
+)
+from chat_kit.log.serialize import record_json
+from chat_kit.log.state import OpenRun, QueueEntry
+from chat_kit.settings import Settings
+from kernel_harness import CALLER, EPOCH, Conversation
+
+_TTL = 30_000
+_Refusal = Literal["intent_unknown", "invalid_args"] | None
+_ACTIONS = (
+    CardAction(id="no", label="No", role="dismiss"),
+    CardAction(id="yes", label="Yes", role="primary"),
+)
+
+
+def _conversation(settings: Settings | None = None) -> Conversation:
+    # Mints i1, i2, ... in the order the kernel asks.
+    return Conversation((f"i{n}" for n in count(1)), settings)
+
+
+def _text(key: str, text: str = "Hello", caller: str = CALLER) -> Accept:
+    info = TextSource(client_turn_id=key)
+    return Accept(caller, info, meaning_hash=f"{key}:{text}", text=text)
+
+
+def _intent(key: str, refusal: _Refusal = None) -> Accept:
+    info = IntentSource(client_turn_id=key, intent="refresh")
+    return Accept(CALLER, info, meaning_hash=key, refusal=refusal)
+
+
+def _answer(
+    key: str, card_id: str, action: str = "yes", refusal: _Refusal = None
+) -> Accept:
+    info = CardSource(client_turn_id=key, card_id=card_id, action=action)
+    return Accept(CALLER, info, meaning_hash=key, refusal=refusal)
+
+
+def _running() -> Conversation:
+    # Turn i1 runs; its user message is i2.
+    conversation = _conversation()
+    conversation.do(_text("k1"))
+    return conversation
+
+
+def _with_open_card() -> Conversation:
+    # Turn i1 opened card i3 and ended; no run is open.
+    conversation = _running()
+    conversation.do(Emit("i1", (CardOpen("confirm", _ACTIONS, {}),)))
+    conversation.do(Finish("i1"))
+    return conversation
+
+
+def _wrote(conversation: Conversation, plan: Plan) -> list[str]:
+    return conversation.events(plan)
+
+
+def _payload(plan: Plan, index: int) -> dict[str, Any]:
+    record = plan.append[index]
+    return json.loads(record_json(record.seq, record.data))["event"]
+
+
+# Acceptance (§5.2, §7.4) ------------------------------------------------------
+
+
+def test_a_turn_starts_at_once_when_no_run_is_open() -> None:
+    conversation = _conversation()
+
+    plan = conversation.do(_text("k1"))
+
+    assert plan.result == Accepted("i1", "running")
+    assert (plan.dispatch, plan.stop) == ("i1", None)
+    assert plan.state.run == OpenRun("i1", "text", EPOCH + 100, EPOCH + 100 + _TTL)
+    assert plan.last_active_at == EPOCH + 100
+    assert [record.seq for record in plan.append] == [1, 2, 3, 4]
+
+
+def test_a_turn_waits_behind_the_open_run() -> None:
+    conversation = _running()
+
+    plan = conversation.do(_text("k2"))
+
+    assert plan.result == Accepted("i3", "queued")
+    assert (plan.dispatch, plan.stop) == (None, None)
+    assert plan.state.queue == (QueueEntry("i3", "text"),)
+    assert plan.last_active_at == EPOCH + 200
+    assert _wrote(conversation, plan) == ["CUSTOM chat-kit.turn_queued"]
+    # An acceptance does not renew the open run's lease.
+    assert plan.state.run == OpenRun("i1", "text", EPOCH + 100, EPOCH + 100 + _TTL)
+
+
+def test_an_append_is_never_stamped_before_the_last_one() -> None:
+    conversation = _running()
+
+    plan = conversation.do(_text("k2"), after_ms=-50)
+
+    assert _payload(plan, 0)["timestamp"] == EPOCH + 100
+    assert plan.last_active_at == EPOCH + 100
+    assert plan.state.last_ts == EPOCH + 100
+
+
+def test_a_replay_returns_the_turn_and_writes_nothing() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+
+    plan = conversation.do(_text("k2"))
+
+    assert plan.result == Accepted("i3", "queued", created=False)
+    assert (plan.append, plan.turns, plan.last_active_at) == ((), (), None)
+
+
+_OTHER_ROUTE = Accept(
+    CALLER, IntentSource(client_turn_id="k1", intent="refresh"), meaning_hash="k1:Hello"
+)
+
+
+@pytest.mark.parametrize("again", [_text("k1", "Other text"), _OTHER_ROUTE])
+def test_a_key_used_for_another_request_is_a_conflict(again: Accept) -> None:
+    conversation = _running()
+
+    plan = conversation.do(again)
+
+    assert plan.result == Refused("idempotency_conflict")
+    assert plan.append == ()
+
+
+def test_a_replay_is_answered_before_every_state_check() -> None:
+    conversation = _conversation(Settings(queued_turns_max=1))
+    conversation.do(_text("k1"))
+    conversation.do(_text("k2"))
+
+    assert conversation.do(_text("k2")).result == Accepted("i3", "queued", False)
+    conversation.do(Archive())
+    assert conversation.do(_text("k2")).result == Accepted("i3", "cancelled", False)
+    assert conversation.do(_text("k1")).result == Accepted("i1", "cancelled", False)
+
+
+def test_a_replay_reads_the_status_after_recovery() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+
+    lost = conversation.do(_text("k1"), after_ms=_TTL)
+
+    assert lost.result == Accepted("i1", "failed", created=False)
+    assert conversation.do(_text("k2")).result == Accepted("i3", "running", False)
+
+
+def test_an_archived_conversation_accepts_nothing() -> None:
+    conversation = _with_open_card()
+    conversation.do(Archive())
+
+    for cmd in (_text("k2"), _intent("k3"), _answer("k4", "i3"), _answer("k5", "x")):
+        plan = conversation.do(cmd)
+        assert plan.result == Refused("conversation_archived")
+        assert (plan.append, plan.turns) == ((), ())
+
+
+@pytest.mark.parametrize("refusal", ["intent_unknown", "invalid_args"])
+def test_an_intent_the_app_refuses_is_not_written(
+    refusal: Literal["intent_unknown", "invalid_args"],
+) -> None:
+    conversation = _conversation()
+
+    plan = conversation.do(_intent("k1", refusal))
+
+    assert plan.result == Refused(refusal)
+    assert (plan.append, plan.turns, plan.dispatch) == ((), (), None)
+
+
+def test_a_card_answer_is_checked_in_the_contract_order() -> None:
+    conversation = _with_open_card()
+    full = Settings(queued_turns_max=1)
+
+    # (2) the card exists, before (5) the arguments.
+    unknown = conversation.do(_answer("k2", "i9", refusal="invalid_args"))
+    assert unknown.result == Refused("card_not_found")
+    # (4) the action is listed, before (5).
+    action = conversation.do(_answer("k3", "i3", "maybe", refusal="invalid_args"))
+    assert action.result == Refused("card_action_unknown")
+    assert conversation.do(_answer("k4", "i3", refusal="invalid_args")).result == (
+        Refused("invalid_args")
+    )
+    # (5) before (6) the capacity.
+    conversation.settings = full
+    conversation.do(_text("k5"))
+    conversation.do(_text("k6"))
+    assert conversation.do(_answer("k7", "i3", refusal="invalid_args")).result == (
+        Refused("invalid_args")
+    )
+    refused = conversation.do(_answer("k8", "i3"))
+    assert refused.result == Refused("turn_queue_full")
+    assert (refused.append, refused.cards) == ((), ())
+
+
+def test_a_card_is_answered_once() -> None:
+    conversation = _with_open_card()
+
+    first = conversation.do(_answer("k2", "i3", "no"))
+    # (3) the card is open, before (4) the action.
+    second = conversation.do(_answer("k3", "i3", "maybe"))
+
+    assert first.result == Accepted("i4", "running")
+    assert [(row.card_id, row.state) for row in first.cards] == [("i3", "answered")]
+    assert _wrote(conversation, first) == ["RUN_STARTED i4", "ACTIVITY_SNAPSHOT"]
+    assert _payload(first, 1)["content"] == {
+        "state": "answered",
+        "actions": [action.model_dump() for action in _ACTIONS],
+        "data": {},
+        "action": "no",
+    }
+    assert second.result == Refused("card_answered")
+
+
+def test_an_expired_card_cannot_be_answered() -> None:
+    conversation = _with_open_card()
+    conversation.do(_text("k2"))
+    newer = conversation.do(Emit("i4", (CardOpen("confirm", _ACTIONS, {"n": 2}),)))
+
+    assert newer.result == Emitted(("i6",))
+    assert _wrote(conversation, newer) == ["ACTIVITY_SNAPSHOT", "ACTIVITY_SNAPSHOT"]
+    assert conversation.do(_answer("k3", "i3")).result == Refused("card_expired")
+    assert conversation.do(_answer("k4", "i6")).result == Accepted("i7", "queued")
+
+
+def test_the_queue_takes_queued_turns_max_user_turns() -> None:
+    conversation = _conversation(Settings(queued_turns_max=2))
+    conversation.do(_text("k1"))
+    conversation.do(Emit("i1", (CardOpen("confirm", _ACTIONS, {}),)))
+    # A waiting server run does not count; a card answer does.
+    conversation.do(StartServerRun("job"))
+    conversation.do(_answer("k2", "i3"))
+    second = conversation.do(_text("k3"))
+
+    third = conversation.do(_text("k4"))
+
+    assert second.result == Accepted("i6", "queued")
+    assert third.result == Refused("turn_queue_full")
+    assert (third.append, third.turns, third.last_active_at) == ((), (), None)
+
+
+def test_recovery_makes_room_before_the_new_turn_is_counted() -> None:
+    conversation = _conversation(Settings(queued_turns_max=1))
+    conversation.do(_text("k1"))
+    conversation.do(_text("k2"))
+
+    plan = conversation.do(_text("k3"), after_ms=_TTL)
+
+    assert plan.result == Accepted("i5", "queued")
+    assert _wrote(conversation, plan) == [
+        "RUN_ERROR turn_lost",
+        "RUN_STARTED i3",
+        "TEXT_MESSAGE_START",
+        "TEXT_MESSAGE_CONTENT",
+        "TEXT_MESSAGE_END",
+        "CUSTOM chat-kit.turn_queued",
+    ]
+    assert (plan.dispatch, plan.stop) == ("i3", "i1")
+    assert plan.state.run == OpenRun(
+        "i3", "text", conversation.now, conversation.now + _TTL
+    )
+
+
+def test_a_new_turn_starts_in_the_append_that_ends_a_lost_run() -> None:
+    conversation = _running()
+
+    plan = conversation.do(_intent("k2"), after_ms=_TTL)
+
+    assert plan.result == Accepted("i3", "running")
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost", "RUN_STARTED i3"]
+    assert (plan.dispatch, plan.stop) == ("i3", "i1")
+    assert plan.state.run is not None
+    assert plan.state.run.lease_expires_ms == conversation.now + _TTL
+
+
+def test_a_caller_is_held_to_its_active_turns() -> None:
+    conversation = _conversation(Settings(active_turns_max_per_caller=2))
+    conversation.do(_text("k1"))
+
+    assert conversation.do(_text("k2")).result == Accepted("i3", "queued")
+    assert conversation.do(_text("k3")).result == Refused("rate_limited")
+    # Another caller's turns are not this caller's.
+    assert conversation.do(_text("k4", caller="other")).result == (
+        Accepted("i4", "queued")
+    )
+
+
+def test_turns_in_other_conversations_count_for_the_caller() -> None:
+    conversation = _conversation(Settings(active_turns_max_per_caller=2))
+
+    assert conversation.do(_text("k1"), active_turns=2).result == (
+        Refused("rate_limited")
+    )
+    assert conversation.do(_text("k2"), active_turns=1).result == (
+        Accepted("i1", "running")
+    )
+
+
+def test_a_full_queue_is_reported_before_the_callers_limit() -> None:
+    limits = Settings(queued_turns_max=1, active_turns_max_per_caller=2)
+    conversation = _conversation(limits)
+    conversation.do(_text("k1", caller="other"))
+    conversation.do(_text("k2", caller="other"))
+
+    assert conversation.do(_text("k3"), active_turns=2).result == (
+        Refused("turn_queue_full")
+    )
+
+
+def test_a_turn_recovery_ended_no_longer_counts_for_its_caller() -> None:
+    conversation = _conversation(Settings(active_turns_max_per_caller=1))
+    conversation.do(_text("k1"))
+
+    plan = conversation.do(_text("k2"), after_ms=_TTL)
+
+    assert plan.result == Accepted("i3", "running")
+
+
+def test_a_turn_recovery_ended_counts_only_for_its_own_caller() -> None:
+    conversation = _conversation(Settings(active_turns_max_per_caller=1))
+    conversation.do(_text("k1", caller="other"))
+
+    plan = conversation.do(_text("k2"), after_ms=_TTL, active_turns=1)
+
+    assert plan.result == Refused("rate_limited")
+    assert conversation.events(plan) == ["RUN_ERROR turn_lost"]
+
+
+def test_a_lease_is_measured_from_the_clock_reading_not_the_timestamp() -> None:
+    conversation = _running()
+
+    plan = conversation.do(Renew("i1"), after_ms=-50)
+
+    assert plan.state.run is not None
+    assert plan.state.run.lease_expires_ms == EPOCH + 50 + _TTL
+
+
+def test_the_page_context_lives_until_its_turn_ends_or_is_dequeued() -> None:
+    conversation = _running()
+    waiting = Accept(
+        CALLER,
+        TextSource(client_turn_id="k2"),
+        meaning_hash="k2",
+        text="Hi",
+        args={"a": 1},
+        page_context={"url": "/a"},
+    )
+    conversation.do(waiting)
+    conversation.do(_text("k3"))
+    assert conversation.turns["i3"].page_context == {"url": "/a"}
+
+    conversation.do(Finish("i1"))
+    assert conversation.turns["i3"].page_context == {"url": "/a"}
+    assert conversation.turns["i3"].args == {"a": 1}
+    conversation.do(Cancel("i4"))
+    conversation.do(Finish("i3"))
+
+    assert conversation.turns["i3"].page_context is None
+    assert conversation.turns["i3"].args == {"a": 1}
+    assert [row.status for row in conversation.turns.values()] == [
+        "succeeded",
+        "succeeded",
+        "cancelled",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("turn_id", "cmd", "after_ms"),
+    [
+        ("i1", Finish("i1"), 100),
+        ("i1", Fail("i1"), 100),
+        ("i1", Cancel("i1"), 100),
+        ("i1", Recover(), _TTL),
+        ("i1", Archive(), 100),
+        ("i3", Cancel("i3"), 100),
+        ("i3", Archive(), 100),
+    ],
+)
+def test_the_page_context_is_deleted_however_its_turn_ends(
+    turn_id: str, cmd: Finish | Fail | Cancel | Recover | Archive, after_ms: int
+) -> None:
+    conversation = _conversation()
+    for key in ("k1", "k2"):
+        info = TextSource(client_turn_id=key)
+        conversation.do(
+            Accept(CALLER, info, meaning_hash=key, text="Hi", page_context={"k": key})
+        )
+    assert conversation.turns["i1"].page_context == {"k": "k1"}
+    assert conversation.turns["i3"].page_context == {"k": "k2"}
+
+    conversation.do(cmd, after_ms=after_ms)
+
+    assert conversation.turns[turn_id].status in ("succeeded", "failed", "cancelled")
+    assert conversation.turns[turn_id].page_context is None
+
+
+# Leases and recovery (§5.3 rule 11) -------------------------------------------
+
+
+def test_a_lease_has_expired_at_its_expiry() -> None:
+    conversation = _running()
+
+    alive = conversation.do(Recover(), after_ms=_TTL - 1)
+    lost = conversation.do(Recover(), after_ms=1)
+
+    assert (alive.append, alive.result) == ((), Done())
+    assert _wrote(conversation, lost) == ["RUN_ERROR turn_lost"]
+    assert (lost.stop, lost.dispatch, lost.state.run) == ("i1", None, None)
+    assert conversation.turns["i1"].status == "failed"
+    assert _payload(lost, 0)["metadata"] == {"chat-kit": {"retryable": True}}
+
+
+def test_a_deadline_has_passed_only_after_it() -> None:
+    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
+    conversation.do(_text("k1"))
+    conversation.do(Renew("i1"), after_ms=900)
+
+    on_time = conversation.do(Recover(), after_ms=100)
+    late = conversation.do(Recover(), after_ms=1)
+
+    assert on_time.append == ()
+    assert _wrote(conversation, late) == ["RUN_ERROR turn_timeout"]
+    assert _payload(late, 0)["timestamp"] == EPOCH + 1101
+
+
+def test_a_dead_worker_is_lost_however_late_recovery_comes() -> None:
+    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
+    conversation.do(_text("k1"))
+
+    plan = conversation.do(Recover(), after_ms=60_000)
+
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost"]
+
+
+def test_a_lease_that_ends_with_the_deadline_is_lost_not_timed_out() -> None:
+    # Rule 11: turn_timeout only when the deadline is earlier than the expiry.
+    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
+    conversation.do(_text("k1"))
+    conversation.do(Renew("i1"), after_ms=1)
+
+    plan = conversation.do(Recover(), after_ms=60_000)
+
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost"]
+
+
+@pytest.mark.parametrize("cmd", [Emit("i1", (MessageStart(),)), Renew("i1")])
+def test_a_handlers_append_and_heartbeat_renew_the_lease(cmd: Emit | Renew) -> None:
+    conversation = _running()
+
+    plan = conversation.do(cmd, after_ms=_TTL - 1)
+
+    assert plan.state.run is not None
+    assert plan.state.run.lease_expires_ms == conversation.now + _TTL
+    assert (plan.dispatch, plan.stop) == (None, None)
+    assert conversation.do(Recover(), after_ms=_TTL - 1).append == ()
+
+
+@pytest.mark.parametrize(
+    "cmd", [Emit("i1", (MessageStart(),)), Finish("i1"), Fail("i1"), Renew("i1")]
+)
+def test_a_handler_is_fenced_once_its_lease_has_expired(
+    cmd: Emit | Finish | Fail | Renew,
+) -> None:
+    conversation = _running()
+
+    plan = conversation.do(cmd, after_ms=_TTL)
+
+    assert plan.result == Fenced()
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost"]
+    assert plan.stop == "i1"
+
+
+@pytest.mark.parametrize(
+    "cmd", [Emit("i3", (MessageStart(),)), Finish("i3"), Fail("i3"), Renew("i3")]
+)
+def test_only_the_open_runs_handler_writes(cmd: Emit | Finish | Fail | Renew) -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+
+    plan = conversation.do(cmd)
+
+    assert plan.result == Fenced()
+    assert plan.append == ()
+    assert plan.state == conversation.state
+
+
+def test_a_handler_is_fenced_when_no_run_is_open() -> None:
+    conversation = _running()
+    conversation.do(Finish("i1"))
+
+    assert conversation.do(Finish("i1")).result == Fenced()
+    assert conversation.do(Renew("i1")).result == Fenced()
+
+
+def test_a_finished_run_starts_the_next_and_stops_nothing() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+
+    plan = conversation.do(Finish("i1"))
+
+    assert plan.result == Done()
+    assert (plan.dispatch, plan.stop) == ("i3", None)
+    assert plan.state.run == OpenRun(
+        "i3", "text", conversation.now, conversation.now + _TTL
+    )
+    assert [(row.turn_id, row.status) for row in plan.turns] == [
+        ("i1", "succeeded"),
+        ("i3", "running"),
+    ]
+
+
+# Cancel (§5.4 rule 12) --------------------------------------------------------
+
+
+def test_a_cancel_of_an_unknown_turn_writes_nothing() -> None:
+    conversation = _running()
+
+    plan = conversation.do(Cancel("i9"))
+
+    assert (plan.result, plan.append) == (Refused("turn_not_found"), ())
+
+
+def test_a_cancel_of_an_ended_turn_returns_its_final_status() -> None:
+    conversation = _running()
+    conversation.do(Finish("i1"))
+    server = conversation.do(StartServerRun("job"))
+    conversation.do(Finish("i3"))
+
+    assert server.result == Accepted("i3", "running")
+    for turn_id in ("i1", "i3"):
+        plan = conversation.do(Cancel(turn_id))
+        assert (plan.result, plan.append) == (Cancelled("succeeded"), ())
+
+
+def test_a_waiting_card_answer_and_a_server_run_cannot_be_cancelled() -> None:
+    conversation = _with_open_card()
+    conversation.do(StartServerRun("job"))
+    conversation.do(_answer("k2", "i3"))
+    conversation.do(StartServerRun("job"))
+
+    for turn_id in ("i4", "i5", "i6"):
+        plan = conversation.do(Cancel(turn_id))
+        assert (plan.result, plan.append) == (Refused("turn_not_cancellable"), ())
+
+
+def test_a_waiting_intent_is_dequeued() -> None:
+    conversation = _running()
+    conversation.do(_intent("k2"))
+
+    plan = conversation.do(Cancel("i3"))
+
+    assert plan.result == Cancelled("cancelled")
+    assert _wrote(conversation, plan) == ["CUSTOM chat-kit.turn_dequeued"]
+    assert _payload(plan, 0)["value"] == {"turnId": "i3", "reason": "cancelled"}
+    assert (plan.state.queue, plan.stop, plan.dispatch) == ((), None, None)
+    assert conversation.turns["i3"].status == "cancelled"
+
+
+def test_a_running_turn_is_ended_by_its_cancel() -> None:
+    conversation = _running()
+    conversation.do(Emit("i1", (MessageStart(), ToolStart("Reading"))))
+
+    plan = conversation.do(Cancel("i1"))
+
+    assert plan.result == Cancelled("cancelled")
+    assert _wrote(conversation, plan) == [
+        "TOOL_CALL_END",
+        "TOOL_CALL_RESULT",
+        "TEXT_MESSAGE_END",
+        "RUN_FINISHED cancelled i1",
+    ]
+    assert (plan.stop, plan.dispatch) == ("i1", None)
+    assert conversation.turns["i1"].status == "cancelled"
+    assert conversation.do(Cancel("i1")).result == Cancelled("cancelled")
+
+
+def test_a_running_card_answer_can_be_cancelled() -> None:
+    conversation = _with_open_card()
+    conversation.do(_answer("k2", "i3"))
+
+    plan = conversation.do(Cancel("i4"))
+
+    assert plan.result == Cancelled("cancelled")
+    assert conversation.events(plan) == ["RUN_FINISHED cancelled i4"]
+
+
+def test_a_cancel_ends_a_run_that_recovery_would_have_ended() -> None:
+    conversation = _running()
+
+    plan = conversation.do(Cancel("i1"), after_ms=_TTL * 100)
+
+    assert plan.result == Cancelled("cancelled")
+    assert _wrote(conversation, plan) == ["RUN_FINISHED cancelled i1"]
+
+
+def test_a_cancel_that_writes_nothing_leaves_recovery_to_write() -> None:
+    conversation = _with_open_card()
+    conversation.do(_text("k2"))
+    conversation.do(_answer("k3", "i3"))
+    lost = ["RUN_ERROR turn_lost", "RUN_STARTED i6"]
+
+    refused = conversation.do(Cancel("i6"), after_ms=_TTL)
+
+    assert refused.result == Refused("turn_not_cancellable")
+    assert _wrote(conversation, refused) == lost
+    # An ended turn keeps the status the log gave it.
+    ended = conversation.do(Cancel("i1"), after_ms=_TTL)
+    assert ended.result == Cancelled("succeeded")
+    assert _wrote(conversation, ended) == ["RUN_ERROR turn_lost"]
+    conversation.do(_text("k4"))
+    unknown = conversation.do(Cancel("i99"), after_ms=_TTL)
+    assert unknown.result == Refused("turn_not_found")
+    assert _wrote(conversation, unknown) == ["RUN_ERROR turn_lost"]
+
+
+# Archive (§5.4 rule 13) -------------------------------------------------------
+
+
+def test_an_archive_ends_a_run_that_recovery_would_have_ended() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(StartServerRun("job"))
+
+    plan = conversation.do(Archive(), after_ms=_TTL * 100)
+
+    assert plan.result == Done()
+    assert _wrote(conversation, plan) == [
+        "CUSTOM chat-kit.turn_dequeued",
+        "CUSTOM chat-kit.conversation_archived",
+        "RUN_FINISHED cancelled i1",
+    ]
+    assert (plan.stop, plan.dispatch) == ("i1", None)
+    assert (plan.state.archived, plan.state.run, plan.state.queue) == (True, None, ())
+    assert {row.turn_id: row.status for row in plan.turns} == {
+        "i1": "cancelled",
+        "i3": "cancelled",
+        "i4": "cancelled",
+    }
+
+
+def test_an_archive_of_an_idle_conversation_has_no_handler() -> None:
+    conversation = _conversation()
+
+    plan = conversation.do(Archive())
+
+    assert _wrote(conversation, plan) == [
+        "RUN_STARTED i1",
+        "CUSTOM chat-kit.conversation_archived",
+        "RUN_FINISHED success i1",
+    ]
+    assert (plan.dispatch, plan.stop, plan.last_active_at) == (None, None, None)
+    assert [(row.turn_id, row.status) for row in plan.turns] == [("i1", "succeeded")]
+    assert conversation.do(Cancel("i1")).result == Cancelled("succeeded")
+
+
+def test_a_second_archive_writes_nothing() -> None:
+    conversation = _running()
+    conversation.do(Archive())
+
+    plan = conversation.do(Archive())
+
+    assert (plan.result, plan.append, plan.turns) == (Done(), (), ())
+    assert conversation.do(Emit("i1", (MessageStart(),))).result == Fenced()
+    assert conversation.do(Recover(), after_ms=_TTL * 100).append == ()
+
+
+# Server runs (§5.1 rule 8) ----------------------------------------------------
+
+
+def test_a_server_run_starts_at_once_or_waits_without_a_record() -> None:
+    conversation = _conversation()
+
+    started = conversation.do(StartServerRun("digest", {"day": 1}))
+    held = conversation.do(StartServerRun("digest"))
+
+    assert started.result == Accepted("i1", "running")
+    assert _wrote(conversation, started) == ["RUN_STARTED i1"]
+    assert (started.dispatch, started.last_active_at) == ("i1", None)
+    assert started.state.run == OpenRun("i1", "server", EPOCH + 100, EPOCH + 100 + _TTL)
+    assert (conversation.turns["i1"].job, conversation.turns["i1"].args) == (
+        "digest",
+        {"day": 1},
+    )
+    assert held.result == Accepted("i2", "queued")
+    assert (held.append, held.dispatch) == ((), None)
+    assert held.state.queue == (QueueEntry("i2", "server"),)
+    assert held.state.last_seq == 1
+
+
+def test_a_server_run_beyond_the_bound_is_refused() -> None:
+    conversation = _conversation(Settings(server_runs_max=1))
+    conversation.do(_text("k1"))
+    # A waiting user turn does not count toward the bound.
+    conversation.do(_text("k2"))
+    held = conversation.do(StartServerRun("job"))
+
+    plan = conversation.do(StartServerRun("job"))
+
+    assert held.result == Accepted("i4", "queued")
+
+    assert plan.result == Refused("server_runs_full")
+    assert (plan.turns, plan.state) == ((), conversation.state)
+
+
+def test_a_server_run_is_refused_on_an_archived_conversation() -> None:
+    conversation = _conversation()
+    conversation.do(Archive())
+
+    plan = conversation.do(StartServerRun("job"))
+
+    assert (plan.result, plan.append, plan.turns) == (
+        Refused("conversation_archived"),
+        (),
+        (),
+    )
+
+
+def test_a_server_run_request_writes_the_recovery_that_is_due() -> None:
+    conversation = _running()
+
+    plan = conversation.do(StartServerRun("job"), after_ms=_TTL)
+
+    assert plan.result == Accepted("i3", "running")
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost", "RUN_STARTED i3"]
+
+
+# Failures (§9.3) --------------------------------------------------------------
+
+
+def test_a_crashed_handler_ends_its_turn_as_failed() -> None:
+    conversation = _running()
+    conversation.do(Emit("i1", (MessageStart(),)))
+
+    plan = conversation.do(Fail("i1"))
+
+    assert _wrote(conversation, plan) == ["TEXT_MESSAGE_END", "RUN_ERROR turn_failed"]
+    assert _payload(plan, 1)["message"] == "Something went wrong. Please try again."
+    assert _payload(plan, 1)["metadata"] == {"chat-kit": {"retryable": True}}
+    assert (plan.result, plan.stop) == (Done(), None)
+    assert conversation.turns["i1"].status == "failed"
+
+
+@pytest.mark.parametrize(
+    ("retryable", "metadata"),
+    [
+        (False, {"chat-kit": {"retryable": False}}),
+        (True, {"chat-kit": {"retryable": True}}),
+        (None, None),
+    ],
+)
+def test_an_app_ends_its_turn_with_its_own_error(
+    retryable: bool | None, metadata: dict[str, Any] | None
+) -> None:
+    conversation = _running()
+
+    plan = conversation.do(
+        Fail("i1", AppError("quota_exceeded", "No quota.", retryable))
+    )
+
+    error = _payload(plan, 0)
+    assert (error["code"], error["message"]) == ("quota_exceeded", "No quota.")
+    assert error.get("metadata") == metadata
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AppError("turn_lost", "The app says lost.", False),
+        AppError("turn_timeout", "The app says late.", False),
+        AppError("turn_failed", "The app says failed.", False),
+        AppError("Not A Code", "Bad code."),
+        AppError("quota_exceeded", ""),
+        AppError("quota_exceeded", "m" * 70_000),
+    ],
+)
+def test_an_app_error_the_contract_refuses_is_written_as_turn_failed(
+    error: AppError,
+) -> None:
+    conversation = _running()
+
+    plan = conversation.do(Fail("i1", error))
+
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_failed"]
+    assert _payload(plan, 0)["message"] == "Something went wrong. Please try again."
+    assert _payload(plan, 0)["metadata"] == {"chat-kit": {"retryable": True}}
+
+
+# Handler output ---------------------------------------------------------------
+
+
+def test_one_emit_is_one_append_and_reports_the_ids_it_minted() -> None:
+    conversation = _running()
+    ops = (
+        MessageStart(),
+        Delta("Hi"),
+        ToolStart("Reading", in_message=True),
+        ToolStart("Searching"),
+        MessageEnd(),
+        CardOpen("confirm", _ACTIONS, {"n": 1}),
+    )
+
+    plan = conversation.do(Emit("i1", ops))
+
+    assert plan.result == Emitted(("i3", "i4", "i5", "i6"))
+    assert [record.seq for record in plan.append] == [5, 6, 7, 8, 9, 10]
+    assert _payload(plan, 1) | {"timestamp": 0} == {
+        "type": "TEXT_MESSAGE_CONTENT",
+        "timestamp": 0,
+        "messageId": "i3",
+        "delta": "Hi",
+    }
+    assert _payload(plan, 2)["parentMessageId"] == "i3"
+    assert "parentMessageId" not in _payload(plan, 3)
+    assert (plan.state.message, plan.state.tools) == (None, ("i4", "i5"))
+    assert plan.state.open_cards == {"confirm": "i6"}
+    assert [(row.card_id, row.kind, row.state) for row in plan.cards] == [
+        ("i6", "confirm", "open")
+    ]
+    ended = conversation.do(Emit("i1", (ToolEnd("i5"),)))
+    assert (ended.result, ended.state.tools) == (Emitted(()), ("i4",))
+    assert _payload(ended, 1)["messageId"] == "i7"
+
+
+def test_a_second_card_of_a_kind_in_one_emit_expires_the_first() -> None:
+    conversation = _running()
+    ops = (CardOpen("confirm", _ACTIONS, {"n": 1}), CardOpen("confirm", _ACTIONS, {}))
+
+    plan = conversation.do(Emit("i1", ops))
+
+    assert [_payload(plan, n)["content"]["state"] for n in range(3)] == [
+        "open",
+        "expired",
+        "open",
+    ]
+    assert {row.card_id: row.state for row in plan.cards} == {
+        "i3": "expired",
+        "i4": "open",
+    }
+
+
+@pytest.mark.parametrize(
+    ("ops", "rule"),
+    [
+        ((Delta("Hi"),), "message_not_open"),
+        ((MessageEnd(),), "message_not_open"),
+        ((ToolStart("Reading", in_message=True),), "message_not_open"),
+        ((MessageStart(), MessageEnd(), Delta("Hi")), "message_not_open"),
+        ((ToolEnd("i9"),), "tool_not_open"),
+        ((MessageStart(), AppEvent("acme.note", {})), "inside_message"),
+        ((MessageStart(), CardOpen("confirm", _ACTIONS, {})), "inside_message"),
+        (
+            (
+                AppEvent(
+                    "chat-kit.turn_dequeued", {"turnId": "i1", "reason": "cancelled"}
+                ),
+            ),
+            "reserved_name",
+        ),
+        ((MessageStart(), Delta("a" * 70_000)), "record_size"),
+    ],
+)
+def test_output_the_contract_forbids_is_refused_whole(
+    ops: tuple[MessageStart, ...], rule: str
+) -> None:
+    conversation = _running()
+
+    with pytest.raises(LogViolationError) as refused:
+        conversation.do(Emit("i1", ops))
+
+    assert refused.value.rule == rule
+    assert conversation.state.last_seq == 4
+
+
+def test_a_record_may_be_as_large_as_the_limit() -> None:
+    conversation = _running()
+    conversation.do(Emit("i1", (MessageStart(),)))
+    plan = conversation.do(Emit("i1", (Delta("a"),)))
+    room = 65_536 - len(record_json(plan.append[0].seq, plan.append[0].data))
+
+    assert conversation.do(Emit("i1", (Delta("a" * (room + 1)),))).append != ()
+    with pytest.raises(LogViolationError, match="record_size"):
+        conversation.do(Emit("i1", (Delta("a" * (room + 2)),)))
+
+
+def test_a_value_the_wire_models_refuse_is_not_written() -> None:
+    conversation = _running()
+
+    with pytest.raises(ValidationError):
+        conversation.do(Emit("i1", (CardOpen("chat-kit.confirm", _ACTIONS, {}),)))
+    with pytest.raises(ValidationError):
+        conversation.do(Emit("i1", (ToolStart("x" * 121),)))
+    not_json: Any = object()
+    with pytest.raises(ValidationError):
+        conversation.do(Emit("i1", (AppEvent("acme.note", not_json),)))
+
+
+def test_an_app_error_is_written_while_it_fits_a_record_at_any_seq() -> None:
+    conversation = _running()
+    plan = conversation.do(Fail("i1", AppError("quota_exceeded", "m")))
+    # Bytes left after a one-character message, so a message of room + 1
+    # characters fills the record exactly and one more does not fit.
+    room = 65_536 - len(record_json(MAX_SAFE_INTEGER, plan.append[0].data))
+
+    for message, code in [
+        ("m" * (room + 1), "quota_exceeded"),
+        ("m" * (room + 2), "turn_failed"),
+    ]:
+        conversation = _running()
+        plan = conversation.do(Fail("i1", AppError("quota_exceeded", message)))
+
+        assert _payload(plan, 0)["code"] == code
+
+
+# The longest id (`aaaa`) is neither the last action nor the last in sort
+# order, so finding it by position or by sorting picks another one.
+_UNEVEN_ACTIONS = (
+    CardAction(id="zz", label="Z", role="primary"),
+    CardAction(id="aaaa", label="A", role="secondary"),
+    CardAction(id="b", label="B", role="dismiss"),
+)
+
+
+def _padded_card(pad: int) -> Emit:
+    return Emit("i1", (CardOpen("confirm", _UNEVEN_ACTIONS, {"pad": "p" * pad}),))
+
+
+def _card_room() -> int:
+    # The longest `pad` the kernel accepts, found by search, so the tests
+    # below do not depend on the exact size of the final snapshot.
+    low, high = 0, 65_536
+    while low < high:
+        pad = (low + high + 1) // 2
+        try:
+            _running().do(_padded_card(pad))
+        except LogViolationError:
+            high = pad - 1
+        else:
+            low = pad
+    return low
+
+
+def test_a_card_that_fills_a_record_is_refused() -> None:
+    # Its final snapshot is longer than its open one, so it could never be
+    # answered or expired (§5.6 rules 20 and 21).
+    conversation = _running()
+    plan = conversation.do(_padded_card(0))
+    room = 65_536 - len(record_json(plan.append[0].seq, plan.append[0].data))
+
+    with pytest.raises(LogViolationError) as refused:
+        _running().do(_padded_card(room))
+
+    assert refused.value.rule == "card_size"
+
+
+def test_the_largest_card_can_still_be_answered() -> None:
+    conversation = _running()
+    conversation.do(_padded_card(_card_room()))
+    conversation.do(Finish("i1"))
+    info = CardSource(client_turn_id="k2", card_id="i3", action="aaaa")
+    # A control character with no short escape takes the most bytes in
+    # compact JSON: six (§2.5).
+    summary = chr(1) * 500
+
+    plan = conversation.do(Accept(CALLER, info, meaning_hash="k2", summary=summary))
+
+    assert plan.result == Accepted("i4", "running")
+    assert conversation.cards["i3"].state == "answered"
+    # The answered snapshot fills a record exactly at the highest seq, so no
+    # larger card could be answered.
+    assert len(record_json(MAX_SAFE_INTEGER, plan.append[1].data)) == 65_536
+
+
+def test_the_largest_card_can_still_be_expired() -> None:
+    conversation = _running()
+    conversation.do(_padded_card(_card_room()))
+
+    plan = conversation.do(_padded_card(0))
+
+    assert {row.card_id: row.state for row in plan.cards} == {
+        "i3": "expired",
+        "i4": "open",
+    }
+
+
+def test_an_app_event_value_is_at_most_16_384_bytes() -> None:
+    # §2.5 counts the value written compact: 11 bytes around the string here.
+    conversation = _running()
+    fits = AppEvent("acme.note", {"blob": "x" * 16_373})
+    too_long = AppEvent("acme.note", {"blob": "x" * 16_374})
+
+    assert conversation.do(Emit("i1", (fits,))).result == Emitted(())
+    with pytest.raises(LogViolationError) as refused:
+        conversation.do(Emit("i1", (too_long,)))
+
+    assert refused.value.rule == "custom_size"

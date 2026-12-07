@@ -1,11 +1,11 @@
-"""The server's HTTP error table against CONTRACT.md §9.2."""
+"""The server's error tables against CONTRACT.md §9.2 and §9.3."""
 
 import re
 
 import pytest
 from contract_schema import CONTRACT_DIR
 
-from chat_kit.errors import ERRORS, ChatKitError, error_body
+from chat_kit.errors import ERRORS, RUN_ERRORS, ChatKitError, error_body
 
 
 def _contract_table() -> dict[str, int]:
@@ -41,3 +41,13 @@ def test_an_internal_error_says_only_what_the_contract_says() -> None:
 def test_an_unknown_code_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="unknown"):
         ChatKitError("no_such_code")
+
+
+def test_the_run_errors_are_the_librarys_codes() -> None:
+    # The §9.3 table names the library's codes first, then the app's.
+    text = (CONTRACT_DIR / "CONTRACT.md").read_text(encoding="utf-8")
+    section = text.split("### 9.3 `RUN_ERROR` codes", 1)[1].split("\n### ", 1)[0]
+    codes = re.findall(r"^\| `([a-z_]+)` +\| true ", section, flags=re.MULTILINE)
+
+    assert sorted(RUN_ERRORS) == sorted(codes)
+    assert len(codes) == 3
