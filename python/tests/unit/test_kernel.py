@@ -854,6 +854,154 @@ def test_a_server_run_has_the_duration_the_app_names_or_the_default(
     assert _payload(default, 1)["metadata"]["chat-kit"]["maxSeconds"] == seconds
 
 
+def test_a_request_with_the_key_of_a_held_server_run_joins_it() -> None:
+    # §5.1 rule 8.
+    conversation = _running()
+    first = conversation.do(StartServerRun("report", {"n": 1}, key="r1"))
+    conversation.do(_text("k2"))
+
+    merged = conversation.do(
+        StartServerRun("report", {"n": 2}, max_seconds=900, key="r1")
+    )
+
+    assert first.result == Accepted("i3", "queued")
+    assert merged.result == Accepted("i3", "queued", created=False)
+    assert (merged.append, merged.last_active_at) == ((), None)
+    assert merged.state.queue == (QueueEntry("i3", "server"), QueueEntry("i4", "text"))
+    started = conversation.do(Finish("i1"))
+    assert _payload(started, 1)["metadata"]["chat-kit"]["maxSeconds"] == 900
+    assert conversation.turns["i3"].args == {"n": 2}
+
+
+def test_a_merge_without_arguments_or_duration_takes_none_and_the_default() -> None:
+    conversation = _running()
+    conversation.do(StartServerRun("report", {"n": 1}, max_seconds=900, key="r1"))
+    conversation.do(StartServerRun("report", key="r1"))
+
+    started = conversation.do(Finish("i1"))
+
+    assert _payload(started, 1)["metadata"]["chat-kit"]["maxSeconds"] == 600
+    assert conversation.turns["i3"].args is None
+
+
+def test_a_request_in_the_step_that_starts_the_held_run_gets_a_new_one() -> None:
+    # Recovery runs first, so the held run has started and is not merged into.
+    conversation = _running()
+    conversation.do(StartServerRun("report", {"n": 1}, key="r1"))
+
+    plan = conversation.do(StartServerRun("report", {"n": 2}, key="r1"), after_ms=_TTL)
+
+    assert conversation.events(plan)[:2] == ["RUN_ERROR turn_lost", "RUN_STARTED i3"]
+    assert plan.result == Accepted("i4", "queued")
+    assert conversation.turns["i3"].args == {"n": 1}
+
+
+# Every way a keyed server run ends (§5.3 rules 10 and 11), with the step's
+# clock: once it ends, its key no longer merges anything.
+_ENDS = [
+    pytest.param(Finish("i1"), 100, id="finished"),
+    pytest.param(Fail("i1"), 100, id="failed"),
+    pytest.param(Recover(), _TTL, id="lost"),
+    pytest.param(Recover(), 1_100, id="timed-out"),
+]
+
+
+@pytest.mark.parametrize(("end", "after_ms"), _ENDS)
+def test_a_key_whose_run_has_ended_starts_a_new_run(
+    end: Finish | Fail | Recover, after_ms: int
+) -> None:
+    conversation = _conversation()
+    conversation.do(StartServerRun("report", max_seconds=1, key="r1"))
+    conversation.do(end, after_ms=after_ms)
+    assert conversation.turns["i1"].status != "running"
+
+    plan = conversation.do(StartServerRun("report", key="r1"))
+
+    assert plan.result == Accepted("i2", "running")
+
+
+@pytest.mark.parametrize(("end", "after_ms"), _ENDS)
+def test_a_held_run_that_starts_when_its_key_ends_takes_no_more_merges(
+    end: Finish | Fail | Recover, after_ms: int
+) -> None:
+    conversation = _conversation()
+    conversation.do(StartServerRun("report", max_seconds=1, key="r1"))
+    conversation.do(StartServerRun("report", {"n": 1}, key="r1"))
+    conversation.do(end, after_ms=after_ms)
+    assert conversation.turns["i2"].status == "running"
+
+    plan = conversation.do(StartServerRun("report", {"n": 2}, key="r1"))
+
+    assert plan.result == Accepted("i3", "queued")
+    assert conversation.turns["i2"].args == {"n": 1}
+
+
+def test_archive_cancels_a_held_keyed_run_and_refuses_its_key() -> None:
+    conversation = _running()
+    conversation.do(StartServerRun("report", key="r1"))
+
+    archived = conversation.do(Archive())
+
+    assert conversation.turns["i3"].status == "cancelled"
+    assert archived.state.queue == ()
+    plan = conversation.do(StartServerRun("report", key="r1"))
+    assert plan.result == Refused("conversation_archived")
+
+
+def test_a_client_cannot_cancel_a_held_keyed_run() -> None:
+    conversation = _running()
+    conversation.do(StartServerRun("report", key="r1"))
+
+    assert conversation.do(Cancel("i3")).result == Refused("turn_not_cancellable")
+    assert conversation.do(StartServerRun("report", key="r1")).result == Accepted(
+        "i3", "queued", created=False
+    )
+
+
+def test_a_key_has_at_most_one_running_and_one_held_server_run() -> None:
+    conversation = _conversation()
+
+    plans = [conversation.do(StartServerRun("report", key="r1")) for _ in range(3)]
+
+    assert [plan.result for plan in plans] == [
+        Accepted("i1", "running"),
+        Accepted("i2", "queued"),
+        Accepted("i2", "queued", created=False),
+    ]
+
+
+def test_server_runs_merge_only_with_the_same_job_and_key() -> None:
+    conversation = _running()
+
+    plans = [
+        conversation.do(StartServerRun(job, key=key))
+        for job, key in (
+            ("report", None),
+            ("report", None),
+            ("report", "r1"),
+            ("digest", "r1"),
+            ("report", "r2"),
+        )
+    ]
+
+    assert [plan.result for plan in plans] == [
+        Accepted(f"i{n}", "queued") for n in range(3, 8)
+    ]
+
+
+def test_a_merged_request_needs_no_room_under_the_bound() -> None:
+    conversation = _conversation(Settings(server_runs_max=1))
+    conversation.do(_text("k1"))
+    conversation.do(StartServerRun("report", key="r1"))
+
+    plan = conversation.do(StartServerRun("report", {"n": 2}, key="r1"))
+
+    assert plan.result == Accepted("i3", "queued", created=False)
+    assert conversation.do(StartServerRun("report")).result == Refused(
+        "server_runs_full"
+    )
+
+
 def test_a_server_run_beyond_the_bound_is_refused() -> None:
     conversation = _conversation(Settings(server_runs_max=1))
     conversation.do(_text("k1"))

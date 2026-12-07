@@ -270,11 +270,16 @@ class StartServerRun:
         args: The job's arguments.
         max_seconds: The run's duration, at most `turn_max_seconds`. `None`
             means `turn_seconds_default`.
+        key: The merge key. While a run of the same job and key is held,
+            this request joins it: the held run keeps its place and takes
+            these arguments and this duration, and the answer is that run's
+            `Accepted` with `created=False`. `None` never merges.
     """
 
     job: str
     args: JsonObject | None = None
     max_seconds: int | None = None
+    key: str | None = None
 
 
 Command = (
@@ -293,8 +298,9 @@ class Accepted:
     Attributes:
         turn_id: The turn.
         status: The status its acceptance gave it, or its current status for
-            a replay.
-        created: False for a replay.
+            a replay or a merged server run.
+        created: False for a replay, and for a server run request merged
+            into a held run of the same job and key.
     """
 
     turn_id: str
@@ -907,6 +913,19 @@ class _Step:
         self._recover()
         return Done()
 
+    def _held_server_run(self, job: str, key: str | None) -> TurnRow | None:
+        # Only the queue is searched, so a run that has started is never
+        # merged into (§5.1 rule 8). No key means no merge.
+        if key is None:
+            return None
+        for entry in self._state.queue:
+            if entry.source != "server":
+                continue
+            row = self._turn(entry.turn_id)
+            if (row.job, row.key) == (job, key):
+                return row
+        return None
+
     def start_server_run(self, cmd: StartServerRun) -> Outcome:
         max_seconds = cmd.max_seconds
         if max_seconds is None:
@@ -915,11 +934,19 @@ class _Step:
         self._recover()
         if self._state.archived:
             return Refused("conversation_archived")
+        info: RunInfo = ServerSource(max_seconds=max_seconds)
+        joined = self._held_server_run(cmd.job, cmd.key)
+        if joined is not None:
+            # A held run has no record in the log (rule 8), so merging
+            # changes only its row and appends nothing.
+            self._turns[joined.turn_id] = replace(joined, info=info, args=cmd.args)
+            return Accepted(joined.turn_id, "queued", created=False)
         held = sum(entry.source == "server" for entry in self._state.queue)
         if held >= self._settings.server_runs_max:
             return Refused("server_runs_full")
-        info: RunInfo = ServerSource(max_seconds=max_seconds)
-        row = TurnRow(self._ids(), info, "queued", args=cmd.args, job=cmd.job)
+        row = TurnRow(
+            self._ids(), info, "queued", args=cmd.args, job=cmd.job, key=cmd.key
+        )
         if self._state.run is None:
             self._write(self._begin(row))
             self._take_lease()

@@ -714,6 +714,14 @@ below and against each rule a log shows on its own (§10).
    - It does **not** count toward `queuedTurnsMax` or
      `activeTurnsMaxPerCaller`. The server bounds held server runs separately
      and refuses one beyond that bound with nothing written.
+   - A server MAY give a server run a merge key, a value of its own that
+     is never on the wire. A new request for the same job and key as a held
+     server run joins that run: the held run keeps its place in the queue
+     and takes the newer request's arguments and `maxSeconds`, and the
+     merged request writes nothing. A request with no key never merges. A
+     run that has started is never merged into, so a job and key pair has at
+     most one running and one held run. A server that keeps a held run
+     across a restart (rule 10) keeps its key with it.
    - It is refused, with nothing written, on an archived conversation, except
      the archive run itself (rule 13).
    - Clients cannot cancel it before it ends: `409 turn_not_cancellable`

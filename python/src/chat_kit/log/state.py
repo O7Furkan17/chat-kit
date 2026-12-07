@@ -96,6 +96,9 @@ class TurnRow:
         page_context: The page context for its handler, kept until the turn
             ends or is dequeued (§7.4).
         job: The name of a server run's job.
+        key: A server run's merge key. A later request for the same job and
+            key joins the run while it is held (§5.1 rule 8). `None` means
+            the run never merges.
     """
 
     turn_id: str
@@ -107,6 +110,7 @@ class TurnRow:
     args: JsonObject | None = None
     page_context: JsonObject | None = None
     job: str | None = None
+    key: str | None = None
 
 
 @dataclass(frozen=True)
