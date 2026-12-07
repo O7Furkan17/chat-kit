@@ -1,4 +1,4 @@
-"""The HTTP errors the server answers with (CONTRACT.md §9.2)."""
+"""The errors the server answers and ends runs with (CONTRACT.md §9.2, §9.3)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -58,6 +58,15 @@ ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
     }
 )
 """Every HTTP error code of §9.2 with its status and message."""
+
+RUN_ERRORS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "turn_failed": "Something went wrong. Please try again.",
+        "turn_lost": "The reply stopped unexpectedly. Please try again.",
+        "turn_timeout": "This took too long. Please try again.",
+    }
+)
+"""The library's `RUN_ERROR` codes with their messages (§9.3)."""
 
 
 class ChatKitError(Exception):

@@ -224,3 +224,11 @@ def test_a_setting_is_given_by_name() -> None:
         Settings(1)  # type: ignore[misc]
     with pytest.raises(ValidationError, match="positional"):
         Cors(frozenset({"https://app.example"}))  # type: ignore[misc]
+
+
+def test_the_bound_on_waiting_server_runs_is_a_positive_integer() -> None:
+    assert Settings().server_runs_max == 20
+    assert _settings(server_runs_max=1).server_runs_max == 1
+    for value in (0, True, 1.5):
+        with pytest.raises(ValidationError, match="server_runs_max"):
+            _settings(server_runs_max=value)
