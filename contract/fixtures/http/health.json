@@ -34,7 +34,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -67,7 +68,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -103,7 +105,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }

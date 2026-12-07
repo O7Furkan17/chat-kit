@@ -60,6 +60,10 @@ RULES: Final[Mapping[str, str]] = MappingProxyType(
         "dequeue_order": "an append dequeues before it closes an item (rules 11, 13)",
         "recovery_first": "recovery comes before an acceptance (rule 11)",
         "retryable": "a library RUN_ERROR code is written retryable (§9.3)",
+        "timeout_stamp": (
+            "turn_timeout is stamped more than the run's maxSeconds after its "
+            "RUN_STARTED (§2.4)"
+        ),
         "message_overlap": "text messages never overlap (rule 14)",
         "message_not_open": "content and end name the open message (rule 14)",
         "user_text": "a user message is the input of a text turn: START, one "
@@ -260,7 +264,8 @@ class _Append:
                 "user_text",
                 lambda e: isinstance(e, TextMessageStart) and e.role == "user",
             )
-        self._run = OpenRun(event.run_id, info.source, event.timestamp)
+        deadline = event.timestamp + info.max_seconds * 1000
+        self._run = OpenRun(event.run_id, info.source, event.timestamp, deadline)
         self._run_started_here = True
 
     def _terminal(self, event: RunFinished | RunError) -> None:
@@ -279,6 +284,12 @@ class _Append:
             and not (event.metadata and event.metadata.chat_kit.retryable)
         ):
             raise LogViolationError("retryable")
+        if (
+            isinstance(event, RunError)
+            and event.code == "turn_timeout"
+            and event.timestamp <= self._run.deadline_ms
+        ):
+            raise LogViolationError("timeout_stamp")
         if self._archived:
             assert isinstance(event, RunFinished)
             if (event.outcome.type == "success") != self._run_started_here:

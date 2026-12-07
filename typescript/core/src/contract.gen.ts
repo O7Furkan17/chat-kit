@@ -136,6 +136,7 @@ export interface AnswerCard {
   args?: {
     [k: string]: JsonValue;
   };
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };
@@ -174,6 +175,7 @@ export interface CardSource {
   clientTurnId: string;
   cardId: string;
   action: string;
+  maxSeconds: number;
 }
 /**
  * A turn starts. The first event of every turn.
@@ -197,6 +199,7 @@ export interface RunStartedMeta {
 export interface TextSource {
   source: 'text';
   clientTurnId: string;
+  maxSeconds: number;
 }
 /**
  * A run started by an intent, for example a menu item.
@@ -206,12 +209,14 @@ export interface IntentSource {
   clientTurnId: string;
   intent: string;
   label?: string;
+  maxSeconds: number;
 }
 /**
  * A run the server started on its own, without a request.
  */
 export interface ServerSource {
   source: 'server';
+  maxSeconds: number;
 }
 /**
  * A turn ends normally or after a cancel.
@@ -405,6 +410,8 @@ export interface Limits {
   eventsPageMax: number;
   conversationsPageMax: number;
   turnMaxSeconds: number;
+  turnDefaultSeconds: number;
+  turnRequestMaxSeconds?: number;
   streamMaxSeconds: number;
 }
 /**
@@ -416,6 +423,7 @@ export interface SubmitIntent {
   args?: {
     [k: string]: JsonValue;
   };
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };
@@ -426,6 +434,7 @@ export interface SubmitIntent {
 export interface SubmitTurn {
   clientTurnId: string;
   text: string;
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };

@@ -69,7 +69,8 @@
                 "runId": "s1",
                 "metadata": {
                   "chat-kit": {
-                    "source": "server"
+                    "source": "server",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -126,7 +127,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k1"
+                      "clientTurnId": "k1",
+                      "maxSeconds": 600
                     }
                   }
                 }
@@ -283,7 +285,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k1"
+                      "clientTurnId": "k1",
+                      "maxSeconds": 600
                     }
                   }
                 }
@@ -407,7 +410,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k1"
+                      "clientTurnId": "k1",
+                      "maxSeconds": 600
                     }
                   }
                 }
@@ -669,7 +673,7 @@
           "absentHeaders": [
             "Content-Encoding"
           ],
-          "bodyText": "id: 1\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"metadata\":{\"chat-kit\":{\"source\":\"server\"}}}\n\nid: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+          "bodyText": "id: 1\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"metadata\":{\"chat-kit\":{\"source\":\"server\",\"maxSeconds\":600}}}\n\nid: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
         },
         "appended": []
       }

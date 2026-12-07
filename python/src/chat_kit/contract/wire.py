@@ -159,6 +159,12 @@ _NOT_ONLY_WHITESPACE: Final = (
     r"\u3000\uFEFF]"
 )
 
+TURN_SECONDS_MAX: Final = 86_400
+"""The longest duration any run may have, in seconds (CONTRACT.md §2.7)."""
+
+TurnSeconds = Annotated[int, Field(ge=1, le=TURN_SECONDS_MAX), WholeNumber]
+"""A run's duration in whole seconds (CONTRACT.md §4.1)."""
+
 TurnText = Annotated[
     str,
     Field(min_length=1, max_length=TURN_TEXT_MAX_CHARS, pattern=_NOT_ONLY_WHITESPACE),

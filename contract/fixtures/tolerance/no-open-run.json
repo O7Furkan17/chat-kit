@@ -112,7 +112,8 @@
           "metadata": {
             "chat-kit": {
               "source": "text",
-              "clientTurnId": "k1"
+              "clientTurnId": "k1",
+              "maxSeconds": 600
             }
           }
         }

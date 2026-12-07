@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from itertools import count
 from typing import Any, Literal
 
@@ -40,6 +41,8 @@ from chat_kit.settings import Settings
 from kernel_harness import CALLER, EPOCH, Conversation
 
 _TTL = 30_000
+# The duration the helpers give a turn: the default `turn_default_seconds`.
+_RUN_MS = 600_000
 _Refusal = Literal["intent_unknown", "invalid_args"] | None
 _ACTIONS = (
     CardAction(id="no", label="No", role="dismiss"),
@@ -52,20 +55,24 @@ def _conversation(settings: Settings | None = None) -> Conversation:
     return Conversation((f"i{n}" for n in count(1)), settings)
 
 
-def _text(key: str, text: str = "Hello", caller: str = CALLER) -> Accept:
-    info = TextSource(client_turn_id=key)
+def _text(
+    key: str, text: str = "Hello", caller: str = CALLER, *, seconds: int = 600
+) -> Accept:
+    info = TextSource(client_turn_id=key, max_seconds=seconds)
     return Accept(caller, info, meaning_hash=f"{key}:{text}", text=text)
 
 
 def _intent(key: str, refusal: _Refusal = None) -> Accept:
-    info = IntentSource(client_turn_id=key, intent="refresh")
+    info = IntentSource(max_seconds=600, client_turn_id=key, intent="refresh")
     return Accept(CALLER, info, meaning_hash=key, refusal=refusal)
 
 
 def _answer(
     key: str, card_id: str, action: str = "yes", refusal: _Refusal = None
 ) -> Accept:
-    info = CardSource(client_turn_id=key, card_id=card_id, action=action)
+    info = CardSource(
+        max_seconds=600, client_turn_id=key, card_id=card_id, action=action
+    )
     return Accept(CALLER, info, meaning_hash=key, refusal=refusal)
 
 
@@ -103,7 +110,9 @@ def test_a_turn_starts_at_once_when_no_run_is_open() -> None:
 
     assert plan.result == Accepted("i1", "running")
     assert (plan.dispatch, plan.stop) == ("i1", None)
-    assert plan.state.run == OpenRun("i1", "text", EPOCH + 100, EPOCH + 100 + _TTL)
+    assert plan.state.run == OpenRun(
+        "i1", "text", EPOCH + 100, EPOCH + 100 + _RUN_MS, EPOCH + 100 + _TTL
+    )
     assert plan.last_active_at == EPOCH + 100
     assert [record.seq for record in plan.append] == [1, 2, 3, 4]
 
@@ -119,7 +128,9 @@ def test_a_turn_waits_behind_the_open_run() -> None:
     assert plan.last_active_at == EPOCH + 200
     assert _wrote(conversation, plan) == ["CUSTOM chat-kit.turn_queued"]
     # An acceptance does not renew the open run's lease.
-    assert plan.state.run == OpenRun("i1", "text", EPOCH + 100, EPOCH + 100 + _TTL)
+    assert plan.state.run == OpenRun(
+        "i1", "text", EPOCH + 100, EPOCH + 100 + _RUN_MS, EPOCH + 100 + _TTL
+    )
 
 
 def test_an_append_is_never_stamped_before_the_last_one() -> None:
@@ -143,7 +154,9 @@ def test_a_replay_returns_the_turn_and_writes_nothing() -> None:
 
 
 _OTHER_ROUTE = Accept(
-    CALLER, IntentSource(client_turn_id="k1", intent="refresh"), meaning_hash="k1:Hello"
+    CALLER,
+    IntentSource(max_seconds=600, client_turn_id="k1", intent="refresh"),
+    meaning_hash="k1:Hello",
 )
 
 
@@ -289,7 +302,11 @@ def test_recovery_makes_room_before_the_new_turn_is_counted() -> None:
     ]
     assert (plan.dispatch, plan.stop) == ("i3", "i1")
     assert plan.state.run == OpenRun(
-        "i3", "text", conversation.now, conversation.now + _TTL
+        "i3",
+        "text",
+        conversation.now,
+        conversation.now + _RUN_MS,
+        conversation.now + _TTL,
     )
 
 
@@ -371,7 +388,7 @@ def test_the_page_context_lives_until_its_turn_ends_or_is_dequeued() -> None:
     conversation = _running()
     waiting = Accept(
         CALLER,
-        TextSource(client_turn_id="k2"),
+        TextSource(max_seconds=600, client_turn_id="k2"),
         meaning_hash="k2",
         text="Hi",
         args={"a": 1},
@@ -413,7 +430,7 @@ def test_the_page_context_is_deleted_however_its_turn_ends(
 ) -> None:
     conversation = _conversation()
     for key in ("k1", "k2"):
-        info = TextSource(client_turn_id=key)
+        info = TextSource(max_seconds=600, client_turn_id=key)
         conversation.do(
             Accept(CALLER, info, meaning_hash=key, text="Hi", page_context={"k": key})
         )
@@ -443,8 +460,8 @@ def test_a_lease_has_expired_at_its_expiry() -> None:
 
 
 def test_a_deadline_has_passed_only_after_it() -> None:
-    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
-    conversation.do(_text("k1"))
+    conversation = _conversation(Settings(lease_ttl_ms=999))
+    conversation.do(_text("k1", seconds=1))
     conversation.do(Renew("i1"), after_ms=900)
 
     on_time = conversation.do(Recover(), after_ms=100)
@@ -456,8 +473,8 @@ def test_a_deadline_has_passed_only_after_it() -> None:
 
 
 def test_a_dead_worker_is_lost_however_late_recovery_comes() -> None:
-    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
-    conversation.do(_text("k1"))
+    conversation = _conversation(Settings(lease_ttl_ms=999))
+    conversation.do(_text("k1", seconds=1))
 
     plan = conversation.do(Recover(), after_ms=60_000)
 
@@ -466,13 +483,89 @@ def test_a_dead_worker_is_lost_however_late_recovery_comes() -> None:
 
 def test_a_lease_that_ends_with_the_deadline_is_lost_not_timed_out() -> None:
     # Rule 11: turn_timeout only when the deadline is earlier than the expiry.
-    conversation = _conversation(Settings(turn_max_seconds=1, lease_ttl_ms=999))
-    conversation.do(_text("k1"))
+    conversation = _conversation(Settings(lease_ttl_ms=999))
+    conversation.do(_text("k1", seconds=1))
     conversation.do(Renew("i1"), after_ms=1)
 
     plan = conversation.do(Recover(), after_ms=60_000)
 
     assert _wrote(conversation, plan) == ["RUN_ERROR turn_lost"]
+
+
+def test_a_run_ends_at_its_own_duration_not_at_the_longest() -> None:
+    # §5.3 rule 11: the deadline is RUN_STARTED plus the run's maxSeconds.
+    settings = Settings(turn_max_seconds=86_400, lease_ttl_ms=100_000_000)
+    conversation = _conversation(settings)
+    conversation.do(_text("k1", seconds=7_200))
+
+    past_the_default = conversation.do(Recover(), after_ms=_RUN_MS + 1)
+    on_time = conversation.do(Recover(), after_ms=7_200_000 - _RUN_MS - 1)
+    late = conversation.do(Recover(), after_ms=1)
+
+    assert (past_the_default.append, on_time.append) == ((), ())
+    assert _wrote(conversation, late) == ["RUN_ERROR turn_timeout"]
+
+
+def test_a_run_shorter_than_its_lease_times_out_even_when_its_worker_died() -> None:
+    # §5.3 rule 11: the TTL is the same for every run, so the deadline of a
+    # run shorter than it comes first.
+    conversation = _conversation()
+    conversation.do(_text("k1", seconds=5))
+
+    plan = conversation.do(Recover(), after_ms=_TTL)
+
+    assert _wrote(conversation, plan) == ["RUN_ERROR turn_timeout"]
+
+
+def test_a_queued_turn_runs_with_the_duration_it_was_accepted_with() -> None:
+    conversation = _running()
+    conversation.do(_text("k2", seconds=60))
+
+    plan = conversation.do(Finish("i1"))
+
+    assert _payload(plan, 1)["metadata"]["chat-kit"]["maxSeconds"] == 60
+    assert plan.state.run is not None
+    assert plan.state.run.deadline_ms == conversation.now + 60_000
+
+
+def test_a_queued_run_keeps_its_duration_when_a_restart_lowers_the_longest() -> None:
+    # §2.7: turnMaxSeconds bounds a duration when the server fixes it; a run
+    # that waits keeps the duration it was accepted with.
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(StartServerRun("digest"))
+    conversation.settings = Settings(turn_max_seconds=300)
+
+    for turn in ("i1", "i3"):
+        plan = conversation.do(Finish(turn))
+
+        info = _payload(plan, 1)["metadata"]["chat-kit"]
+        assert info["maxSeconds"] == 600, info
+        assert plan.state.run is not None
+        assert plan.state.run.deadline_ms == conversation.now + 600_000
+
+
+def test_no_turn_is_given_more_than_the_longest_duration() -> None:
+    conversation = _conversation(Settings(turn_max_seconds=60, turn_default_seconds=60))
+
+    with pytest.raises(ValueError, match="turn_max_seconds"):
+        conversation.do(_text("k1", seconds=61))
+    with pytest.raises(ValueError, match="turn_max_seconds"):
+        conversation.do(StartServerRun("digest", max_seconds=61))
+    assert conversation.do(_text("k1", seconds=60)).result == Accepted("i1", "running")
+
+
+def test_a_turn_may_run_shorter_than_its_request_names_but_never_longer() -> None:
+    # §7.3: the app may shorten the duration a request names, never lengthen it.
+    conversation = _conversation()
+    longer = replace(_text("k1", seconds=301), requested_seconds=300)
+
+    with pytest.raises(ValueError, match="longer than the request"):
+        conversation.do(longer)
+    shorter = replace(_text("k1", seconds=120), requested_seconds=300)
+    assert conversation.do(shorter).result == Accepted("i1", "running")
+    same = replace(_text("k2", seconds=300), requested_seconds=300)
+    assert conversation.do(same).result == Accepted("i3", "queued")
 
 
 @pytest.mark.parametrize("cmd", [Emit("i1", (MessageStart(),)), Renew("i1")])
@@ -533,7 +626,11 @@ def test_a_finished_run_starts_the_next_and_stops_nothing() -> None:
     assert plan.result == Done()
     assert (plan.dispatch, plan.stop) == ("i3", None)
     assert plan.state.run == OpenRun(
-        "i3", "text", conversation.now, conversation.now + _TTL
+        "i3",
+        "text",
+        conversation.now,
+        conversation.now + _RUN_MS,
+        conversation.now + _TTL,
     )
     assert [(row.turn_id, row.status) for row in plan.turns] == [
         ("i1", "succeeded"),
@@ -685,6 +782,28 @@ def test_an_archive_of_an_idle_conversation_has_no_handler() -> None:
     assert conversation.do(Cancel("i1")).result == Cancelled("succeeded")
 
 
+# §2.7: the default duration is the one set, or follows a lowered ceiling.
+_DEFAULTS = [
+    pytest.param(Settings(turn_default_seconds=900), 900, id="set"),
+    pytest.param(Settings(turn_max_seconds=300), 300, id="lowered-ceiling"),
+]
+
+
+@pytest.mark.parametrize(("settings", "seconds"), _DEFAULTS)
+def test_an_idle_archive_run_has_the_default_duration(
+    settings: Settings, seconds: int
+) -> None:
+    # §4.1: every RunInfo carries a duration, the archive run's included.
+    conversation = _conversation(settings)
+
+    plan = conversation.do(Archive())
+
+    assert _payload(plan, 0)["metadata"]["chat-kit"] == {
+        "source": "server",
+        "maxSeconds": seconds,
+    }
+
+
 def test_a_second_archive_writes_nothing() -> None:
     conversation = _running()
     conversation.do(Archive())
@@ -708,7 +827,9 @@ def test_a_server_run_starts_at_once_or_waits_without_a_record() -> None:
     assert started.result == Accepted("i1", "running")
     assert _wrote(conversation, started) == ["RUN_STARTED i1"]
     assert (started.dispatch, started.last_active_at) == ("i1", None)
-    assert started.state.run == OpenRun("i1", "server", EPOCH + 100, EPOCH + 100 + _TTL)
+    assert started.state.run == OpenRun(
+        "i1", "server", EPOCH + 100, EPOCH + 100 + _RUN_MS, EPOCH + 100 + _TTL
+    )
     assert (conversation.turns["i1"].job, conversation.turns["i1"].args) == (
         "digest",
         {"day": 1},
@@ -717,6 +838,20 @@ def test_a_server_run_starts_at_once_or_waits_without_a_record() -> None:
     assert (held.append, held.dispatch) == ((), None)
     assert held.state.queue == (QueueEntry("i2", "server"),)
     assert held.state.last_seq == 1
+
+
+@pytest.mark.parametrize(("settings", "seconds"), _DEFAULTS)
+def test_a_server_run_has_the_duration_the_app_names_or_the_default(
+    settings: Settings, seconds: int
+) -> None:
+    conversation = _conversation(settings)
+
+    named = conversation.do(StartServerRun("digest", max_seconds=seconds - 1))
+    conversation.do(StartServerRun("digest"))
+    default = conversation.do(Finish("i1"))
+
+    assert _payload(named, 0)["metadata"]["chat-kit"]["maxSeconds"] == seconds - 1
+    assert _payload(default, 1)["metadata"]["chat-kit"]["maxSeconds"] == seconds
 
 
 def test_a_server_run_beyond_the_bound_is_refused() -> None:
@@ -988,7 +1123,7 @@ def test_the_largest_card_can_still_be_answered() -> None:
     conversation = _running()
     conversation.do(_padded_card(_card_room()))
     conversation.do(Finish("i1"))
-    info = CardSource(client_turn_id="k2", card_id="i3", action="aaaa")
+    info = CardSource(max_seconds=600, client_turn_id="k2", card_id="i3", action="aaaa")
     # A control character with no short escape takes the most bytes in
     # compact JSON: six (§2.5).
     summary = chr(1) * 500

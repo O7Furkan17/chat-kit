@@ -22,7 +22,7 @@ const conversation = {
   lastActiveAt: 1,
 };
 
-// The §13 example: every limit at its default, the per-caller limits off.
+// The §13 example: every limit at its default, the optional limits off.
 const limits = {
   bodyMaxBytes: 65_536,
   textMaxChars: 4000,
@@ -31,7 +31,8 @@ const limits = {
   queuedTurnsMax: 5,
   eventsPageMax: 500,
   conversationsPageMax: 100,
-  turnMaxSeconds: 600,
+  turnMaxSeconds: 7200,
+  turnDefaultSeconds: 600,
   streamMaxSeconds: 300,
 };
 
@@ -754,16 +755,21 @@ describe('/health', () => {
       );
       expect(await read(rest), key).toBeUndefined();
     }
-    // The per-caller limits are optional: an unusable one is read as absent.
+    // The limits that are off by default are optional: an unusable one is
+    // read as absent.
     expect(
       await read({
         ...limits,
         streamsMaxPerCaller: 20,
         activeTurnsMaxPerCaller: 0,
         conversationsCreatePerMinute: 'ten',
+        turnRequestMaxSeconds: 0,
         futureLimit: 7,
       }),
     ).toStrictEqual({ ...limits, streamsMaxPerCaller: 20, futureLimit: 7 });
+    expect(await read({ ...limits, turnRequestMaxSeconds: 900 })).toStrictEqual(
+      { ...limits, turnRequestMaxSeconds: 900 },
+    );
   });
 });
 

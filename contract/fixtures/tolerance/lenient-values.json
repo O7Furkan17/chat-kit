@@ -13,6 +13,7 @@
             "chat-kit": {
               "source": "text",
               "clientTurnId": "k1",
+              "maxSeconds": 600,
               "future": 1
             },
             "acme": {

@@ -55,7 +55,7 @@ from chat_kit.contract.runs import (
     ServerSource,
     TextSource,
 )
-from chat_kit.contract.wire import CONTRACT_VERSION
+from chat_kit.contract.wire import CONTRACT_VERSION, TurnSeconds
 
 HTTP_SUFFIX: Final = ".json"
 """The file suffix of an HTTP fixture."""
@@ -90,7 +90,7 @@ class Settings(_Format):
     """The server settings a fixture changes.
 
     Attributes:
-        limits: Lowered limits or per-caller limits turned on, keyed as
+        limits: Changed limits or per-caller limits turned on, keyed as
             `/health` publishes them (CONTRACT.md §2.7).
         lease_ttl_ms: The lease TTL (§5.3 rule 11), which is not published.
         cors: The CORS allowlist.
@@ -110,11 +110,15 @@ class Intent(_Format):
             `"*"` for every scope.
         needs_capability: True when only a listed capability makes it visible
             (CONTRACT.md §2.9 rule 5); `scopes` is then not used.
+        max_seconds: The duration the app gives the intent's turns
+            (CONTRACT.md §2.7): it is the duration when the request names
+            none, and it shortens a longer one the request names.
     """
 
     name: str
     scopes: list[str] | Literal["*"]
     needs_capability: bool
+    max_seconds: TurnSeconds | None = None
 
 
 class CardKind(_Format):
@@ -366,9 +370,13 @@ _LIMITS: Final[dict[str, Json]] = {
     "queuedTurnsMax": 5,
     "eventsPageMax": 500,
     "conversationsPageMax": 100,
-    "turnMaxSeconds": 600,
+    "turnMaxSeconds": 7200,
+    "turnDefaultSeconds": 600,
     "streamMaxSeconds": 300,
 }
+
+# The duration of a turn when no one names one (`turnDefaultSeconds`).
+_SECONDS: Final = 600
 
 _SAVE: Final = [
     CardAction(id="no", label="Not now", role="dismiss"),
@@ -429,17 +437,29 @@ def _user(message_id: str, text: str) -> list[ChatEvent]:
 
 
 def _text(
-    conv: str, turn: str, client_turn_id: str, message_id: str, text: str
+    conv: str,
+    turn: str,
+    client_turn_id: str,
+    message_id: str,
+    text: str,
+    *,
+    seconds: int = _SECONDS,
 ) -> list[ChatEvent]:
     # The acceptance append of a text turn while no run is open (§5.2).
-    return [
-        _started(conv, turn, TextSource(client_turn_id=client_turn_id)),
-        *_user(message_id, text),
-    ]
+    info = TextSource(client_turn_id=client_turn_id, max_seconds=seconds)
+    return [_started(conv, turn, info), *_user(message_id, text)]
 
 
-def _intent(client_turn_id: str, intent: str, label: str | None = None) -> IntentSource:
-    return IntentSource(client_turn_id=client_turn_id, intent=intent, label=label)
+def _intent(
+    client_turn_id: str,
+    intent: str,
+    label: str | None = None,
+    *,
+    seconds: int = _SECONDS,
+) -> IntentSource:
+    return IntentSource(
+        client_turn_id=client_turn_id, intent=intent, label=label, max_seconds=seconds
+    )
 
 
 def _queued(turn: str, info: RunInfo, text: str | None = None) -> Custom:
@@ -1009,7 +1029,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
             request,
             _ok(status, _accepted(turn, "queued", created=True)),
             f.records(
-                "c1", _queued(turn, TextSource(client_turn_id=client_turn_id), text)
+                "c1",
+                _queued(
+                    turn,
+                    TextSource(max_seconds=_SECONDS, client_turn_id=client_turn_id),
+                    text,
+                ),
             ),
         )
     spelled = (
@@ -1025,7 +1050,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post(turns, _Text(spelled)),
         _ok(202, _accepted("t4", "queued", created=True)),
-        f.records("c1", _queued("t4", TextSource(client_turn_id="k7"), "Spelled.")),
+        f.records(
+            "c1",
+            _queued(
+                "t4", TextSource(max_seconds=_SECONDS, client_turn_id="k7"), "Spelled."
+            ),
+        ),
     )
     # A line feed counts as its short escape, two bytes, not as six.
     f.mint("t5")
@@ -1033,7 +1063,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post(turns, newline),
         _ok(202, _accepted("t5", "queued", created=True)),
-        f.records("c1", _queued("t5", TextSource(client_turn_id="k8"), "Newline.")),
+        f.records(
+            "c1",
+            _queued(
+                "t5", TextSource(max_seconds=_SECONDS, client_turn_id="k8"), "Newline."
+            ),
+        ),
     )
     newline = _pretty_turn("k9", "Newline.", _note("\n", 16372))
     f.exchange(_post(turns, newline), _err(422, "invalid_request"))
@@ -1051,7 +1086,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
             appended = f.records("c2", *_text("c2", turn, client_turn_id, "u2", text))
         else:
             f.mint(turn)
-            info = TextSource(client_turn_id=client_turn_id)
+            info = TextSource(max_seconds=_SECONDS, client_turn_id=client_turn_id)
             appended = f.records("c2", _queued(turn, info, text))
         f.exchange(
             _post(turns, body, content_type=content_type),
@@ -1280,7 +1315,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
         _post("/conversations/c1/turns", second),
         _ok(202, _accepted("t2", "queued", created=True)),
         f.records(
-            "c1", _queued("t2", TextSource(client_turn_id="k2"), "Second question.")
+            "c1",
+            _queued(
+                "t2",
+                TextSource(max_seconds=_SECONDS, client_turn_id="k2"),
+                "Second question.",
+            ),
         ),
     )
     show(5, _T + 200)
@@ -1431,7 +1471,12 @@ def _(logs: ValidLog) -> dict[str, Json]:
             {"clientTurnId": "k3", "text": "Fine.", "pageContext": {"k": "abcdefgh"}},
         ),
         _ok(202, _accepted("t2", "queued", created=True)),
-        f.records("c2", _queued("t2", TextSource(client_turn_id="k3"), "Fine.")),
+        f.records(
+            "c2",
+            _queued(
+                "t2", TextSource(max_seconds=_SECONDS, client_turn_id="k3"), "Fine."
+            ),
+        ),
     )
     f.exchange(
         _post(
@@ -1540,7 +1585,10 @@ def _(logs: ValidLog) -> dict[str, Json]:
             events: list[ChatEvent] = [_queued(turn, info)]
         elif n == 6:
             info = CardSource(
-                client_turn_id=client_turn_id, card_id="card1", action="yes"
+                max_seconds=_SECONDS,
+                client_turn_id=client_turn_id,
+                card_id="card1",
+                action="yes",
             )
             request = _post(
                 "/conversations/c1/cards/card1/answer",
@@ -1549,7 +1597,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
             events = [_queued(turn, info), _card("card1", _save_answered())]
         else:
             text = f"Also {n}."
-            info = TextSource(client_turn_id=client_turn_id)
+            info = TextSource(max_seconds=_SECONDS, client_turn_id=client_turn_id)
             request = _post(turns, {"clientTurnId": client_turn_id, "text": text})
             events = [_queued(turn, info, text)]
         f.exchange(
@@ -1753,13 +1801,23 @@ def _(logs: ValidLog) -> dict[str, Json]:
         (_T + 200, [_finished("c3", "t1")]),
         (
             _T + 300,
-            [_started("c3", "s1", ServerSource()), _archived(), _finished("c3", "s1")],
+            [
+                _started("c3", "s1", ServerSource(max_seconds=_SECONDS)),
+                _archived(),
+                _finished("c3", "s1"),
+            ],
         ),
     ]
     f.seed("c3", "help-panel", _T, idle_archive, archived=True)
     server_running = [
         (_T + 100, _text("c4", "t1", "k1", "u1", "Any news?")),
-        (_T + 200, [_finished("c4", "t1"), _started("c4", "s1", ServerSource())]),
+        (
+            _T + 200,
+            [
+                _finished("c4", "t1"),
+                _started("c4", "s1", ServerSource(max_seconds=_SECONDS)),
+            ],
+        ),
     ]
     f.seed("c4", "help-panel", _T, server_running)
     f.handler("idle")
@@ -1785,10 +1843,19 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post(turns, {"clientTurnId": "k2", "text": "Then this."}),
         _ok(202, _accepted("t2", "queued", created=True)),
-        f.records("c2", _queued("t2", TextSource(client_turn_id="k2"), "Then this.")),
+        f.records(
+            "c2",
+            _queued(
+                "t2",
+                TextSource(max_seconds=_SECONDS, client_turn_id="k2"),
+                "Then this.",
+            ),
+        ),
     )
     f.mint("t3")
-    answer = CardSource(client_turn_id="k3", card_id="card1", action="yes")
+    answer = CardSource(
+        max_seconds=_SECONDS, client_turn_id="k3", card_id="card1", action="yes"
+    )
     f.exchange(
         _post(
             "/conversations/c2/cards/card1/answer",
@@ -1846,7 +1913,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
         app={"cardKinds": [_SAVE_KIND]},
         clock=_T + 60_000,
     )
-    text2 = TextSource(client_turn_id="k2")
+    text2 = TextSource(max_seconds=_SECONDS, client_turn_id="k2")
     refresh = _intent("k3", "refresh_context")
     f.seed("c1", "help-panel", _T, _open_run("c1"))
     f.seed(
@@ -1863,12 +1930,16 @@ def _(logs: ValidLog) -> dict[str, Json]:
         _T,
         _open_run("c3", [_queued("t2", text2, "Skip the fixes.")]),
     )
-    answer = CardSource(client_turn_id="k2", card_id="card1", action="yes")
+    answer = CardSource(
+        max_seconds=_SECONDS, client_turn_id="k2", card_id="card1", action="yes"
+    )
     card_seed = [
         (
             _T + 10,
             [
-                _started("c4", "t0", TextSource(client_turn_id="k0")),
+                _started(
+                    "c4", "t0", TextSource(max_seconds=_SECONDS, client_turn_id="k0")
+                ),
                 *_user("u0", "Hi."),
             ],
         ),
@@ -1887,7 +1958,9 @@ def _(logs: ValidLog) -> dict[str, Json]:
         (
             _T + 10,
             [
-                _started("c7", "t0", TextSource(client_turn_id="k0")),
+                _started(
+                    "c7", "t0", TextSource(max_seconds=_SECONDS, client_turn_id="k0")
+                ),
                 *_user("u0", "Hi."),
             ],
         ),
@@ -1962,7 +2035,9 @@ def _(logs: ValidLog) -> dict[str, Json]:
             _end("a1"),
             _error(*_LOST),
             _started("c6", "t2", _intent("k2", "refresh_context")),
-            _queued("t8", TextSource(client_turn_id="k8"), "Sixth."),
+            _queued(
+                "t8", TextSource(max_seconds=_SECONDS, client_turn_id="k8"), "Sixth."
+            ),
         ),
     )
     f.exchange(
@@ -2000,15 +2075,15 @@ def _(logs: ValidLog) -> dict[str, Json]:
 def _(logs: ValidLog) -> dict[str, Json]:
     f = _Builder(
         logs,
-        "With a 200 ms lease and turnMaxSeconds 1: a lease expires at its expiry "
-        "(at or past), a deadline passes only after it, and recovery names the "
-        "first cause, so a dead worker gets turn_lost even long after the "
-        "deadline, and a live one that never ends gets turn_timeout, in one "
-        "append with the queued turn's start. A replay that arrives while "
-        "recovery is due writes nothing of its own: recovery is written first, "
-        "and the replay reads the status after it.",
+        "With a 200 ms lease and turns of 1 s (turnDefaultSeconds 1): a lease "
+        "expires at its expiry (at or past), a deadline passes only after it, "
+        "and recovery names the first cause, so a dead worker gets turn_lost "
+        "even long after the deadline, and a live one that never ends gets "
+        "turn_timeout, in one append with the queued turn's start. A replay "
+        "that arrives while recovery is due writes nothing of its own: recovery"
+        " is written first, and the replay reads the status after it.",
         ["§5.3 rule 11", "§2.4", "§7.4", "§9.3"],
-        settings={"limits": {"turnMaxSeconds": 1}, "leaseTtlMs": 200},
+        settings={"limits": {"turnDefaultSeconds": 1}, "leaseTtlMs": 200},
     )
     for conv in ("c1", "c2", "c3", "c4"):
         f.seed(conv, "help-panel", _T)
@@ -2025,7 +2100,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post("/conversations/c1/turns", {"clientTurnId": "k1", "text": "One."}),
         _ok(202, _accepted("t1", "running", created=True)),
-        f.records("c1", *_text("c1", "t1", "k1", "u1", "One.")),
+        f.records("c1", *_text("c1", "t1", "k1", "u1", "One.", seconds=1)),
     )
     f.at(_T + 299)
     f.exchange(*events("c1", 4, [], 4))
@@ -2038,7 +2113,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post("/conversations/c2/turns", {"clientTurnId": "k1", "text": "Two."}),
         _ok(202, _accepted("t2", "running", created=True)),
-        f.records("c2", *_text("c2", "t2", "k1", "u2", "Two.")),
+        f.records("c2", *_text("c2", "t2", "k1", "u2", "Two.", seconds=1)),
     )
     f.at(_T + 5400)
     lost = f.records("c2", _error(*_LOST))
@@ -2050,13 +2125,16 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post("/conversations/c3/turns", {"clientTurnId": "k1", "text": "Three."}),
         _ok(202, _accepted("t3", "running", created=True)),
-        f.records("c3", *_text("c3", "t3", "k1", "u3", "Three.")),
+        f.records("c3", *_text("c3", "t3", "k1", "u3", "Three.", seconds=1)),
     )
     f.mint("t4")
     f.exchange(
         _post("/conversations/c3/turns", {"clientTurnId": "k2", "text": "Four."}),
         _ok(202, _accepted("t4", "queued", created=True)),
-        f.records("c3", _queued("t4", TextSource(client_turn_id="k2"), "Four.")),
+        f.records(
+            "c3",
+            _queued("t4", TextSource(max_seconds=1, client_turn_id="k2"), "Four."),
+        ),
     )
     for step in range(1, 11):
         f.at(_T + 5500 + 100 * step)
@@ -2064,7 +2142,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.at(_T + 6501)
     f.mint("u4")
     timeout = f.records(
-        "c3", _error(*_TIMEOUT), *_text("c3", "t4", "k2", "u4", "Four.")
+        "c3", _error(*_TIMEOUT), *_text("c3", "t4", "k2", "u4", "Four.", seconds=1)
     )
     f.exchange(*events("c3", 5, timeout, 10), timeout)
 
@@ -2076,20 +2154,25 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post("/conversations/c4/turns", five),
         _ok(202, _accepted("t5", "running", created=True)),
-        f.records("c4", *_text("c4", "t5", "k1", "u5", "Five.")),
+        f.records("c4", *_text("c4", "t5", "k1", "u5", "Five.", seconds=1)),
     )
     f.mint("t6")
     f.exchange(
         _post("/conversations/c4/turns", six),
         _ok(202, _accepted("t6", "queued", created=True)),
-        f.records("c4", _queued("t6", TextSource(client_turn_id="k2"), "Six.")),
+        f.records(
+            "c4",
+            _queued("t6", TextSource(max_seconds=1, client_turn_id="k2"), "Six."),
+        ),
     )
     f.at(_T + 6800)
     f.mint("u6")
     f.exchange(
         _post("/conversations/c4/turns", six),
         _ok(200, _accepted("t6", "running", created=False)),
-        f.records("c4", _error(*_LOST), *_text("c4", "t6", "k2", "u6", "Six.")),
+        f.records(
+            "c4", _error(*_LOST), *_text("c4", "t6", "k2", "u6", "Six.", seconds=1)
+        ),
     )
     f.exchange(
         _post("/conversations/c4/turns", five),
@@ -2123,7 +2206,10 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.seed("c2", "help-panel", _T)
     f.mint("s1")
     archive = f.records(
-        "c2", _started("c2", "s1", ServerSource()), _archived(), _finished("c2", "s1")
+        "c2",
+        _started("c2", "s1", ServerSource(max_seconds=_SECONDS)),
+        _archived(),
+        _finished("c2", "s1"),
     )
     f.exchange(
         _post("/conversations/c2/archive", {}),
@@ -2248,7 +2334,10 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.exchange(
         _post(turns, {"clientTurnId": "k2", "text": "Hi"}),
         _ok(202, _accepted("t3", "queued", created=True)),
-        f.records("c1", _queued("t3", TextSource(client_turn_id="k2"), "Hi")),
+        f.records(
+            "c1",
+            _queued("t3", TextSource(max_seconds=_SECONDS, client_turn_id="k2"), "Hi"),
+        ),
     )
     f.exchange(
         _post(turns, {"clientTurnId": "k2", "text": "Hi "}),
@@ -2307,3 +2396,275 @@ def describe_http(logs: ValidLog) -> list[tuple[str, str]]:
         Pairs of fixture name and description, in registration order.
     """
     return [(name, build(logs)["description"]) for name, build in HTTP.items()]
+
+
+# Run durations ---------------------------------------------------------------
+
+
+def _say(client_turn_id: str, seconds: int = _SECONDS) -> TextSource:
+    return TextSource(client_turn_id=client_turn_id, max_seconds=seconds)
+
+
+@_http("turn-duration-off")
+def _(logs: ValidLog) -> dict[str, Json]:
+    f = _Builder(
+        logs,
+        "With the default settings a request may not name a duration: a body "
+        "with maxSeconds, on any of the three turn routes, answers 422 "
+        "invalid_request and writes nothing, and /health has no "
+        "turnRequestMaxSeconds. A turn runs with "
+        "turnDefaultSeconds, or with the duration the app gives its intent, and "
+        "its RUN_STARTED carries it.",
+        ["§2.7", "§4.1", "§7.3", "§7.8"],
+        app={
+            "intents": [
+                {"name": "ping", "scopes": "*", "needsCapability": False},
+                {
+                    "name": "deep_search",
+                    "scopes": "*",
+                    "needsCapability": False,
+                    "maxSeconds": 3600,
+                },
+            ],
+            "cardKinds": [_SAVE_KIND],
+        },
+        clock=_T + 1000,
+    )
+    f.seed("c1", "help-panel", _T)
+    f.seed("c2", "help-panel", _T, _card_turn_seed("c2"))
+    f.handler("finish")
+    f.exchange(_get("/health", token=None), _ok(200, _health()))
+    turns = "/conversations/c1/turns"
+    intents = "/conversations/c1/intents"
+    for body in (
+        {"clientTurnId": "k1", "text": "Hi", "maxSeconds": 60},
+        {"clientTurnId": "k1", "intent": "ping", "maxSeconds": 600},
+    ):
+        path = turns if "text" in body else intents
+        f.exchange(_post(path, body), _err(422, "invalid_request"))
+    f.exchange(
+        _post(
+            "/conversations/c2/cards/card1/answer",
+            {"clientTurnId": "k1", "action": "yes", "maxSeconds": 60},
+        ),
+        _err(422, "invalid_request"),
+    )
+    f.at(f.now + 100)
+    f.mint("t1", "u1")
+    f.exchange(
+        _post(turns, {"clientTurnId": "k1", "text": "Hi"}),
+        _ok(202, _accepted("t1", "running", created=True)),
+        f.records("c1", *_text("c1", "t1", "k1", "u1", "Hi")),
+        f.records("c1", _finished("c1", "t1")),
+    )
+    for client_turn_id, intent, seconds, turn in (
+        ("k2", "ping", _SECONDS, "t2"),
+        ("k3", "deep_search", 3600, "t3"),
+    ):
+        f.at(f.now + 100)
+        f.mint(turn)
+        f.exchange(
+            _post(intents, {"clientTurnId": client_turn_id, "intent": intent}),
+            _ok(202, _accepted(turn, "running", created=True)),
+            f.records(
+                "c1",
+                _started("c1", turn, _intent(client_turn_id, intent, seconds=seconds)),
+            ),
+            f.records("c1", _finished("c1", turn)),
+        )
+    return f.build()
+
+
+@_http("turn-duration-lowered")
+def _(logs: ValidLog) -> dict[str, Json]:
+    f = _Builder(
+        logs,
+        "A server that lowers only turnMaxSeconds, to 300, lowers the default "
+        "duration with it: /health publishes turnDefaultSeconds 300, and a "
+        "turn whose request and app name no duration runs with 300.",
+        ["§2.7"],
+        settings={"limits": {"turnMaxSeconds": 300}},
+        clock=_T + 1000,
+    )
+    f.seed("c1", "help-panel", _T)
+    f.exchange(
+        _get("/health", token=None),
+        _ok(200, _health(turnMaxSeconds=300, turnDefaultSeconds=300)),
+    )
+    f.handler("finish")
+    f.mint("t1", "u1")
+    f.exchange(
+        _post("/conversations/c1/turns", {"clientTurnId": "k1", "text": "Hi"}),
+        _ok(202, _accepted("t1", "running", created=True)),
+        f.records("c1", *_text("c1", "t1", "k1", "u1", "Hi", seconds=300)),
+        f.records("c1", _finished("c1", "t1")),
+    )
+    return f.build()
+
+
+@_http("turn-duration")
+def _(logs: ValidLog) -> dict[str, Json]:
+    f = _Builder(
+        logs,
+        "With turnMaxSeconds 86400, turnDefaultSeconds 300 and "
+        "turnRequestMaxSeconds 900, /health publishes all three and a request "
+        "on any turn route may name a duration from 1 to 900; 0 or 901 answers "
+        "422 invalid_request and writes nothing. The app may shorten a named "
+        "duration, never lengthen it. A queued turn's turn_queued carries the "
+        "duration it will run with, and the archive run of an idle conversation "
+        "has turnDefaultSeconds. maxSeconds is a meaning field, compared as "
+        "the request named it: a replay that names the same duration is a "
+        "replay even when the app shortened it, and one that names another "
+        "duration, the one the turn ran with included, or names one where the "
+        "first named none or the reverse, answers 409 idempotency_conflict.",
+        ["§2.7", "§4.1", "§5.4 rule 13", "§7.3", "§7.4", "§7.8"],
+        settings={
+            "limits": {
+                "turnMaxSeconds": 86_400,
+                "turnDefaultSeconds": 300,
+                "turnRequestMaxSeconds": 900,
+            }
+        },
+        app={
+            "intents": [
+                {
+                    "name": "quick_check",
+                    "scopes": "*",
+                    "needsCapability": False,
+                    "maxSeconds": 120,
+                },
+            ],
+            "cardKinds": [_SAVE_KIND],
+        },
+        clock=_T + 1000,
+    )
+    f.seed("c1", "help-panel", _T)
+    f.seed("c2", "help-panel", _T)
+    f.seed("c3", "help-panel", _T, _card_turn_seed("c3"))
+    f.seed("c4", "help-panel", _T)
+    f.exchange(
+        _get("/health", token=None),
+        _ok(
+            200,
+            _health(
+                turnMaxSeconds=86_400,
+                turnDefaultSeconds=300,
+                turnRequestMaxSeconds=900,
+            ),
+        ),
+    )
+    f.handler("finish")
+    turns = "/conversations/c1/turns"
+    intents = "/conversations/c1/intents"
+    answer_path = "/conversations/c3/cards/card1/answer"
+    for seconds in (0, 901):
+        for path, body in (
+            (turns, {"clientTurnId": "k1", "text": "Hi"}),
+            (intents, {"clientTurnId": "k1", "intent": "quick_check"}),
+            (answer_path, {"clientTurnId": "k1", "action": "yes"}),
+        ):
+            f.exchange(
+                _post(path, {**body, "maxSeconds": seconds}),
+                _err(422, "invalid_request"),
+            )
+    f.at(f.now + 100)
+    f.mint("t1", "u1")
+    f.exchange(
+        _post(turns, {"clientTurnId": "k1", "text": "Hi", "maxSeconds": 900}),
+        _ok(202, _accepted("t1", "running", created=True)),
+        f.records("c1", *_text("c1", "t1", "k1", "u1", "Hi", seconds=900)),
+        f.records("c1", _finished("c1", "t1")),
+    )
+    for client_turn_id, asked, seconds, turn in (
+        ("k2", 300, 120, "t2"),
+        ("k3", 1, 1, "t3"),
+    ):
+        f.at(f.now + 100)
+        f.mint(turn)
+        body = {"clientTurnId": client_turn_id, "intent": "quick_check"}
+        f.exchange(
+            _post(intents, {**body, "maxSeconds": asked}),
+            _ok(202, _accepted(turn, "running", created=True)),
+            f.records(
+                "c1",
+                _started(
+                    "c1",
+                    turn,
+                    _intent(client_turn_id, "quick_check", seconds=seconds),
+                ),
+            ),
+            f.records("c1", _finished("c1", turn)),
+        )
+    replay = {"clientTurnId": "k2", "intent": "quick_check", "maxSeconds": 300}
+    f.exchange(
+        _post(intents, replay),
+        _ok(200, _accepted("t2", "succeeded", created=False)),
+    )
+    f.exchange(
+        _post(intents, {**replay, "maxSeconds": 120}),
+        _err(409, "idempotency_conflict"),
+    )
+    f.at(f.now + 100)
+    f.mint("t4")
+    answer = CardSource(
+        max_seconds=45, client_turn_id="k1", card_id="card1", action="yes"
+    )
+    f.exchange(
+        _post(answer_path, {"clientTurnId": "k1", "action": "yes", "maxSeconds": 45}),
+        _ok(202, _accepted("t4", "running", created=True)),
+        f.records("c3", _started("c3", "t4", answer), _card("card1", _save_answered())),
+        f.records("c3", _finished("c3", "t4")),
+    )
+    f.at(f.now + 100)
+    f.mint("s1")
+    f.exchange(
+        _post("/conversations/c4/archive", {}),
+        _ok(
+            200,
+            _conversation(
+                "c4",
+                "help-panel",
+                last_seq=3,
+                archived=True,
+                created_at=_T,
+                last_active_at=_T,
+            ),
+        ),
+        f.records(
+            "c4",
+            _started("c4", "s1", ServerSource(max_seconds=300)),
+            _archived(),
+            _finished("c4", "s1"),
+        ),
+    )
+    f.handler("idle")
+    turns = "/conversations/c2/turns"
+    f.at(f.now + 100)
+    f.mint("t5", "u5")
+    f.exchange(
+        _post(turns, {"clientTurnId": "k1", "text": "First."}),
+        _ok(202, _accepted("t5", "running", created=True)),
+        f.records("c2", *_text("c2", "t5", "k1", "u5", "First.", seconds=300)),
+    )
+    f.at(f.now + 100)
+    f.mint("t6")
+    queued = {"clientTurnId": "k2", "text": "Second.", "maxSeconds": 30}
+    f.exchange(
+        _post(turns, queued),
+        _ok(202, _accepted("t6", "queued", created=True)),
+        f.records("c2", _queued("t6", _say("k2", 30), "Second.")),
+    )
+    f.exchange(_post(turns, queued), _ok(200, _accepted("t6", "queued", created=False)))
+    for other in (
+        {**queued, "maxSeconds": 31},
+        {"clientTurnId": "k2", "text": "Second."},
+    ):
+        f.exchange(_post(turns, other), _err(409, "idempotency_conflict"))
+    for seconds in (300, 600):
+        f.exchange(
+            _post(
+                turns, {"clientTurnId": "k1", "text": "First.", "maxSeconds": seconds}
+            ),
+            _err(409, "idempotency_conflict"),
+        )
+    return f.build()

@@ -1,0 +1,10 @@
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":5}}}}
+{"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
+{"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Is the status page up?"}}
+{"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
+{"seq":5,"event":{"type":"RUN_ERROR","timestamp":1764000005200,"code":"turn_timeout","message":"This took too long. Please try again.","metadata":{"chat-kit":{"retryable":true}}}}
+{"seq":6,"event":{"type":"RUN_STARTED","timestamp":1764000005300,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"intent","clientTurnId":"k2","intent":"deep_search","label":"Search in depth","maxSeconds":7200}}}}
+{"seq":7,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764003605400,"messageId":"a1","role":"assistant"}}
+{"seq":8,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764003605500,"messageId":"a1","delta":"I found three reports on the outage."}}
+{"seq":9,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764003605600,"messageId":"a1"}}
+{"seq":10,"event":{"type":"RUN_FINISHED","timestamp":1764003605700,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}

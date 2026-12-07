@@ -16,9 +16,10 @@ DEFAULTS = {
     "queued_turns_max": 5,
     "events_page_max": 500,
     "conversations_page_max": 100,
-    "turn_max_seconds": 600,
     "stream_max_seconds": 300,
 }
+# §2.7: the run durations may also be raised, up to 86 400 seconds.
+DURATIONS = {"turn_max_seconds": 7_200, "turn_default_seconds": 600}
 PER_CALLER = [
     "active_turns_max_per_caller",
     "conversations_create_per_minute",
@@ -34,13 +35,20 @@ def test_defaults_are_the_contract_defaults() -> None:
     settings = Settings()
 
     assert {name: getattr(settings, name) for name in DEFAULTS} == DEFAULTS
+    limits = settings.limits()
+    published = {name: getattr(limits, name) for name in DURATIONS}
+    assert published == DURATIONS
     assert [getattr(settings, name) for name in PER_CALLER] == [None, None, None]
+    # §2.7: requests may not name a duration until the deployer allows it.
+    assert settings.turn_request_max_seconds is None
     # §5.3 rule 11: the lease lasts 30 s by default.
     assert settings.lease_ttl_ms == 30_000
     assert settings.cors is None
 
 
-@pytest.mark.parametrize("name", [*DEFAULTS, *PER_CALLER])
+@pytest.mark.parametrize(
+    "name", [*DEFAULTS, *DURATIONS, "turn_request_max_seconds", *PER_CALLER]
+)
 @pytest.mark.parametrize("value", [0, -1, True, 5.0, "5"])
 def test_a_limit_must_be_a_positive_integer(name: str, value: object) -> None:
     with pytest.raises(ValidationError, match=name):
@@ -49,9 +57,7 @@ def test_a_limit_must_be_a_positive_integer(name: str, value: object) -> None:
 
 @pytest.mark.parametrize("name", DEFAULTS)
 def test_a_limit_may_be_lowered_to_one_but_not_raised(name: str) -> None:
-    # A one-second run needs a lease shorter than the default 30 s.
-    lease = {"lease_ttl_ms": 999} if name == "turn_max_seconds" else {}
-    assert getattr(_settings(**{name: 1}, **lease), name) == 1
+    assert getattr(_settings(**{name: 1}), name) == 1
     assert getattr(_settings(**{name: DEFAULTS[name]}), name) == DEFAULTS[name]
     with pytest.raises(ValidationError, match=name):
         _settings(**{name: DEFAULTS[name] + 1})
@@ -64,14 +70,65 @@ def test_a_per_caller_limit_is_any_safe_positive_integer(name: str) -> None:
         _settings(**{name: MAX_SAFE_INTEGER + 1})
 
 
-def test_the_lease_ttl_stays_below_the_run_duration() -> None:
-    assert _settings(turn_max_seconds=1, lease_ttl_ms=999).lease_ttl_ms == 999
-    with pytest.raises(ValidationError, match="lease_ttl_ms"):
-        _settings(turn_max_seconds=1, lease_ttl_ms=1_000)
-    # A lowered run duration does not lower the default TTL (30 s); the
-    # settings are refused.
-    with pytest.raises(ValidationError, match="lease_ttl_ms"):
-        _settings(turn_max_seconds=30)
+def test_a_run_duration_may_be_set_from_one_second_to_a_day() -> None:
+    longest = _settings(
+        turn_max_seconds=86_400,
+        turn_default_seconds=86_400,
+        turn_request_max_seconds=86_400,
+    )
+    assert longest.turn_default_seconds == 86_400
+    assert longest.turn_request_max_seconds == 86_400
+    shortest = _settings(
+        turn_max_seconds=1, turn_default_seconds=1, turn_request_max_seconds=1
+    )
+    assert (shortest.turn_max_seconds, shortest.turn_request_max_seconds) == (1, 1)
+    with pytest.raises(ValidationError, match="turn_max_seconds"):
+        _settings(turn_max_seconds=86_401)
+    for name in ("turn_default_seconds", "turn_request_max_seconds"):
+        with pytest.raises(ValidationError, match=name):
+            _settings(turn_max_seconds=86_400, **{name: 86_401})
+
+
+def test_no_run_duration_goes_past_the_longest_one() -> None:
+    with pytest.raises(ValidationError, match="turn_default_seconds"):
+        _settings(turn_max_seconds=300, turn_default_seconds=600)
+    with pytest.raises(ValidationError, match="turn_default_seconds"):
+        _settings(turn_default_seconds=7_201)
+    assert _settings(turn_request_max_seconds=7_200).turn_request_max_seconds == 7_200
+    with pytest.raises(ValidationError, match="turn_request_max_seconds"):
+        _settings(turn_request_max_seconds=7_201)
+
+
+@pytest.mark.parametrize(("longest", "default"), [(599, 599), (600, 600), (601, 600)])
+def test_the_default_duration_follows_a_lowered_longest_one(
+    longest: int, default: int
+) -> None:
+    # §2.7: lowering only turnMaxSeconds lowers turnDefaultSeconds with it.
+    made = _settings(turn_max_seconds=longest)
+    copied = dataclasses.replace(Settings(), turn_max_seconds=longest)
+    # A copy of lowered settings follows its own ceiling, down or back up.
+    lowered = Settings(turn_max_seconds=300)
+    recopied = dataclasses.replace(lowered, turn_max_seconds=longest)
+
+    for settings in (made, copied, recopied):
+        assert settings.turn_seconds_default == default
+        assert settings.limits().turn_default_seconds == default
+    lower = dataclasses.replace(lowered, turn_max_seconds=200)
+    assert lower.turn_seconds_default == 200
+    assert lower.limits().turn_default_seconds == 200
+
+
+def test_a_default_duration_that_is_set_is_the_one_in_force() -> None:
+    settings = _settings(turn_max_seconds=300, turn_default_seconds=120)
+
+    assert settings.turn_seconds_default == 120
+    assert settings.limits().turn_default_seconds == 120
+
+
+def test_a_run_may_be_shorter_than_its_lease() -> None:
+    # §5.3 rule 11: the TTL is the same for every run, whatever its duration.
+    settings = _settings(turn_max_seconds=1, turn_default_seconds=1)
+    assert settings.lease_ttl_ms == 30_000
 
 
 @pytest.mark.parametrize("value", [0, -1, True, 1.5])
@@ -172,8 +229,22 @@ def test_limits_publish_what_the_settings_enforce() -> None:
         "streamsMaxPerCaller": 3,
         "eventsPageMax": 500,
         "conversationsPageMax": 100,
-        "turnMaxSeconds": 600,
+        "turnMaxSeconds": 7_200,
+        "turnDefaultSeconds": 600,
         "streamMaxSeconds": 300,
+    }
+    allowing = _settings(turn_max_seconds=3_600, turn_request_max_seconds=900)
+    assert allowing.limits().model_dump(
+        mode="json",
+        include={
+            "turn_max_seconds",
+            "turn_default_seconds",
+            "turn_request_max_seconds",
+        },
+    ) == {
+        "turnMaxSeconds": 3_600,
+        "turnDefaultSeconds": 600,
+        "turnRequestMaxSeconds": 900,
     }
 
 
@@ -212,8 +283,8 @@ def test_a_changed_copy_is_checked_like_a_new_object() -> None:
     assert dataclasses.replace(settings, text_max_chars=10).text_max_chars == 10
     with pytest.raises(ValidationError, match="body_max_bytes"):
         dataclasses.replace(settings, body_max_bytes=65_537)
-    with pytest.raises(ValidationError, match="lease_ttl_ms"):
-        dataclasses.replace(settings, turn_max_seconds=30)
+    with pytest.raises(ValidationError, match="turn_default_seconds"):
+        dataclasses.replace(Settings(turn_default_seconds=600), turn_max_seconds=30)
     with pytest.raises(ValidationError, match="origin"):
         dataclasses.replace(cors, origins=frozenset({"null"}))
 

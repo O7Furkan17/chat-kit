@@ -16,6 +16,7 @@ import math
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qsl
@@ -60,7 +61,13 @@ from chat_kit.contract.http_fixtures import (
     Request,
     Response,
 )
-from chat_kit.contract.runs import CardSource, IntentSource, ServerSource, TextSource
+from chat_kit.contract.runs import (
+    CardSource,
+    IntentSource,
+    RunInfo,
+    ServerSource,
+    TextSource,
+)
 from chat_kit.contract.wire import CONTRACT_VERSION, Id
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
@@ -77,9 +84,14 @@ DEFAULT_LIMITS: dict[str, int] = {
     "queuedTurnsMax": 5,
     "eventsPageMax": 500,
     "conversationsPageMax": 100,
-    "turnMaxSeconds": 600,
+    "turnMaxSeconds": 7200,
+    "turnDefaultSeconds": 600,
     "streamMaxSeconds": 300,
 }
+
+# §2.7: the run durations may be set up to 86 400 s, and none above
+# turnMaxSeconds.
+TURN_SECONDS_MAX = 86_400
 
 # CONTRACT.md §9.2, copied by hand: every HTTP error code and its status.
 ERROR_STATUS: dict[str, int] = {
@@ -203,8 +215,14 @@ def _header(headers: dict[str, Any], name: str) -> Any:
 
 
 def _limits(fixture: HttpFixture) -> dict[str, int]:
-    lowered = fixture.settings.limits if fixture.settings else None
-    return {**DEFAULT_LIMITS, **(lowered or {})}
+    lowered = (fixture.settings.limits if fixture.settings else None) or {}
+    limits = {**DEFAULT_LIMITS, **lowered}
+    if "turnDefaultSeconds" not in lowered:
+        # §2.7: the default duration follows a lowered turnMaxSeconds.
+        limits["turnDefaultSeconds"] = min(
+            DEFAULT_LIMITS["turnDefaultSeconds"], limits["turnMaxSeconds"]
+        )
+    return limits
 
 
 # Request bodies, read as CONTRACT.md §2.5 and §7.0 say ------------------------
@@ -346,6 +364,14 @@ def _breaks(raw: bytes, model: type[BaseModel], limits: dict[str, int]) -> str |
             return f"{key} size"
     if "text" in members and len(str(members["text"])) > limits["textMaxChars"]:
         return "text length"
+    # §7.3: a request names a duration only while turnRequestMaxSeconds is on,
+    # and at most that one.
+    if "maxSeconds" in members:
+        allowed = limits.get("turnRequestMaxSeconds")
+        if allowed is None:
+            return "maxSeconds while turnRequestMaxSeconds is off"
+        if members["maxSeconds"] > allowed:
+            return "maxSeconds above turnRequestMaxSeconds"
     return None
 
 
@@ -778,14 +804,9 @@ def _frames(text: str) -> Iterator[EventRecord]:
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
 def test_http_fixture_logs_follow_the_contract(path: Path) -> None:
     fixture = _load(path)
-    limits = _limits(fixture)
     logs = _replay_logs(fixture)
     for log in logs.values():
-        check_stream(
-            log.records,
-            turn_max_ms=limits["turnMaxSeconds"] * 1000,
-            append_starts=log.append_starts,
-        )
+        check_stream(log.records, append_starts=log.append_starts)
         for record in log.records:
             raw = json.loads(record.model_dump_json())
             CONTRACT_RECORD.validate(raw)
@@ -993,17 +1014,69 @@ def _turn_route(request: Request) -> str | None:
 
 def _meaning(request: Request, route: str) -> str:
     # §7.4: the meaning fields as RFC 8785 canonical JSON, an absent args
-    # counting as {}. pageContext is not one of them.
+    # counting as {} and an absent maxSeconds as no duration at all.
+    # pageContext is not one of them.
     sent = _object(_parse(_raw(request)))
     assert sent is not None
+    fields: dict[str, Any] = {}
+    if "maxSeconds" in sent:
+        fields["maxSeconds"] = sent["maxSeconds"]
     if route == "text":
-        return _jcs(sent["text"])
+        return _jcs({**fields, "text": sent["text"]})
     if route == "intent":
-        fields = {"intent": sent["intent"]}
+        fields["intent"] = sent["intent"]
     else:
         card = request.path.split("?", 1)[0].split("/")[4]
-        fields = {"cardId": card, "action": sent["action"]}
+        fields.update(cardId=card, action=sent["action"])
     return _jcs({**fields, "args": sent.get("args", {})})
+
+
+@pytest.mark.parametrize("path", _by_name(HTTP_FILES))
+def test_http_fixture_turns_run_with_the_duration_they_get(path: Path) -> None:
+    # §2.7: a turn runs with the duration its request names, shortened by the
+    # app; with the app's duration when the request names none; otherwise
+    # with turnDefaultSeconds. Its RUN_STARTED or turn_queued carries it.
+    fixture = _load(path)
+    limits = _limits(fixture)
+    app = fixture.app.intents if fixture.app and fixture.app.intents else []
+    chosen = {intent.name: intent.max_seconds for intent in app}
+    longest = limits["turnMaxSeconds"]
+    assert all(seconds is None or seconds <= longest for seconds in chosen.values())
+    for exchange in _exchanges(fixture):
+        events = [record.event for record in _parsed(exchange)]
+        for event, after in pairwise([*events, None]):
+            if not isinstance(event, RunStarted):
+                continue
+            info = event.metadata.chat_kit
+            assert info.max_seconds <= longest, exchange.request.path
+            # §2.7: the archive run of an idle conversation, the one whose
+            # RUN_STARTED conversation_archived follows, has turnDefaultSeconds.
+            archive = isinstance(after, Custom) and after.name == CONVERSATION_ARCHIVED
+            if archive:
+                assert isinstance(info, ServerSource), exchange.request.path
+                assert info.max_seconds == limits["turnDefaultSeconds"]
+        route = _turn_route(exchange.request)
+        accepted = _object(exchange.response.body)
+        if route is None or exchange.response.status != 202 or accepted is None:
+            continue
+        sent = _object(_parse(_raw(exchange.request)))
+        assert sent is not None
+        named = sent.get("maxSeconds")
+        by_app = chosen.get(sent["intent"]) if route == "intent" else None
+        given = [seconds for seconds in (named, by_app) if seconds is not None]
+        expected = min(given) if given else limits["turnDefaultSeconds"]
+        infos: list[RunInfo] = []
+        for record in _parsed(exchange):
+            event = record.event
+            if isinstance(event, RunStarted) and event.run_id == accepted["turnId"]:
+                infos.append(event.metadata.chat_kit)
+            elif isinstance(event, Custom) and event.name == TURN_QUEUED:
+                value = TurnQueuedValue.model_validate_json(json.dumps(event.value))
+                if value.turn_id == accepted["turnId"]:
+                    infos.append(value.info)
+        assert [info.max_seconds for info in infos] == [expected], (
+            f"{exchange.request.path}: {sent}"
+        )
 
 
 def _seeded_keys(log: _Log) -> dict[str, tuple[str, str | None]]:
@@ -1197,6 +1270,11 @@ def _well_formed(segment: str) -> bool:
     return True
 
 
+def _deadline(event: RunStarted) -> int:
+    # §5.3 rule 11: the RUN_STARTED timestamp plus the run's own maxSeconds.
+    return event.timestamp + event.metadata.chat_kit.max_seconds * 1000
+
+
 def _touches(exchange: Exchange) -> bool:
     response = exchange.response
     if 200 <= response.status < 300 or response.error in _LOOKED_UP:
@@ -1254,12 +1332,8 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
     # deadline; an `idle` handler keeps its lease, a `dead` one never renews
     # the lease taken when its RUN_STARTED was written.
     fixture = _load(path)
-    turn_max_ms = _limits(fixture)["turnMaxSeconds"] * 1000
     ttl = fixture.settings.lease_ttl_ms if fixture.settings else None
     if ttl is None:
-        # A server that lowers turnMaxSeconds to 30 s or less also shortens
-        # the TTL, by an amount the fixture has to state.
-        assert turn_max_ms > DEFAULT_LEASE_TTL_MS, "leaseTtlMs is not set"
         ttl = DEFAULT_LEASE_TTL_MS
     # Per conversation, the open run's id, deadline and lease expiry; None
     # when no handler mode was set before it started.
@@ -1270,7 +1344,7 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
             last = record.event.timestamp
             if isinstance(record.event, RunStarted):
                 run = record.event.run_id
-                deadline = record.event.timestamp + turn_max_ms
+                deadline = _deadline(record.event)
             elif isinstance(record.event, RunFinished | RunError):
                 run = None
         if run is not None:
@@ -1303,7 +1377,7 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
                     expiry = None if mode is None else math.inf
                     if mode == "dead":
                         expiry = now + ttl
-                    deadline = event.timestamp + turn_max_ms
+                    deadline = _deadline(event)
                     open_runs[conversation] = (event.run_id, deadline, expiry)
                     continue
                 if not isinstance(event, RunFinished | RunError):
@@ -1691,16 +1765,21 @@ def _run_info(event: Any, turn: str) -> Any:
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
 def test_http_fixture_settings_stay_within_the_contract(path: Path) -> None:
-    # §2.7: a limit may be lowered, never raised, and stays positive. §5.3
-    # rule 11: the lease TTL is always less than turnMaxSeconds.
+    # §2.7: a limit stays positive and is never raised, except the run
+    # durations: turnMaxSeconds up to 86 400 s, and the other two up to it.
     fixture = _load(path)
     settings = fixture.settings
+    limits = _limits(fixture)
+    durations = {"turnMaxSeconds", "turnDefaultSeconds", "turnRequestMaxSeconds"}
     for key, value in ((settings.limits if settings else None) or {}).items():
         assert value > 0, key
-        assert value <= DEFAULT_LIMITS.get(key, value), f"{key} is raised"
+        if key not in durations:
+            assert value <= DEFAULT_LIMITS.get(key, value), f"{key} is raised"
+    assert limits["turnMaxSeconds"] <= TURN_SECONDS_MAX
+    for key in ("turnDefaultSeconds", "turnRequestMaxSeconds"):
+        assert limits.get(key, 1) <= limits["turnMaxSeconds"], key
     if settings is not None and settings.lease_ttl_ms is not None:
-        turn_max_ms = _limits(fixture)["turnMaxSeconds"] * 1000
-        assert 0 < settings.lease_ttl_ms < turn_max_ms
+        assert settings.lease_ttl_ms > 0
 
 
 def test_stream_body_matches_without_retry_and_comments() -> None:

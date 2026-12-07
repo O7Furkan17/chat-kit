@@ -59,7 +59,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k0"
+                "clientTurnId": "k0",
+                "maxSeconds": 600
               }
             }
           }
@@ -174,7 +175,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -247,7 +249,8 @@
                   "turnId": "t2",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k2"
+                    "clientTurnId": "k2",
+                    "maxSeconds": 600
                   },
                   "text": "Also 2."
                 }
@@ -296,7 +299,8 @@
                   "info": {
                     "source": "intent",
                     "clientTurnId": "k3",
-                    "intent": "summarize_page"
+                    "intent": "summarize_page",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -343,7 +347,8 @@
                   "turnId": "t4",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k4"
+                    "clientTurnId": "k4",
+                    "maxSeconds": 600
                   },
                   "text": "Also 4."
                 }
@@ -391,7 +396,8 @@
                   "turnId": "t5",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k5"
+                    "clientTurnId": "k5",
+                    "maxSeconds": 600
                   },
                   "text": "Also 5."
                 }
@@ -441,7 +447,8 @@
                     "source": "card",
                     "clientTurnId": "k6",
                     "cardId": "card1",
-                    "action": "yes"
+                    "action": "yes",
+                    "maxSeconds": 600
                   }
                 }
               }

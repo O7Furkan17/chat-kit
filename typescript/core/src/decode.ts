@@ -15,15 +15,23 @@ import type {
   ToolCallStart,
 } from './contract.gen.js';
 
+/** A writer always sends `maxSeconds`; a reader treats it as optional (§4.1). */
+type ReadDuration<T> = Omit<T, 'maxSeconds'> & { readonly maxSeconds?: number };
+
 /**
  * A run source after decoding. An unknown source falls back to `server`
  * (CONTRACT.md §1.4) and keeps `clientTurnId` when it is a string.
+ * `maxSeconds` is absent when the record lacks it or holds no integer.
  */
 export type DecodedRunInfo =
-  | TextSource
-  | IntentSource
-  | CardSource
-  | { readonly source: 'server'; readonly clientTurnId?: string };
+  | ReadDuration<TextSource>
+  | ReadDuration<IntentSource>
+  | ReadDuration<CardSource>
+  | {
+      readonly source: 'server';
+      readonly clientTurnId?: string;
+      readonly maxSeconds?: number;
+    };
 
 /** `RUN_STARTED` after decoding. Unknown `metadata` keys are kept. */
 export interface DecodedRunStarted {
@@ -213,6 +221,12 @@ function optionalStr(source: JsonObject, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function optionalInt(source: JsonObject, key: string): number | undefined {
+  // §2.6, as for optionalStr: an integer is kept, anything else is absent.
+  const value = source[key];
+  return Number.isInteger(value) ? (value as number) : undefined;
+}
+
 function int(source: JsonObject, key: string): number {
   const value = source[key];
   return Number.isInteger(value)
@@ -237,9 +251,16 @@ function arr(source: JsonObject, key: string): unknown[] {
 
 function runInfo(source: JsonObject): DecodedRunInfo {
   const kind = str(source, 'source');
+  // §4.1: the run's duration is optional for a reader, whatever the source.
+  const maxSeconds = optionalInt(source, 'maxSeconds');
+  const duration = maxSeconds === undefined ? {} : { maxSeconds };
   switch (kind) {
     case 'text':
-      return { source: kind, clientTurnId: str(source, 'clientTurnId') };
+      return {
+        source: kind,
+        clientTurnId: str(source, 'clientTurnId'),
+        ...duration,
+      };
     case 'intent': {
       const label = optionalStr(source, 'label');
       return {
@@ -247,6 +268,7 @@ function runInfo(source: JsonObject): DecodedRunInfo {
         clientTurnId: str(source, 'clientTurnId'),
         intent: str(source, 'intent'),
         ...(label === undefined ? {} : { label }),
+        ...duration,
       };
     }
     case 'card':
@@ -255,14 +277,15 @@ function runInfo(source: JsonObject): DecodedRunInfo {
         clientTurnId: str(source, 'clientTurnId'),
         cardId: str(source, 'cardId'),
         action: str(source, 'action'),
+        ...duration,
       };
     case 'server':
-      return { source: 'server' };
+      return { source: 'server', ...duration };
     default: {
       const clientTurnId = source.clientTurnId;
       return typeof clientTurnId === 'string'
-        ? { source: 'server', clientTurnId }
-        : { source: 'server' };
+        ? { source: 'server', clientTurnId, ...duration }
+        : { source: 'server', ...duration };
     }
   }
 }

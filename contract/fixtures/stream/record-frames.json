@@ -2,14 +2,14 @@
   "description": "The frames a server writes: an optional retry line, one frame per record with id and data, and keepalive comments. Lines end with LF.",
   "chunks": [
     "retry: 3000\n\n",
-    "id: 41\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000000000,\"threadId\":\"c1\",\"runId\":\"t1\",\"metadata\":{\"chat-kit\":{\"source\":\"text\",\"clientTurnId\":\"k1\"}}}\n\n",
+    "id: 41\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000000000,\"threadId\":\"c1\",\"runId\":\"t1\",\"metadata\":{\"chat-kit\":{\"source\":\"text\",\"clientTurnId\":\"k1\",\"maxSeconds\":600}}}\n\n",
     ": keepalive\n\n",
     "id: 42\ndata: {\"type\":\"TEXT_MESSAGE_START\",\"timestamp\":1764000000000,\"messageId\":\"a1\",\"role\":\"assistant\"}\n\nid: 43\ndata: {\"type\":\"TEXT_MESSAGE_CONTENT\",\"timestamp\":1764000000100,\"messageId\":\"a1\",\"delta\":\"Hello\"}\n\n"
   ],
   "frames": [
     {
       "id": "41",
-      "data": "{\"type\":\"RUN_STARTED\",\"timestamp\":1764000000000,\"threadId\":\"c1\",\"runId\":\"t1\",\"metadata\":{\"chat-kit\":{\"source\":\"text\",\"clientTurnId\":\"k1\"}}}",
+      "data": "{\"type\":\"RUN_STARTED\",\"timestamp\":1764000000000,\"threadId\":\"c1\",\"runId\":\"t1\",\"metadata\":{\"chat-kit\":{\"source\":\"text\",\"clientTurnId\":\"k1\",\"maxSeconds\":600}}}",
       "seq": 41
     },
     {

@@ -276,12 +276,12 @@ BROKEN_STREAMS = {
     "timeout-at-the-limit": (
         "turn-timeout",
         _stamp(range(7, 12), _RUN_STARTED_AT + 600_000),
-        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+        "turn_timeout within maxSeconds of RUN_STARTED",
     ),
     "timeout-too-early": (
         "turn-timeout",
         _stamp(range(7, 12), _RUN_STARTED_AT + 300),
-        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+        "turn_timeout within maxSeconds of RUN_STARTED",
     ),
     "run-info-differs-from-turn-queued": (
         "run-error-turn-lost",
@@ -391,9 +391,6 @@ def test_spec_example_is_the_text_turn_fixture() -> None:
 # give two appends one timestamp, so a caller that knows where its appends
 # start passes them to the walker.
 
-# The default turnMaxSeconds (§2.7), which the valid logs assume.
-_TURN_MAX_MS = 600_000
-
 _LIBRARY_ERRORS = frozenset({"turn_failed", "turn_lost", "turn_timeout"})
 
 
@@ -406,7 +403,6 @@ class _Card:
 @dataclass
 class _Stream:
     records: list[EventRecord]
-    turn_max_ms: int = _TURN_MAX_MS
     # The seqs where an append is known to start, besides timestamp changes.
     append_starts: frozenset[int] = frozenset()
     thread_id: str | None = None
@@ -420,6 +416,8 @@ class _Stream:
     # The index of each tool call's TOOL_CALL_START, for rule 17's order.
     tool_starts: dict[str, int] = field(default_factory=dict[str, int])
     run_started_at: int | None = None
+    # The open run's duration, from its RunInfo (§4.1), in ms.
+    run_max_ms: int = 0
     # Text messages, tool results and cards share one id space (§2.3).
     message_ids: set[str] = field(default_factory=set[str])
     cards: dict[str, _Card] = field(default_factory=dict[str, _Card])
@@ -474,7 +472,6 @@ def _rest_of_append(stream: _Stream, index: int) -> list[EventRecord]:
 
 def check_stream(
     records: list[EventRecord],
-    turn_max_ms: int = _TURN_MAX_MS,
     append_starts: Collection[int] = (),
 ) -> None:
     """Check one log against the grammar and the rules a log shows (§5).
@@ -484,15 +481,12 @@ def check_stream(
 
     Args:
         records: The log, in `seq` order.
-        turn_max_ms: The turnMaxSeconds the log was written under, in ms.
         append_starts: The seq of each record known to start an append.
 
     Raises:
         pytest.fail.Exception: When the log breaks the grammar or a rule of §5.
     """
-    stream = _Stream(
-        records, turn_max_ms=turn_max_ms, append_starts=frozenset(append_starts)
-    )
+    stream = _Stream(records, append_starts=frozenset(append_starts))
     for index, record in enumerate(records):
         previous = stream.at(index - 1)
         if previous is not None:
@@ -627,6 +621,7 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     stream.started.add(event.run_id)
     stream.open_run = event.run_id
     stream.run_started_at = event.timestamp
+    stream.run_max_ms = info.max_seconds * 1000
 
 
 def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> None:
@@ -759,12 +754,12 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
             )
         if event.code == "turn_timeout":
             # §2.4: the duration starts at RUN_STARTED and must exceed the
-            # limit.
+            # run's maxSeconds.
             assert stream.run_started_at is not None
             _require(
-                event.timestamp - stream.run_started_at > stream.turn_max_ms,
+                event.timestamp - stream.run_started_at > stream.run_max_ms,
                 record,
-                "turn_timeout within turnMaxSeconds of RUN_STARTED",
+                "turn_timeout within maxSeconds of RUN_STARTED",
             )
     # Rule 7: exactly one terminal event; the run is closed from here on.
     stream.open_run = None

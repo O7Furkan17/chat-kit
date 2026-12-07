@@ -1,5 +1,5 @@
 {
-  "description": "With a 200 ms lease and turnMaxSeconds 1: a lease expires at its expiry (at or past), a deadline passes only after it, and recovery names the first cause, so a dead worker gets turn_lost even long after the deadline, and a live one that never ends gets turn_timeout, in one append with the queued turn's start. A replay that arrives while recovery is due writes nothing of its own: recovery is written first, and the replay reads the status after it.",
+  "description": "With a 200 ms lease and turns of 1 s (turnDefaultSeconds 1): a lease expires at its expiry (at or past), a deadline passes only after it, and recovery names the first cause, so a dead worker gets turn_lost even long after the deadline, and a live one that never ends gets turn_timeout, in one append with the queued turn's start. A replay that arrives while recovery is due writes nothing of its own: recovery is written first, and the replay reads the status after it.",
   "rules": [
     "§5.3 rule 11",
     "§2.4",
@@ -8,7 +8,7 @@
   ],
   "settings": {
     "limits": {
-      "turnMaxSeconds": 1
+      "turnDefaultSeconds": 1
     },
     "leaseTtlMs": 200
   },
@@ -110,7 +110,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 1
                   }
                 }
               }
@@ -274,7 +275,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 1
                   }
                 }
               }
@@ -413,7 +415,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 1
                   }
                 }
               }
@@ -486,7 +489,8 @@
                   "turnId": "t4",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k2"
+                    "clientTurnId": "k2",
+                    "maxSeconds": 1
                   },
                   "text": "Four."
                 }
@@ -595,7 +599,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k2"
+                      "clientTurnId": "k2",
+                      "maxSeconds": 1
                     }
                   }
                 }
@@ -658,7 +663,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k2"
+                    "clientTurnId": "k2",
+                    "maxSeconds": 1
                   }
                 }
               }
@@ -737,7 +743,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 1
                   }
                 }
               }
@@ -810,7 +817,8 @@
                   "turnId": "t6",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k2"
+                    "clientTurnId": "k2",
+                    "maxSeconds": 1
                   },
                   "text": "Six."
                 }
@@ -875,7 +883,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k2"
+                    "clientTurnId": "k2",
+                    "maxSeconds": 1
                   }
                 }
               }

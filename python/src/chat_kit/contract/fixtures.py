@@ -89,8 +89,10 @@ INVALID_SUFFIX: Final = ".json"
 _CONVERSATION: Final = "c1"
 _EPOCH: Final = 1_764_000_000_000
 _APPEND_INTERVAL_MS: Final = 100
-# The default turnMaxSeconds (CONTRACT.md §2.7), which the valid logs assume.
-_TURN_MAX_MS: Final = 600_000
+# The duration a turn runs with unless its log says otherwise: the default
+# turnDefaultSeconds (CONTRACT.md §2.7), which the valid logs assume.
+_RUN_SECONDS: Final = 600
+_RUN_MS: Final = _RUN_SECONDS * 1000
 
 # Events are built before `_Log.append` stamps them with the append time.
 _UNSTAMPED: Final = 0
@@ -174,12 +176,15 @@ def _user_text(message_id: str, text: str) -> tuple[ChatEvent, ...]:
 
 
 def _text_turn(
-    turn_id: str, client_turn_id: str, message_id: str, text: str
+    turn_id: str,
+    client_turn_id: str,
+    message_id: str,
+    text: str,
+    *,
+    seconds: int = _RUN_SECONDS,
 ) -> tuple[ChatEvent, ...]:
-    return (
-        _run_started(turn_id, TextSource(client_turn_id=client_turn_id)),
-        *_user_text(message_id, text),
-    )
+    info = TextSource(client_turn_id=client_turn_id, max_seconds=seconds)
+    return (_run_started(turn_id, info), *_user_text(message_id, text))
 
 
 def _reply(log: _Log, message_id: str, *deltas: str) -> None:
@@ -264,7 +269,10 @@ def _summarize_with_card(log: _Log) -> None:
 
 
 _SUMMARIZE: Final = IntentSource(
-    client_turn_id="k2", intent="summarize_page", label="Summarize this page"
+    max_seconds=_RUN_SECONDS,
+    client_turn_id="k2",
+    intent="summarize_page",
+    label="Summarize this page",
 )
 
 
@@ -345,6 +353,7 @@ def _(log: _Log) -> None:
         _run_started(
             "t1",
             IntentSource(
+                max_seconds=_RUN_SECONDS,
                 client_turn_id="k1",
                 intent="summarize_page",
                 label="Summarize this page",
@@ -356,7 +365,12 @@ def _(log: _Log) -> None:
     _reply(log, "a1", "The page has three sections.")
     log.append(_run_finished("t1"))
     log.append(
-        _run_started("t2", IntentSource(client_turn_id="k2", intent="refresh_context"))
+        _run_started(
+            "t2",
+            IntentSource(
+                max_seconds=_RUN_SECONDS, client_turn_id="k2", intent="refresh_context"
+            ),
+        )
     )
     _reply(log, "a2", "Done. I read the page again.")
     log.append(_run_finished("t2"))
@@ -371,7 +385,13 @@ def _(log: _Log) -> None:
     _summarize_with_card(log)
     log.append(
         _run_started(
-            "t2", CardSource(client_turn_id="k2", card_id="card1", action="yes")
+            "t2",
+            CardSource(
+                max_seconds=_RUN_SECONDS,
+                client_turn_id="k2",
+                card_id="card1",
+                action="yes",
+            ),
         ),
         _card("card1", _SAVE_KIND, _save_answered("yes", "Summary saved.")),
     )
@@ -388,7 +408,13 @@ def _(log: _Log) -> None:
     _summarize_with_card(log)
     log.append(
         _run_started(
-            "t2", CardSource(client_turn_id="k2", card_id="card1", action="no")
+            "t2",
+            CardSource(
+                max_seconds=_RUN_SECONDS,
+                client_turn_id="k2",
+                card_id="card1",
+                action="no",
+            ),
         ),
         _card("card1", _SAVE_KIND, _save_answered("no", "Not saved.")),
     )
@@ -413,7 +439,13 @@ def _(log: _Log) -> None:
     answered = AnsweredCard(actions=actions, data=data, action="delete")
     log.append(
         _run_started(
-            "t2", CardSource(client_turn_id="k2", card_id="card1", action="delete")
+            "t2",
+            CardSource(
+                max_seconds=_RUN_SECONDS,
+                client_turn_id="k2",
+                card_id="card1",
+                action="delete",
+            ),
         ),
         _card("card1", "confirm_delete", answered),
     )
@@ -451,7 +483,13 @@ def _(log: _Log) -> None:
     )
     log.append(
         _run_started(
-            "t3", CardSource(client_turn_id="k3", card_id="card2", action="send")
+            "t3",
+            CardSource(
+                max_seconds=_RUN_SECONDS,
+                client_turn_id="k3",
+                card_id="card2",
+                action="send",
+            ),
         ),
         _card("card2", kind, answered),
     )
@@ -467,7 +505,9 @@ def _(log: _Log) -> None:
 )
 def _(log: _Log) -> None:
     _summarize_with_card(log)
-    answer = CardSource(client_turn_id="k3", card_id="card1", action="yes")
+    answer = CardSource(
+        max_seconds=_RUN_SECONDS, client_turn_id="k3", card_id="card1", action="yes"
+    )
     log.append(*_text_turn("t2", "k2", "u2", "Also list the open questions."))
     log.append(_start("a2"))
     log.append(_delta("a2", "The open questions are "))
@@ -513,8 +553,12 @@ def _(log: _Log) -> None:
     third = "Then compare them."
     log.append(*_text_turn("t1", "k1", "u1", "Check the first page."))
     log.append(_tool_start("x1", "Reading the first page…"))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), second))
-    log.append(_queued("t3", TextSource(client_turn_id="k3"), third))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), second)
+    )
+    log.append(
+        _queued("t3", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"), third)
+    )
     log.append(*_tool_end("x1", "r1"))
     _reply(log, "a1", "The first page lists five steps.")
     log.append(_run_finished("t1"), *_text_turn("t2", "k2", "u2", second))
@@ -534,7 +578,11 @@ def _(log: _Log) -> None:
     log.append(_start("a1"))
     log.append(_delta("a1", "Voici la traduction. "))
     log.append(
-        _queued("t2", TextSource(client_turn_id="k2"), "Actually, make it German.")
+        _queued(
+            "t2",
+            TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"),
+            "Actually, make it German.",
+        )
     )
     log.append(_delta("a1", "La page explique l'installation."))
     log.append(_dequeued("t2", "cancelled"))
@@ -554,7 +602,11 @@ def _(log: _Log) -> None:
     log.append(_start("a1"))
     log.append(_tool_start("x1", "Reading the page…", parent_message_id="a1"))
     log.append(_delta("a1", "The page starts with "))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), follow_up))
+    log.append(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), follow_up
+        )
+    )
     log.append(
         *_tool_end("x1", "r1"),
         _end("a1"),
@@ -577,9 +629,23 @@ def _(log: _Log) -> None:
     log.append(_start("a2"))
     log.append(_delta("a2", "The action items are "))
     log.append(_tool_start("x1", "Searching the page…"))
-    log.append(_queued("t3", TextSource(client_turn_id="k3"), "And who owns them?"))
     log.append(
-        _queued("t4", CardSource(client_turn_id="k4", card_id="card1", action="yes")),
+        _queued(
+            "t3",
+            TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"),
+            "And who owns them?",
+        )
+    )
+    log.append(
+        _queued(
+            "t4",
+            CardSource(
+                max_seconds=_RUN_SECONDS,
+                client_turn_id="k4",
+                card_id="card1",
+                action="yes",
+            ),
+        ),
         _card("card1", _SAVE_KIND, _save_answered("yes", "Summary saved.")),
     )
     log.append(
@@ -601,7 +667,11 @@ def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Hello!"))
     _reply(log, "a1", "Hello! How can I help?")
     log.append(_run_finished("t1"))
-    log.append(_run_started("t2", ServerSource()), _archived(), _run_finished("t2"))
+    log.append(
+        _run_started("t2", ServerSource(max_seconds=_RUN_SECONDS)),
+        _archived(),
+        _run_finished("t2"),
+    )
 
 
 @_valid(
@@ -612,7 +682,7 @@ def _(log: _Log) -> None:
     "log's first clock reading, 1764000000000: RUN_STARTED at 100 takes the "
     "lease until 300, the handler's appends renew it to 500, the acceptance at "
     "400 is not recovery, and recovery at 500 finds it expired, long before "
-    "the deadline at 600100, turnMaxSeconds after RUN_STARTED.",
+    "the deadline at 600100, its maxSeconds after RUN_STARTED.",
 )
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Explain the setup steps."))
@@ -630,7 +700,7 @@ def _(log: _Log) -> None:
 
 @_valid(
     "turn-timeout",
-    "A turn runs past turnMaxSeconds (600 s by default) with two tool calls "
+    "A turn runs past its maxSeconds (600 s, the default) with two tool calls "
     "open: one append closes them in the order they started, then RUN_ERROR "
     "turn_timeout ends the run. The handler keeps its lease with heartbeats, "
     "so the deadline passes first.",
@@ -639,7 +709,7 @@ def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Find every mention of pricing."))
     log.append(_tool_start("x1", "Searching the site…"))
     log.append(_tool_start("x2", "Searching the help center…"))
-    log.advance(_TURN_MAX_MS)
+    log.advance(_RUN_MS)
     log.append(
         *_tool_end("x1", "r1"),
         *_tool_end("x2", "r2"),
@@ -648,8 +718,32 @@ def _(log: _Log) -> None:
 
 
 @_valid(
+    "turn-durations",
+    "Each run has its own duration. A text turn given 5 s ends with RUN_ERROR "
+    "turn_timeout more than 5 s after its RUN_STARTED, while its 30 s lease "
+    "has not expired. An intent turn given 7 200 s answers an hour later and "
+    "ends with RUN_FINISHED: longer than the 600 s default, within its own "
+    "duration.",
+)
+def _(log: _Log) -> None:
+    log.append(*_text_turn("t1", "k1", "u1", "Is the status page up?", seconds=5))
+    log.advance(5_000)
+    log.append(_run_error("turn_timeout", "This took too long. Please try again."))
+    search = IntentSource(
+        client_turn_id="k2",
+        intent="deep_search",
+        label="Search in depth",
+        max_seconds=7_200,
+    )
+    log.append(_run_started("t2", search))
+    log.advance(3_600_000)
+    _reply(log, "a1", "I found three reports on the outage.")
+    log.append(_run_finished("t2"))
+
+
+@_valid(
     "timeout-starts-queued",
-    "A turn with a queued turn behind it runs past turnMaxSeconds: one append "
+    "A turn with a queued turn behind it runs past its maxSeconds: one append "
     "closes its message, writes RUN_ERROR turn_timeout and starts the queued "
     "turn with its input records. The handler keeps its lease with "
     "heartbeats, so the deadline passes first.",
@@ -659,8 +753,12 @@ def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Check every page for broken links."))
     log.append(_start("a1"))
     log.append(_delta("a1", "Checking "))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), follow_up))
-    log.advance(_TURN_MAX_MS)
+    log.append(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), follow_up
+        )
+    )
+    log.advance(_RUN_MS)
     log.append(
         _end("a1"),
         _run_error("turn_timeout", "This took too long. Please try again."),
@@ -697,11 +795,19 @@ def _(log: _Log) -> None:
     "expired.",
 )
 def _(log: _Log) -> None:
-    refresh = IntentSource(client_turn_id="k3", intent="refresh_context")
+    refresh = IntentSource(
+        max_seconds=_RUN_SECONDS, client_turn_id="k3", intent="refresh_context"
+    )
     log.append(*_text_turn("t1", "k1", "u1", "Summarize the release notes."))
     log.append(_start("a1"))
     log.append(_delta("a1", "The release "))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), "Skip the fixes."))
+    log.append(
+        _queued(
+            "t2",
+            TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"),
+            "Skip the fixes.",
+        )
+    )
     log.append(_queued("t3", refresh))
     log.append(
         _dequeued("t2", "cancelled"),
@@ -724,7 +830,9 @@ def _(log: _Log) -> None:
     log.append(_start("a1"))
     log.append(_delta("a1", "Two pages changed. I am preparing a report."))
     log.append(_end("a1"))
-    log.append(_run_finished("t1"), _run_started("t2", ServerSource()))
+    log.append(
+        _run_finished("t1"), _run_started("t2", ServerSource(max_seconds=_RUN_SECONDS))
+    )
     log.append(
         _custom("acme.report_ready", {"reportId": "rep_17", "pages": 3, "note": None})
     )
@@ -740,17 +848,23 @@ def _(log: _Log) -> None:
 )
 def _(log: _Log) -> None:
     second = "And list the authors."
-    refresh = IntentSource(client_turn_id="k3", intent="refresh_context")
+    refresh = IntentSource(
+        max_seconds=_RUN_SECONDS, client_turn_id="k3", intent="refresh_context"
+    )
     log.append(*_text_turn("t1", "k1", "u1", "Summarize the changes."))
     log.append(_start("a1"))
     log.append(_delta("a1", "Three pages changed."))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), second))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), second)
+    )
     # The server requests run s1 here, between the two acceptances.
     log.append(_queued("t3", refresh))
     log.append(_end("a1"))
     log.append(_run_finished("t1"), *_text_turn("t2", "k2", "u2", second))
     _reply(log, "a2", "Ana and Ben wrote them.")
-    log.append(_run_finished("t2"), _run_started("s1", ServerSource()))
+    log.append(
+        _run_finished("t2"), _run_started("s1", ServerSource(max_seconds=_RUN_SECONDS))
+    )
     log.append(_custom("acme.digest_ready", {"digestId": "dg_4"}))
     log.append(_run_finished("s1"), _run_started("t3", refresh))
     _reply(log, "a3", "Done. I read the page again.")
@@ -765,9 +879,17 @@ def _(log: _Log) -> None:
 def _(log: _Log) -> None:
     log.append(*_text_turn("t1", "k1", "u1", "Any news?"))
     _reply(log, "a1", "Not yet. I will check the feeds.")
-    log.append(_run_finished("t1"), _run_started("s1", ServerSource()))
+    log.append(
+        _run_finished("t1"), _run_started("s1", ServerSource(max_seconds=_RUN_SECONDS))
+    )
     log.append(_custom("acme.sync_started", {"feeds": 2}))
-    log.append(_queued("t2", TextSource(client_turn_id="k2"), "Show me the news."))
+    log.append(
+        _queued(
+            "t2",
+            TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"),
+            "Show me the news.",
+        )
+    )
     log.append(
         _dequeued("t2", "archived"),
         _archived(),
@@ -873,7 +995,11 @@ def _() -> dict[str, Any]:
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
-    record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
+    record = _record(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), "Hello"
+        )
+    )
     del record["event"]["value"]["text"]
     return record
 
@@ -884,7 +1010,11 @@ def _() -> dict[str, Any]:
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
-    record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
+    record = _record(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), "Hello"
+        )
+    )
     record["event"]["value"]["text"] = " \u00a0\t"
     return record
 
@@ -895,7 +1025,11 @@ def _() -> dict[str, Any]:
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
-    record = _record(_queued("t2", TextSource(client_turn_id="k2"), "Hello"))
+    record = _record(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), "Hello"
+        )
+    )
     record["event"]["value"]["text"] = "a" * (TURN_TEXT_MAX_CHARS + 1)
     return record
 
@@ -931,7 +1065,7 @@ def _() -> dict[str, Any]:
     rejected_by_schema=True,
 )
 def _() -> dict[str, Any]:
-    record = _record(_run_started("t1", ServerSource()))
+    record = _record(_run_started("t1", ServerSource(max_seconds=_RUN_SECONDS)))
     metadata = record["event"]["metadata"]
     metadata["chat_kit"] = metadata.pop("chat-kit")
     return record
