@@ -34,17 +34,24 @@ from kernel_harness import CALLER, Conversation
 _Step = Command | tuple[Command, int]
 
 
-def _text(key: str, text: str) -> Accept:
-    return Accept(CALLER, TextSource(client_turn_id=key), meaning_hash=key, text=text)
+def _text(key: str, text: str, *, seconds: int = 600) -> Accept:
+    info = TextSource(client_turn_id=key, max_seconds=seconds)
+    return Accept(CALLER, info, meaning_hash=key, text=text)
 
 
-def _intent(key: str, intent: str, label: str | None = None) -> Accept:
-    info = IntentSource(client_turn_id=key, intent=intent, label=label)
+def _intent(
+    key: str, intent: str, label: str | None = None, *, seconds: int = 600
+) -> Accept:
+    info = IntentSource(
+        client_turn_id=key, intent=intent, label=label, max_seconds=seconds
+    )
     return Accept(CALLER, info, meaning_hash=key)
 
 
 def _answer(key: str, card_id: str, action: str, summary: str | None = None) -> Accept:
-    info = CardSource(client_turn_id=key, card_id=card_id, action=action)
+    info = CardSource(
+        max_seconds=600, client_turn_id=key, card_id=card_id, action=action
+    )
     return Accept(CALLER, info, meaning_hash=key, summary=summary)
 
 
@@ -101,6 +108,20 @@ _THIRD = "Then compare them."
 _SUMMARIZE = _intent("k2", "summarize_page", "Summarize this page")
 
 _SCENARIOS: dict[str, tuple[str, Settings, Sequence[_Step]]] = {
+    "turn-durations": (
+        "t1 u1 t2 a1",
+        Settings(),
+        [
+            _text("k1", "Is the status page up?", seconds=5),
+            # The deadline passes at 5 100 ms, the lease lasts until 30 100.
+            (Recover(), 5_100),
+            _intent("k2", "deep_search", "Search in depth", seconds=7_200),
+            # 144 heartbeats, 25 s apart, keep the lease for an hour.
+            *[(Renew("t2"), 25_000)] * 144,
+            *_say("t2", "I found three reports on the outage."),
+            Finish("t2"),
+        ],
+    ),
     "text-turn": (
         "t1 u1 a1",
         Settings(),

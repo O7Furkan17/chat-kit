@@ -1,0 +1,81 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 6,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Is the status page up?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_timeout",
+            "message": "This took too long. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "intent",
+            "turnId": "t2",
+            "intent": "deep_search",
+            "label": "Search in depth"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "running"
+        },
+        "openRunId": "t2",
+        "archived": false,
+        "cursor": 6
+      }
+    },
+    {
+      "afterSeq": 10,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Is the status page up?",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "error",
+            "turnId": "t1",
+            "code": "turn_timeout",
+            "message": "This took too long. Please try again.",
+            "retryable": true
+          },
+          {
+            "kind": "intent",
+            "turnId": "t2",
+            "intent": "deep_search",
+            "label": "Search in depth"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "I found three reports on the outage.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "failed",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 10
+      }
+    }
+  ]
+}

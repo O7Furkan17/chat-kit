@@ -91,9 +91,11 @@ def test_replay_refuses_a_broken_archive(case: str) -> None:
 
 
 # The broken logs of the `check_stream` tests that the guard refuses too. It
-# leaves out the three that need what the state does not hold: turnMaxSeconds
-# (two cases) and a queued turn's RunInfo (one).
+# leaves out the one that needs what the state does not hold: a queued turn's
+# RunInfo.
 _STREAM_RULES = {
+    "timeout-at-the-limit": "timeout_stamp",
+    "timeout-too-early": "timeout_stamp",
     "parent-is-a-user-message": "parent",
     "parent-opens-after-the-call": "parent",
     "parent-unknown": "parent",
@@ -269,12 +271,19 @@ _BROKEN = {
     ),
     "an answer for another card": (
         "card-expired-by-newer",
-        _info(19, source="card", clientTurnId="k3", cardId="card1", action="send"),
+        _info(
+            19,
+            source="card",
+            clientTurnId="k3",
+            cardId="card1",
+            action="send",
+            maxSeconds=600,
+        ),
         "answered_card",
     ),
     "an answered snapshot without an answer": (
         "card-open-answered",
-        _info(9, source="server"),
+        _info(9, source="server", maxSeconds=600),
         "answered_card",
     ),
     "a queued answer without its snapshot": (
@@ -309,7 +318,7 @@ _BROKEN = {
     ),
     "a queued turn that starts as another source": (
         "run-error-turn-lost",
-        _info(9, source="server"),
+        _info(9, source="server", maxSeconds=600),
         "queue_order",
     ),
     "a user turn that starts unannounced": (
@@ -365,7 +374,14 @@ _BROKEN = {
     "a snapshot after a final state": (
         "card-expired-by-newer",
         _both(
-            _info(19, source="card", clientTurnId="k3", cardId="card1", action="send"),
+            _info(
+                19,
+                source="card",
+                clientTurnId="k3",
+                cardId="card1",
+                action="send",
+                maxSeconds=600,
+            ),
             _set(20, messageId="card1"),
         ),
         "card_not_open",
@@ -427,7 +443,7 @@ _BROKEN = {
     ),
     "an idle archive as a user's run": (
         "archive-while-idle",
-        _info(8, source="intent", clientTurnId="k2", intent="refresh"),
+        _info(8, source="intent", clientTurnId="k2", intent="refresh", maxSeconds=600),
         "archive_form",
     ),
     "an idle archive after another event of its run": (
@@ -447,7 +463,9 @@ _BROKEN = {
     "an intent archived in the append that starts it": (
         "archive-while-idle",
         _both(
-            _info(8, source="intent", clientTurnId="k2", intent="refresh"),
+            _info(
+                8, source="intent", clientTurnId="k2", intent="refresh", maxSeconds=600
+            ),
             _set(10, outcome={"type": "cancelled"}),
         ),
         "archive_form",
@@ -511,7 +529,12 @@ def test_the_state_holds_what_is_open_and_who_waits() -> None:
     assert state == ConversationState(
         last_ts=_EPOCH + 500,
         last_seq=8,
-        run=OpenRun(turn_id="t1", source="text", started_ms=_EPOCH + 100),
+        run=OpenRun(
+            turn_id="t1",
+            source="text",
+            started_ms=_EPOCH + 100,
+            deadline_ms=_EPOCH + 100 + 600_000,
+        ),
         message="a1",
         tools=("x1",),
         queue=(QueueEntry("t2", "text"),),
@@ -536,7 +559,12 @@ def test_tool_calls_stay_in_the_order_they_started() -> None:
 def test_a_run_started_from_the_queue_is_the_open_run() -> None:
     state = replay(_records("run-error-turn-lost")[:10])
 
-    assert state.run == OpenRun(turn_id="t2", source="intent", started_ms=_EPOCH + 500)
+    assert state.run == OpenRun(
+        turn_id="t2",
+        source="intent",
+        started_ms=_EPOCH + 500,
+        deadline_ms=_EPOCH + 500 + 600_000,
+    )
     assert (state.message, state.queue) == (None, ())
 
 
@@ -574,7 +602,12 @@ def test_an_app_cannot_write_a_library_notice() -> None:
         name=TURN_QUEUED,
         value={
             "turnId": "t2",
-            "info": {"source": "intent", "clientTurnId": "k2", "intent": "refresh"},
+            "info": {
+                "source": "intent",
+                "clientTurnId": "k2",
+                "intent": "refresh",
+                "maxSeconds": 600,
+            },
         },
     )
 

@@ -13,7 +13,8 @@
           "source": "intent",
           "clientTurnId": "k2",
           "intent": "summarize_page",
-          "label": "Summarize this page"
+          "label": "Summarize this page",
+          "maxSeconds": 600
         },
         "text": "Summarize this page"
       }

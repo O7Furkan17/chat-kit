@@ -17,6 +17,7 @@ from chat_kit.contract.wire import (
     Name,
     Opt,
     Scope,
+    TurnSeconds,
     TurnText,
     Version,
     WholeNumber,
@@ -114,11 +115,15 @@ class SubmitTurn(WireModel):
     Attributes:
         client_turn_id: The idempotency key, created once per user action.
         text: The typed text; must not be only whitespace.
+        max_seconds: The duration the client asks for, in seconds. The
+            server refuses it while requests may name none (CONTRACT.md
+            §7.3).
         page_context: Page data handed to the turn's handler, never logged.
     """
 
     client_turn_id: ClientTurnId
     text: TurnText
+    max_seconds: Opt[TurnSeconds] = None
     page_context: Opt[JsonObject] = None
 
 
@@ -129,12 +134,16 @@ class SubmitIntent(WireModel):
         client_turn_id: The idempotency key, created once per user action.
         intent: The intent name.
         args: Intent arguments, validated by the intent.
+        max_seconds: The duration the client asks for, in seconds. The
+            server refuses it while requests may name none (CONTRACT.md
+            §7.3).
         page_context: Page data handed to the turn's handler, never logged.
     """
 
     client_turn_id: ClientTurnId
     intent: Name
     args: Opt[JsonObject] = None
+    max_seconds: Opt[TurnSeconds] = None
     page_context: Opt[JsonObject] = None
 
 
@@ -145,12 +154,16 @@ class AnswerCard(WireModel):
         client_turn_id: The idempotency key, created once per user action.
         action: The id of the chosen action.
         args: Answer arguments, validated by the card kind.
+        max_seconds: The duration the client asks for, in seconds. The
+            server refuses it while requests may name none (CONTRACT.md
+            §7.3).
         page_context: Page data handed to the turn's handler, never logged.
     """
 
     client_turn_id: ClientTurnId
     action: ActionId
     args: Opt[JsonObject] = None
+    max_seconds: Opt[TurnSeconds] = None
     page_context: Opt[JsonObject] = None
 
 
@@ -246,7 +259,11 @@ class Limits(WireModel):
             the limit is off, as it is by default.
         events_page_max: Largest `limit` on the events route.
         conversations_page_max: Largest `limit` on the conversation list.
-        turn_max_seconds: Longest run, in seconds.
+        turn_max_seconds: Longest duration a run may have, in seconds.
+        turn_default_seconds: Duration of a run when neither its request nor
+            the app names one.
+        turn_request_max_seconds: Longest duration a request may name. Absent
+            while requests may name none, as by default.
         stream_max_seconds: Longest stream lifetime, in seconds.
     """
 
@@ -260,7 +277,9 @@ class Limits(WireModel):
     streams_max_per_caller: Opt[Limit] = None
     events_page_max: Limit
     conversations_page_max: Limit
-    turn_max_seconds: Limit
+    turn_max_seconds: TurnSeconds
+    turn_default_seconds: TurnSeconds
+    turn_request_max_seconds: Opt[TurnSeconds] = None
     stream_max_seconds: Limit
 
 

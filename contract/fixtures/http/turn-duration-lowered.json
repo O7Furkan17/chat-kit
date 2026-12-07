@@ -1,0 +1,154 @@
+{
+  "description": "A server that lowers only turnMaxSeconds, to 300, lowers the default duration with it: /health publishes turnDefaultSeconds 300, and a turn whose request and app name no duration runs with 300.",
+  "rules": [
+    "§2.7"
+  ],
+  "settings": {
+    "limits": {
+      "turnMaxSeconds": 300
+    }
+  },
+  "ids": [
+    "t1",
+    "u1"
+  ],
+  "clock": 1764000001000,
+  "seed": [
+    {
+      "conversation": {
+        "id": "c1",
+        "scope": "help-panel",
+        "caller": "alice",
+        "createdAt": 1764000000000
+      },
+      "log": []
+    }
+  ],
+  "steps": [
+    {
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "status": "ok",
+            "contract": "0.1.0",
+            "limits": {
+              "bodyMaxBytes": 65536,
+              "textMaxChars": 4000,
+              "jsonMaxBytes": 16384,
+              "jsonMaxDepth": 32,
+              "queuedTurnsMax": 5,
+              "eventsPageMax": 500,
+              "conversationsPageMax": 100,
+              "turnMaxSeconds": 300,
+              "turnDefaultSeconds": 300,
+              "streamMaxSeconds": 300
+            }
+          }
+        },
+        "appended": []
+      }
+    },
+    {
+      "handler": "finish"
+    },
+    {
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/conversations/c1/turns",
+          "headers": {
+            "Authorization": "Bearer tok-alice",
+            "Chat-Kit-Contract": "0.1.0",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "clientTurnId": "k1",
+            "text": "Hi"
+          }
+        },
+        "response": {
+          "status": 202,
+          "headers": {
+            "Chat-Kit-Contract": "0.1.0"
+          },
+          "body": {
+            "turnId": "t1",
+            "status": "running",
+            "created": true
+          }
+        },
+        "appended": [
+          [
+            {
+              "seq": 1,
+              "event": {
+                "type": "RUN_STARTED",
+                "timestamp": 1764000001000,
+                "threadId": "c1",
+                "runId": "t1",
+                "metadata": {
+                  "chat-kit": {
+                    "source": "text",
+                    "clientTurnId": "k1",
+                    "maxSeconds": 300
+                  }
+                }
+              }
+            },
+            {
+              "seq": 2,
+              "event": {
+                "type": "TEXT_MESSAGE_START",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "role": "user"
+              }
+            },
+            {
+              "seq": 3,
+              "event": {
+                "type": "TEXT_MESSAGE_CONTENT",
+                "timestamp": 1764000001000,
+                "messageId": "u1",
+                "delta": "Hi"
+              }
+            },
+            {
+              "seq": 4,
+              "event": {
+                "type": "TEXT_MESSAGE_END",
+                "timestamp": 1764000001000,
+                "messageId": "u1"
+              }
+            }
+          ],
+          [
+            {
+              "seq": 5,
+              "event": {
+                "type": "RUN_FINISHED",
+                "timestamp": 1764000001000,
+                "threadId": "c1",
+                "runId": "t1",
+                "outcome": {
+                  "type": "success"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    }
+  ]
+}

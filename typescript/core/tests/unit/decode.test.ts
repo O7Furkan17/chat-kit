@@ -37,6 +37,48 @@ describe('decodeRecord', () => {
     ]);
   });
 
+  it('keeps a run duration that is an integer and drops any other', () => {
+    const started = (
+      maxSeconds: unknown,
+      info: Record<string, unknown> = { source: 'server' },
+    ): unknown =>
+      decodeRecord({
+        seq: 1,
+        event: {
+          type: 'RUN_STARTED',
+          timestamp: TIME,
+          threadId: 'c1',
+          runId: 't1',
+          metadata: { 'chat-kit': { ...info, maxSeconds } },
+        },
+      });
+    const sources = [
+      { source: 'text', clientTurnId: 'k1' },
+      { source: 'intent', clientTurnId: 'k1', intent: 'ping' },
+      { source: 'card', clientTurnId: 'k1', cardId: 'card1', action: 'yes' },
+      { source: 'server' },
+      { source: 'scheduled' },
+      { source: 'scheduled', clientTurnId: 'k1' },
+    ];
+
+    for (const info of sources) {
+      expect(started(7200, info), JSON.stringify(info)).toMatchObject({
+        kind: 'event',
+        event: { metadata: { 'chat-kit': { maxSeconds: 7200 } } },
+      });
+    }
+    for (const broken of ['600', 1.5, null]) {
+      const decoded = started(broken);
+      expect(decoded).toMatchObject({ kind: 'event' });
+      expect(decoded).not.toHaveProperty([
+        'event',
+        'metadata',
+        'chat-kit',
+        'maxSeconds',
+      ]);
+    }
+  });
+
   it('treats an unknown run source as server and keeps its clientTurnId', () => {
     const decoded = decodeRecord({
       seq: 1,

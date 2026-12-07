@@ -68,7 +68,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 2,
               "conversationsPageMax": 1,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -103,7 +104,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k1"
+                      "clientTurnId": "k1",
+                      "maxSeconds": 600
                     }
                   }
                 }
@@ -153,7 +155,8 @@
                   "metadata": {
                     "chat-kit": {
                       "source": "text",
-                      "clientTurnId": "k1"
+                      "clientTurnId": "k1",
+                      "maxSeconds": 600
                     }
                   }
                 }
@@ -214,7 +217,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k1"
+                    "clientTurnId": "k1",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -315,7 +319,8 @@
                   "turnId": "t2",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k3"
+                    "clientTurnId": "k3",
+                    "maxSeconds": 600
                   },
                   "text": "Fine."
                 }

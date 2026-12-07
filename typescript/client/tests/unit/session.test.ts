@@ -713,6 +713,7 @@ describe('polling', () => {
           eventsPageMax: 200,
           conversationsPageMax: 100,
           turnMaxSeconds: 300,
+          turnDefaultSeconds: 300,
           streamMaxSeconds: 3600,
         },
       }),

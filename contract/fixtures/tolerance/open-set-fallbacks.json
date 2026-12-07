@@ -151,7 +151,8 @@
             "turnId": "t3",
             "info": {
               "source": "text",
-              "clientTurnId": "k3"
+              "clientTurnId": "k3",
+              "maxSeconds": 600
             },
             "text": "Later."
           }

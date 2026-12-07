@@ -234,6 +234,7 @@ const REQUIRED_LIMITS = [
   'eventsPageMax',
   'conversationsPageMax',
   'turnMaxSeconds',
+  'turnDefaultSeconds',
   'streamMaxSeconds',
 ] as const satisfies readonly (keyof Limits)[];
 
@@ -242,6 +243,7 @@ const OPTIONAL_LIMITS = [
   'activeTurnsMaxPerCaller',
   'conversationsCreatePerMinute',
   'streamsMaxPerCaller',
+  'turnRequestMaxSeconds',
 ] as const satisfies readonly (keyof Limits)[];
 const OPTIONAL_KEYS: ReadonlySet<string> = new Set(OPTIONAL_LIMITS);
 

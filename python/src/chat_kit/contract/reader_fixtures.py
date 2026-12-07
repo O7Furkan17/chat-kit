@@ -747,6 +747,38 @@ def _() -> Checkpoints:
     ]
 
 
+@_expect("turn-durations")
+def _() -> Checkpoints:
+    question = _user("u1", "Is the status page up?", "t1")
+    timeout = _error(
+        "t1", "turn_timeout", "This took too long. Please try again.", retryable=True
+    )
+    return [
+        (
+            6,
+            _timeline(
+                6,
+                [question, timeout, _chip("t2", "deep_search", "Search in depth")],
+                {"t1": "failed", "t2": "running"},
+                open_run="t2",
+            ),
+        ),
+        (
+            10,
+            _timeline(
+                10,
+                [
+                    question,
+                    timeout,
+                    _chip("t2", "deep_search", "Search in depth"),
+                    _bot("a1", "I found three reports on the outage.", "t2"),
+                ],
+                {"t1": "failed", "t2": "succeeded"},
+            ),
+        ),
+    ]
+
+
 @_expect("timeout-starts-queued")
 def _() -> Checkpoints:
     question = _user("u1", "Check every page for broken links.", "t1")
@@ -967,7 +999,7 @@ def _run_started(turn: str, info: dict[str, Json]) -> dict[str, Json]:
 
 
 def _text_info(client_turn_id: str) -> dict[str, Json]:
-    return {"source": "text", "clientTurnId": client_turn_id}
+    return {"source": "text", "clientTurnId": client_turn_id, "maxSeconds": 600}
 
 
 def _run_finished(turn: str, outcome: str = "success") -> dict[str, Json]:
@@ -1158,6 +1190,54 @@ def _() -> Tolerance:
                 _tool("x1", "Looking…", "t1"),
             ],
             {"t1": "succeeded"},
+        ),
+    )
+
+
+@_tolerance("optional-run-duration")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_run_started("t1", {"source": "text", "clientTurnId": "k1"}))
+    s.add(_start("u1", "user"))
+    s.add(_delta("u1", "Hi"))
+    s.add(_end("u1"))
+    s.add(_run_finished("t1"))
+    ping = {"source": "intent", "clientTurnId": "k2", "intent": "ping"}
+    s.add(_run_started("t2", {**ping, "maxSeconds": "600"}))
+    later = {"source": "text", "clientTurnId": "k3"}
+    s.add(_queued("t3", later, "Later."))
+    s.add(_run_finished("t2"))
+    s.add(_run_started("t3", later))
+    s.add(_start("u3", "user"))
+    s.add(_delta("u3", "Later."))
+    s.add(_end("u3"))
+    last = {"source": "text", "clientTurnId": "k4"}
+    s.add(_queued("t4", {**last, "maxSeconds": 1.5}, "Last."))
+    s.add(_run_finished("t3"))
+    s.add(_run_started("t4", {**last, "maxSeconds": 600}))
+    s.add(_start("u4", "user"))
+    s.add(_delta("u4", "Last."))
+    s.add(_end("u4"))
+    s.add(_run_finished("t4"))
+    return Tolerance(
+        "A reader treats maxSeconds as optional (§4.1): a RUN_STARTED or a"
+        " turn_queued whose RunInfo lacks it, or holds a value that is not an"
+        " integer, is applied like any other and its turn shows.",
+        s.steps,
+        _timeline(
+            19,
+            [
+                _user("u1", "Hi", "t1"),
+                _chip("t2", "ping"),
+                _user("u3", "Later.", "t3"),
+                _user("u4", "Last.", "t4"),
+            ],
+            {
+                "t1": "succeeded",
+                "t2": "succeeded",
+                "t3": "succeeded",
+                "t4": "succeeded",
+            },
         ),
     )
 

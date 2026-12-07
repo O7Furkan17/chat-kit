@@ -258,10 +258,10 @@ to an item kind, stays bound to it. A server never mints the conversation id
   conversation's most recently accepted text, intent or card-answer turn, or
   `createdAt` while none has been accepted. A replay (§7.4) writes nothing of
   its own and does not change it.
-- Leases and `turnMaxSeconds` are measured with that same clock. A run's
+- Leases and run durations are measured with that same clock. A run's
   duration starts at its `RUN_STARTED` timestamp, so a
-  `RUN_ERROR turn_timeout` is stamped more than `turnMaxSeconds` after it.
-  Readers do not check this.
+  `RUN_ERROR turn_timeout` is stamped more than the run's `maxSeconds`
+  (§4.1) after it. Readers do not check this.
 - Times are informational. **Order comes from `seq` alone.** Clients MUST NOT
   compare event timestamps with the local clock for any logic, and clamp
   negative displayed durations to 0.
@@ -343,7 +343,9 @@ AG-UI's [processing model][ag-ui-processing].
   values are known; a `chat-kit.*` CUSTOM `value` matches its typed shape
   (§4.2). Readers do not check patterns and lengths. An optional field with
   the wrong JSON type is treated as absent; a nested shape that is present is
-  checked like any other.
+  checked like any other. `RunInfo.maxSeconds` is required of writers but
+  read as optional (§4.1): a missing or non-integer value is absent, and the
+  event stays valid.
 - Timeline logic only ever sees decoded events. The generated TypeScript types
   describe what the writer sends; the decoder is the reader.
 
@@ -362,8 +364,9 @@ AG-UI's [processing model][ag-ui-processing].
 The server enforces these limits and publishes its effective values in
 `GET /health` under `limits` (§7.8). All values are integers. An
 implementation MAY lower a limit that has a default; raising one above its
-default is a contract change. A lowered limit stays a positive integer and is
-published and enforced like its default. When `eventsPageMax` or
+default is a contract change, except for the run durations below. A lowered
+limit stays a positive integer and is published and enforced like its
+default. When `eventsPageMax` or
 `conversationsPageMax` is lowered below its route default (100 or 20), the
 route default becomes that maximum.
 
@@ -383,6 +386,31 @@ Each per-caller limit holds for the whole deployment, not for each process.
 - `streamsMaxPerCaller`: a stream counts from its `200` until the server
   closes it or sees its connection close, across all conversations.
 
+**Run durations.** Every run has a duration in whole seconds, its
+`maxSeconds` (§4.1). The server fixes it when it accepts the turn and writes
+it in the turn's `RUN_STARTED`. A run still open past its deadline, its
+`RUN_STARTED` timestamp plus its `maxSeconds`, is ended by recovery (§5.3
+rule 11).
+
+- `turnMaxSeconds` bounds every duration when the server fixes it. Its
+  default is 7 200 s, and a server MAY raise it up to 86 400 s. A turn that
+  waits in the queue keeps the duration it was accepted with, even when a
+  restart lowers `turnMaxSeconds` before it starts.
+- `turnDefaultSeconds` is the duration of a turn when neither its request nor
+  the app names one. Its default is 600 s, or `turnMaxSeconds` when a server
+  lowers that below 600 s, and a server MAY set it to any value up to
+  `turnMaxSeconds`.
+- `turnRequestMaxSeconds` is the longest duration a request may name
+  (§7.3). It is **off by default**; the developer who deploys the server
+  turns it on with a value up to `turnMaxSeconds`, and until then `limits`
+  leaves its key out.
+- The app MAY choose a duration from 1 s to `turnMaxSeconds` for a turn whose
+  request names none, and MAY shorten one a request names, but never
+  lengthens it. The duration written is the one the turn runs with.
+- A server run (§5.1 rule 8) has the duration the app names for it, or
+  `turnDefaultSeconds` when it names none. The archive run written while no
+  run is open (§5.4 rule 13) always has `turnDefaultSeconds`.
+
 | Limit                                                           | Default                                  | `limits` key                   | When exceeded                                                                                       |
 | --------------------------------------------------------------- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Request body                                                    | 65 536 bytes                             | `bodyMaxBytes`                 | `413 body_too_large`                                                                                |
@@ -393,7 +421,9 @@ Each per-caller limit holds for the whole deployment, not for each process.
 | Running plus queued user turns per caller, across conversations | Off                                      | `activeTurnsMaxPerCaller`      | `429 rate_limited`                                                                                  |
 | Conversations created per caller in any 60 seconds              | Off                                      | `conversationsCreatePerMinute` | `429 rate_limited` + `Retry-After`                                                                  |
 | Open streams per caller                                         | Off                                      | `streamsMaxPerCaller`          | `429 rate_limited` on the stream route                                                              |
-| Run duration, `RUN_STARTED` to terminal                         | 600 s                                    | `turnMaxSeconds`               | Recovery writes `RUN_ERROR turn_timeout`, or `turn_lost` if the lease expired first (§5.3 rule 11). |
+| Run duration, `RUN_STARTED` to terminal (`maxSeconds`)          | 7 200 s, at most 86 400 s                | `turnMaxSeconds`               | Recovery writes `RUN_ERROR turn_timeout`, or `turn_lost` if the lease expired first (§5.3 rule 11). |
+| Run duration when neither request nor app names one             | 600 s                                    | `turnDefaultSeconds`           | –                                                                                                   |
+| Run duration a request may name                                 | Off                                      | `turnRequestMaxSeconds`        | `422 invalid_request` (§7.3)                                                                        |
 | Stream lifetime                                                 | 300 s                                    | `streamMaxSeconds`             | The server closes the stream (§8.5).                                                                |
 | `limit` on `GET …/events`                                       | default 100, max 500                     | `eventsPageMax`                | Clamped.                                                                                            |
 | `limit` on `GET /conversations`                                 | default 20, max 100                      | `conversationsPageMax`         | Clamped.                                                                                            |
@@ -553,12 +583,29 @@ Every event also has `type` and `timestamp`.
 
 ```ts
 type RunInfo =
-  | { source: 'text'; clientTurnId: string }
-  | { source: 'intent'; clientTurnId: string; intent: string; label?: string }
-  | { source: 'card'; clientTurnId: string; cardId: string; action: string }
-  | { source: 'server' };
+  | { source: 'text'; clientTurnId: string; maxSeconds: number }
+  | {
+      source: 'intent';
+      clientTurnId: string;
+      intent: string;
+      label?: string;
+      maxSeconds: number;
+    }
+  | {
+      source: 'card';
+      clientTurnId: string;
+      cardId: string;
+      action: string;
+      maxSeconds: number;
+    }
+  | { source: 'server'; maxSeconds: number };
 ```
 
+- `maxSeconds` is the run's duration in whole seconds, from 1 to 86 400
+  (§2.7). Every `RunInfo` a server writes carries it, including the archive
+  run's, so each turn's duration stays in the log whatever the server's
+  settings become later. A reader treats it as optional: when it is missing
+  or not an integer, it is absent, and the event is still valid (§2.6).
 - `clientTurnId` lets the tab that sent the turn match the run to its
   optimistic item, even when the stream delivers the run before the `POST`
   response.
@@ -742,14 +789,15 @@ answers**, so the `turnId` in the response is always in the log.
 
 11. **Leases and recovery** (defaults are server settings, not published).
     - Execution holds a lease with a time-to-live (TTL), default **30 s**. The
-      TTL is always less than `turnMaxSeconds`, so a server that lowers
-      `turnMaxSeconds` to 30 s or less needs a shorter TTL as well. Taking the
+      TTL is the same for every run, whatever its `maxSeconds`, so a run
+      whose deadline comes before its lease's expiry ends with
+      `turn_timeout` even when its worker died. Taking the
       lease, each heartbeat and each append of the run's handler set its
       expiry to that clock reading plus the TTL. A lease has expired when the
       clock reading is at or past its expiry, and an expired lease is never
       renewed.
-    - A run's **deadline** is its `RUN_STARTED` timestamp plus
-      `turnMaxSeconds`; it has passed when the clock reading is past it
+    - A run's **deadline** is its `RUN_STARTED` timestamp plus its
+      `maxSeconds` (§4.1); it has passed when the clock reading is past it
       (§2.4). From then on the handler's appends fail, as under an expired
       lease (rule 7).
     - Whoever writes a `RUN_STARTED` takes that run's lease and MUST dispatch
@@ -1329,18 +1377,26 @@ ErrorBody      = { code, message, retryable?: boolean }
 ### 7.3 Typed turns
 
 `POST /conversations/{id}/turns` with
-`SubmitTurn {clientTurnId, text, pageContext?}`.
+`SubmitTurn {clientTurnId, text, maxSeconds?, pageContext?}`.
 
 Returns `202 TurnAccepted` (created) or `200 TurnAccepted` (replay, §7.4).
 Route errors: `404 conversation_not_found`, `409 conversation_archived`,
 `409 idempotency_conflict`, `429 turn_queue_full`, `429 rate_limited`.
 
+**Duration.** `maxSeconds`, on all three turn routes, names the turn's
+duration in whole seconds (§2.7). It is part of schema validation: while
+`turnRequestMaxSeconds` is off, a body that has `maxSeconds` answers
+`422 invalid_request`, and while it is on, so does a value below 1 or above
+`turnRequestMaxSeconds`. The app MAY shorten the duration (§2.7); the turn's
+`RUN_STARTED`, and its `turn_queued` when it waits, carry the duration it
+runs with.
+
 ### 7.4 Intents, card answers and idempotency
 
-| Method and path                                  | Body                                                       | Additional errors                                                                                            |
-| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `POST /conversations/{id}/intents`               | `SubmitIntent {clientTurnId, intent, args?, pageContext?}` | `422 intent_unknown`, `422 invalid_args`                                                                     |
-| `POST /conversations/{id}/cards/{cardId}/answer` | `AnswerCard {clientTurnId, action, args?, pageContext?}`   | `404 card_not_found`, `409 card_answered`, `409 card_expired`, `422 card_action_unknown`, `422 invalid_args` |
+| Method and path                                  | Body                                                                    | Additional errors                                                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST /conversations/{id}/intents`               | `SubmitIntent {clientTurnId, intent, args?, maxSeconds?, pageContext?}` | `422 intent_unknown`, `422 invalid_args`                                                                     |
+| `POST /conversations/{id}/cards/{cardId}/answer` | `AnswerCard {clientTurnId, action, args?, maxSeconds?, pageContext?}`   | `404 card_not_found`, `409 card_answered`, `409 card_expired`, `422 card_action_unknown`, `422 invalid_args` |
 
 Both return `202` or `200 TurnAccepted` and share the errors of §7.3.
 
@@ -1355,8 +1411,9 @@ Both return `202` or `200 TurnAccepted` and share the errors of §7.3.
   the log after it (§5.3 rule 11).
 - **Meaning fields.** A replay must use the same route and the same meaning
   fields: `text` (typed turn); `intent`, `args` (intent); `cardId`, `action`,
-  `args` (answer). Otherwise `409 idempotency_conflict`. `pageContext` is not
-  compared.
+  `args` (answer); and `maxSeconds` on all three, where an absent
+  `maxSeconds` differs from every number. Otherwise
+  `409 idempotency_conflict`. `pageContext` is not compared.
 - **Comparison.** Meaning fields are compared as the
   [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JCS) canonical JSON of
   the parsed values. Key order is ignored, an absent `args` counts as `{}`,
@@ -1445,13 +1502,15 @@ so an archive that commits after step 1 still answers
 200 Health = { status: "ok", contract: "0.1.0", contracts?: string[], server?: { name, version }, limits: Limits }
 Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMax, activeTurnsMaxPerCaller?,
            conversationsCreatePerMinute?, streamsMaxPerCaller?, eventsPageMax, conversationsPageMax,
-           turnMaxSeconds, streamMaxSeconds }
+           turnMaxSeconds, turnDefaultSeconds, turnRequestMaxSeconds?, streamMaxSeconds }
 ```
 
 - `server` is **absent by default**; a server sends it only when its operator
   turns it on.
-- `activeTurnsMaxPerCaller`, `conversationsCreatePerMinute` and
-  `streamsMaxPerCaller` are present only when that limit is on (§2.7).
+- `activeTurnsMaxPerCaller`, `conversationsCreatePerMinute`,
+  `streamsMaxPerCaller` and `turnRequestMaxSeconds` are present only when
+  that limit is on (§2.7). A client that offers a duration field SHOULD show
+  it only while `turnRequestMaxSeconds` is present.
 - A client reads `limits` like any response (§2.6), and also requires each
   value to be a positive integer. When a required key is missing or unusable,
   it ignores `limits` and uses the defaults of §2.7. An optional key with an
@@ -1538,7 +1597,7 @@ Chat-Kit-Contract: 0.1.0
 retry: 3000
 
 id: 41
-data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t9","metadata":{"chat-kit":{"source":"text","clientTurnId":"k9"}}}
+data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t9","metadata":{"chat-kit":{"source":"text","clientTurnId":"k9","maxSeconds":600}}}
 
 : keepalive
 
@@ -1734,7 +1793,7 @@ dropped as a duplicate, and it never moves the cursor.
 | -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | `turn_failed`              | true                                | The handler or the model failed. Generic default.                                       |
 | `turn_lost`                | true                                | The worker died: recovery found its lease expired first (rule 11).                      |
-| `turn_timeout`             | true                                | The turn exceeded `turnMaxSeconds`: recovery found its deadline passed first (rule 11). |
+| `turn_timeout`             | true                                | The turn outlived its `maxSeconds`: recovery found its deadline passed first (rule 11). |
 | app codes (any other code) | set by the app; `false` when absent | Open set; the client shows `message`.                                                   |
 
 `turn_failed`, `turn_lost` and `turn_timeout` belong to the library. A server
@@ -1808,13 +1867,16 @@ lists every fixture and the rule it shows.
   the rules of §1.5, §2, §4.1, §7, §8.2, §8.4, §8.5 and §9 that a log cannot
   show, and the server's side of §5 (queue, cancel, archive, recovery) at the
   HTTP boundary.
-  - `settings` holds the server settings the file changes: lowered or
+  - `settings` holds the server settings the file changes: changed or
     per-caller `limits`, as `/health` publishes them (§2.7), the lease TTL
     `leaseTtlMs` (§5.3 rule 11, not published) and the CORS allowlist (§7.10).
   - `app` describes what the app provides: the caller each bearer token
     authenticates, the scopes the scope check denies, each intent with the
-    scopes where it needs no capability, the capabilities per scope and
-    caller, the card kinds, the title and whether the server is healthy.
+    scopes where it needs no capability and, optionally, its `maxSeconds`
+    (the duration the app gives the intent's turns, §2.7), the capabilities
+    per scope and caller, the card kinds, the title and whether the server is
+    healthy. An intent's `maxSeconds` is the duration of its turns when the
+    request names none, and it shortens a longer one the request names.
   - A server mints its own ids (§2.9), and a fixture cannot know them, so
     `ids` lists the ids the fixture writes for them, in the order they first
     appear: exchange by exchange, in the appended records and then in the
@@ -1890,11 +1952,15 @@ lists every fixture and the rule it shows.
     its order, and no expected order rests on a minted id; an events or list
     page holds at most its `limit`, clamped and lowered as §2.7 says; each
     intent `label` is the one §4.1 resolves from the app's capabilities;
-    every lowered limit stays positive and at most its default, and the
-    lease TTL stays below `turnMaxSeconds`; `ids` lists the minted ids in the
-    order they first appear. Which check of §7.0 answers a request that breaks
-    several, and what a scenario shows beyond these checks, are checked by
-    reviewing the fixture's diff.
+    every limit stays positive and at most its default, except that
+    `turnMaxSeconds` is at most 86 400 and `turnDefaultSeconds` and
+    `turnRequestMaxSeconds` are at most `turnMaxSeconds`; each app intent's
+    `maxSeconds` is at most `turnMaxSeconds`; each accepted turn's
+    `RUN_STARTED` or `turn_queued` carries the duration §2.7 gives it, and an
+    idle conversation's archive run carries `turnDefaultSeconds`; `ids` lists
+    the minted ids in the order they first appear. Which check of §7.0 answers a
+    request that breaks several, and what a scenario shows beyond these
+    checks, are checked by reviewing the fixture's diff.
 
 The expected timelines are written by hand in
 `python/src/chat_kit/contract/reader_fixtures.py`, the expected frames in
@@ -1939,7 +2005,7 @@ The log of
 a typed turn and a reply streamed in three deltas.
 
 ```jsonl
-{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}}
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
 {"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
 {"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"What does this page cover?"}}
 {"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
@@ -1975,7 +2041,7 @@ GET /capabilities?scope=help-panel → 200
 {"capabilities":[{"id":"summarize","label":"Summarize this page","intent":"summarize_page","icon":"summary"}]}
 
 GET /health → 200
-{"status":"ok","contract":"0.1.0","limits":{"bodyMaxBytes":65536,"textMaxChars":4000,"jsonMaxBytes":16384,"jsonMaxDepth":32,"queuedTurnsMax":5,"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":600,"streamMaxSeconds":300}}
+{"status":"ok","contract":"0.1.0","limits":{"bodyMaxBytes":65536,"textMaxChars":4000,"jsonMaxBytes":16384,"jsonMaxDepth":32,"queuedTurnsMax":5,"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":7200,"turnDefaultSeconds":600,"streamMaxSeconds":300}}
 
 POST /conversations/c1/cards/card1/answer {"clientTurnId":"k9","action":"yes"} → 409
 {"code":"card_answered","message":"This card was already answered."}

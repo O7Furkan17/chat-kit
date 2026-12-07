@@ -51,7 +51,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -120,7 +121,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -179,7 +181,8 @@
               "turnId": "t2",
               "info": {
                 "source": "text",
-                "clientTurnId": "k2"
+                "clientTurnId": "k2",
+                "maxSeconds": 600
               },
               "text": "Skip the fixes."
             }
@@ -196,7 +199,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k3",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -221,7 +225,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -280,7 +285,8 @@
               "turnId": "t2",
               "info": {
                 "source": "text",
-                "clientTurnId": "k2"
+                "clientTurnId": "k2",
+                "maxSeconds": 600
               },
               "text": "Skip the fixes."
             }
@@ -306,7 +312,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k0"
+                "clientTurnId": "k0",
+                "maxSeconds": 600
               }
             }
           }
@@ -386,7 +393,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -447,7 +455,8 @@
                 "source": "card",
                 "clientTurnId": "k2",
                 "cardId": "card1",
-                "action": "yes"
+                "action": "yes",
+                "maxSeconds": 600
               }
             }
           }
@@ -501,7 +510,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -570,7 +580,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -630,7 +641,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k2",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -646,7 +658,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k3",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -662,7 +675,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k4",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -678,7 +692,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k5",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -694,7 +709,8 @@
               "info": {
                 "source": "intent",
                 "clientTurnId": "k6",
-                "intent": "refresh_context"
+                "intent": "refresh_context",
+                "maxSeconds": 600
               }
             }
           }
@@ -719,7 +735,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k0"
+                "clientTurnId": "k0",
+                "maxSeconds": 600
               }
             }
           }
@@ -772,7 +789,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -841,7 +859,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -910,7 +929,8 @@
             "metadata": {
               "chat-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -1083,7 +1103,8 @@
                   "chat-kit": {
                     "source": "intent",
                     "clientTurnId": "k3",
-                    "intent": "refresh_context"
+                    "intent": "refresh_context",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -1220,7 +1241,8 @@
                     "source": "card",
                     "clientTurnId": "k2",
                     "cardId": "card1",
-                    "action": "yes"
+                    "action": "yes",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -1289,7 +1311,8 @@
                 "metadata": {
                   "chat-kit": {
                     "source": "text",
-                    "clientTurnId": "k9"
+                    "clientTurnId": "k9",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -1385,7 +1408,8 @@
                   "chat-kit": {
                     "source": "intent",
                     "clientTurnId": "k2",
-                    "intent": "refresh_context"
+                    "intent": "refresh_context",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -1400,7 +1424,8 @@
                   "turnId": "t8",
                   "info": {
                     "source": "text",
-                    "clientTurnId": "k8"
+                    "clientTurnId": "k8",
+                    "maxSeconds": 600
                   },
                   "text": "Sixth."
                 }

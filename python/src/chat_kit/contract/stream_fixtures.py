@@ -20,7 +20,7 @@ _NUL: Final = chr(0)
 
 _STARTED: Final = (
     '{"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1",'
-    '"runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1"}}}'
+    '"runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}'
 )
 _START: Final = (
     '{"type":"TEXT_MESSAGE_START","timestamp":1764000000000,'

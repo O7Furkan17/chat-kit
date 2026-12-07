@@ -71,7 +71,8 @@ class Accept:
 
     Attributes:
         caller_id: Who sent the request.
-        info: What starts the turn, as its `RUN_STARTED` will carry it.
+        info: What starts the turn, as its `RUN_STARTED` will carry it, with
+            the duration the turn runs with: at most `turn_max_seconds`.
         meaning_hash: The hash of the request's meaning fields.
         text: The typed text of a text turn.
         args: The arguments of an intent or a card answer.
@@ -79,6 +80,8 @@ class Accept:
         refusal: The app's verdict on the intent or the arguments, taken
             before the lock; None when it accepts them.
         summary: The app's one-line summary of a card answer.
+        requested_seconds: The duration the request names, or None when it
+            names none. The app may shorten it but never lengthen it.
     """
 
     caller_id: str
@@ -89,6 +92,7 @@ class Accept:
     page_context: JsonObject | None = None
     refusal: Literal["intent_unknown", "invalid_args"] | None = None
     summary: str | None = None
+    requested_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -264,10 +268,13 @@ class StartServerRun:
     Attributes:
         job: The name of the job the run's handler does.
         args: The job's arguments.
+        max_seconds: The run's duration, at most `turn_max_seconds`. `None`
+            means `turn_seconds_default`.
     """
 
     job: str
     args: JsonObject | None = None
+    max_seconds: int | None = None
 
 
 Command = (
@@ -605,12 +612,23 @@ class _Step:
         if started:
             self._take_lease()
 
+    def _within_longest(self, max_seconds: int) -> None:
+        # §2.7: no run is given more than turnMaxSeconds when its duration is
+        # fixed. The route refuses a request that names more, so a longer one
+        # is the app's mistake. A queued run is not checked again when it
+        # starts: it keeps the duration it was accepted with.
+        if max_seconds > self._settings.turn_max_seconds:
+            raise ValueError(
+                f"a run of {max_seconds} s is longer than turn_max_seconds "
+                f"({self._settings.turn_max_seconds} s)"
+            )
+
     def _recover(self) -> None:
         # Rule 11: the code names the first cause.
         run = self._state.run
         if run is None:
             return
-        deadline = run.started_ms + self._settings.turn_max_seconds * 1000
+        deadline = run.deadline_ms
         if self._now < run.lease_expires_ms and self._now <= deadline:
             return
         code = "turn_timeout" if deadline < run.lease_expires_ms else "turn_lost"
@@ -625,6 +643,14 @@ class _Step:
     # Commands ----------------------------------------------------------------
 
     def accept(self, cmd: Accept) -> Outcome:
+        self._within_longest(cmd.info.max_seconds)
+        requested = cmd.requested_seconds
+        if requested is not None and cmd.info.max_seconds > requested:
+            # §2.7: the app may shorten a named duration, never lengthen it.
+            raise ValueError(
+                f"a run of {cmd.info.max_seconds} s is longer than the request "
+                f"names ({requested} s)"
+            )
         self._recover()
         info = cmd.info
         known = self._view.replayed
@@ -856,7 +882,9 @@ class _Step:
         if run is None:
             # The archive's own run starts and ends in this append, so it has
             # no handler and takes no lease (rule 11).
-            row = TurnRow(self._ids(), ServerSource(), "succeeded")
+            # Its duration is written like any run's (§4.1).
+            info = ServerSource(max_seconds=self._settings.turn_seconds_default)
+            row = TurnRow(self._ids(), info, "succeeded")
             self._turns[row.turn_id] = row
             finished = self._run_finished(row.turn_id, "success")
             self._write([self._run_started(row), notice, finished])
@@ -880,13 +908,17 @@ class _Step:
         return Done()
 
     def start_server_run(self, cmd: StartServerRun) -> Outcome:
+        max_seconds = cmd.max_seconds
+        if max_seconds is None:
+            max_seconds = self._settings.turn_seconds_default
+        self._within_longest(max_seconds)
         self._recover()
         if self._state.archived:
             return Refused("conversation_archived")
         held = sum(entry.source == "server" for entry in self._state.queue)
         if held >= self._settings.server_runs_max:
             return Refused("server_runs_full")
-        info: RunInfo = ServerSource()
+        info: RunInfo = ServerSource(max_seconds=max_seconds)
         row = TurnRow(self._ids(), info, "queued", args=cmd.args, job=cmd.job)
         if self._state.run is None:
             self._write(self._begin(row))
@@ -928,6 +960,9 @@ def step(
             forbids: an app event that breaks §5.6 rule 23, a record over
             65 536 bytes, a card too large to get its final snapshot, an app
             CUSTOM value over 16 384 bytes, or a bug in the server.
+        ValueError: If an `Accept` or a `StartServerRun` gives its run a
+            duration longer than `turn_max_seconds`, or an `Accept` gives it
+            a duration longer than the one its request names.
         pydantic.ValidationError: If an `Emit` operation carries a value the
             wire models refuse, such as a label that is too long.
     """

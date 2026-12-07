@@ -13,13 +13,19 @@ from pydantic.dataclasses import dataclass
 from pydantic_core import Url
 
 from chat_kit.contract import Limits
-from chat_kit.contract.wire import MAX_SAFE_INTEGER
+from chat_kit.contract.wire import MAX_SAFE_INTEGER, TURN_SECONDS_MAX
 
 EVENTS_PAGE_DEFAULT: Final = 100
 """The `limit` the events route uses when a request sends none (§2.7)."""
 
 CONVERSATIONS_PAGE_DEFAULT: Final = 20
 """The `limit` the conversation list uses when a request sends none (§2.7)."""
+
+TURN_DEFAULT_SECONDS: Final = 600
+"""The default run duration before `turn_max_seconds` lowers it (§2.7).
+
+`Settings.turn_seconds_default` gives the duration in force.
+"""
 
 # Closed and strict, as the wire models are: a misspelt setting, a `True` or
 # a `"5"` is refused, never ignored or converted.
@@ -80,13 +86,21 @@ def _capped(default: int) -> Any:
 # Off until the deployer sets one; only the wire's integer range bounds it.
 _PerCaller = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)] | None
 
+# A run duration in seconds. These may be raised as well as lowered, up to the
+# contract's bound (CONTRACT.md §2.7).
+_Seconds = Annotated[int, Field(ge=1, le=TURN_SECONDS_MAX)]
+
 
 @dataclass(frozen=True, kw_only=True, config=_CONFIG)
 class Settings:
     """What a server enforces and publishes.
 
-    Each limit with a default may be lowered but never raised. The per-caller
-    limits are off (`None`) until the deployer turns them on.
+    Each limit with a default may be lowered but never raised. The run
+    durations are the exception: `turn_max_seconds` may be raised up to
+    86 400 seconds, and `turn_default_seconds` and `turn_request_max_seconds`
+    may be set up to `turn_max_seconds`. The per-caller limits and
+    `turn_request_max_seconds` are off (`None`) until the deployer turns them
+    on.
 
     Attributes:
         body_max_bytes: Largest request body, in bytes.
@@ -96,7 +110,14 @@ class Settings:
         queued_turns_max: Most queued user turns per conversation.
         events_page_max: Largest `limit` on the events route.
         conversations_page_max: Largest `limit` on the conversation list.
-        turn_max_seconds: Longest run, in seconds.
+        turn_max_seconds: Longest duration a run may have, in seconds.
+        turn_default_seconds: Duration of a run when neither its request nor
+            the app names one; at most `turn_max_seconds`. While it is
+            `None`, the duration is 600 seconds, or `turn_max_seconds` when
+            that is lower; `turn_seconds_default` gives the one in force.
+        turn_request_max_seconds: Longest duration a request may name; at
+            most `turn_max_seconds`. While it is `None`, a request that names
+            one is refused (CONTRACT.md §7.3).
         stream_max_seconds: Longest stream lifetime, in seconds.
         active_turns_max_per_caller: Most running plus queued user turns per
             caller, across conversations.
@@ -104,9 +125,9 @@ class Settings:
             create in any 60 seconds.
         streams_max_per_caller: Most open streams per caller.
         lease_ttl_ms: How long a run's lease lasts without a heartbeat or an
-            append (CONTRACT.md §5.3 rule 11). Must be shorter than
-            `turn_max_seconds`: a lowered `turn_max_seconds` needs a lease
-            TTL set to match, which the settings never pick by themselves.
+            append (CONTRACT.md §5.3 rule 11). It is the same for every run,
+            so a run whose deadline comes first ends with `turn_timeout` even
+            when its worker died.
         server_runs_max: Most server-initiated runs that may wait in one
             conversation (§5.1 rule 8).
         cors: The cross-origin allowlist, or `None` to serve no CORS headers.
@@ -114,7 +135,8 @@ class Settings:
     Raises:
         pydantic.ValidationError: If a value is outside its range or a name
             is not a setting; the error lists every such setting. Also if
-            `lease_ttl_ms` is not shorter than `turn_max_seconds`.
+            `turn_default_seconds` or `turn_request_max_seconds` is above
+            `turn_max_seconds`.
     """
 
     body_max_bytes: int = _capped(65_536)
@@ -124,7 +146,9 @@ class Settings:
     queued_turns_max: int = _capped(5)
     events_page_max: int = _capped(500)
     conversations_page_max: int = _capped(100)
-    turn_max_seconds: int = _capped(600)
+    turn_max_seconds: _Seconds = Field(default=7_200, kw_only=True)
+    turn_default_seconds: _Seconds | None = None
+    turn_request_max_seconds: _Seconds | None = None
     stream_max_seconds: int = _capped(300)
     active_turns_max_per_caller: _PerCaller = None
     conversations_create_per_minute: _PerCaller = None
@@ -134,12 +158,13 @@ class Settings:
     cors: Cors | None = None
 
     def __post_init__(self) -> None:
-        run_ms = self.turn_max_seconds * 1000
-        if self.lease_ttl_ms >= run_ms:
-            raise ValueError(
-                "lease_ttl_ms must be shorter than turn_max_seconds, "
-                f"so at most {run_ms - 1} ms"
-            )
+        for name in ("turn_default_seconds", "turn_request_max_seconds"):
+            value = getattr(self, name)
+            if value is not None and value > self.turn_max_seconds:
+                raise ValueError(
+                    f"{name} must be at most turn_max_seconds, "
+                    f"so at most {self.turn_max_seconds}"
+                )
 
     @property
     def events_page_default(self) -> int:
@@ -151,10 +176,19 @@ class Settings:
         """The conversation list's default `limit`, lowered with its maximum."""
         return min(CONVERSATIONS_PAGE_DEFAULT, self.conversations_page_max)
 
+    @property
+    def turn_seconds_default(self) -> int:
+        """The default run duration in force, lowered with `turn_max_seconds`."""
+        if self.turn_default_seconds is not None:
+            return self.turn_default_seconds
+        return min(TURN_DEFAULT_SECONDS, self.turn_max_seconds)
+
     def limits(self) -> Limits:
         """The limits `GET /health` publishes: the values this object enforces.
 
         Returns:
-            The published limits. A per-caller limit that is off has no key.
+            The published limits. A limit that is off has no key.
         """
-        return Limits.model_validate(self, from_attributes=True)
+        values = {name: getattr(self, name) for name in Limits.model_fields}
+        values["turn_default_seconds"] = self.turn_seconds_default
+        return Limits.model_validate(values)

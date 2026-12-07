@@ -10,7 +10,8 @@
       "runId": "t1",
       "metadata": {
         "chat_kit": {
-          "source": "server"
+          "source": "server",
+          "maxSeconds": 600
         }
       }
     }

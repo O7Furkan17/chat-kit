@@ -103,8 +103,8 @@ _LIMITS_JSON = (
     '{"bodyMaxBytes":65536,"textMaxChars":4000,"jsonMaxBytes":16384,'
     '"jsonMaxDepth":32,"queuedTurnsMax":%s,"activeTurnsMaxPerCaller":10,'
     '"conversationsCreatePerMinute":10,"streamsMaxPerCaller":10,'
-    '"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":600,'
-    '"streamMaxSeconds":300}'
+    '"eventsPageMax":500,"conversationsPageMax":100,"turnMaxSeconds":7200,'
+    '"turnDefaultSeconds":600,"turnRequestMaxSeconds":900,"streamMaxSeconds":300}'
 )
 
 # Contract-typed integer fields, with `%s` where the number goes.
@@ -203,7 +203,8 @@ _LIMITS = {
     "streamsMaxPerCaller": 10,
     "eventsPageMax": 500,
     "conversationsPageMax": 100,
-    "turnMaxSeconds": 600,
+    "turnMaxSeconds": 7200,
+    "turnDefaultSeconds": 600,
     "streamMaxSeconds": 300,
 }
 

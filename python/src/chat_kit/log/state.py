@@ -27,6 +27,8 @@ class OpenRun:
         source: What started the turn.
         started_ms: The timestamp of its `RUN_STARTED`, where its duration
             starts (§2.4).
+        deadline_ms: Its `RUN_STARTED` timestamp plus its `maxSeconds`; the
+            deadline has passed once the clock is past it (§5.3 rule 11).
         lease_expires_ms: When its lease expires (§5.3 rule 11). The log does
             not record leases, so a state rebuilt from the log has 0 here.
     """
@@ -34,6 +36,7 @@ class OpenRun:
     turn_id: str
     source: Source
     started_ms: int
+    deadline_ms: int
     lease_expires_ms: int = 0
 
 

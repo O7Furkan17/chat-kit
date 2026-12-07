@@ -171,7 +171,8 @@
                     "source": "intent",
                     "clientTurnId": "k1",
                     "intent": "summarize_page",
-                    "label": "Summarize this page"
+                    "label": "Summarize this page",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -236,7 +237,8 @@
                   "chat-kit": {
                     "source": "intent",
                     "clientTurnId": "k2",
-                    "intent": "ping"
+                    "intent": "ping",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -351,7 +353,8 @@
                   "chat-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
-                    "intent": "ping"
+                    "intent": "ping",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -416,7 +419,8 @@
                   "chat-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
-                    "intent": "admin_report"
+                    "intent": "admin_report",
+                    "maxSeconds": 600
                   }
                 }
               }
