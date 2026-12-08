@@ -727,6 +727,12 @@ below and against each rule a log shows on its own (§10).
    - Clients cannot cancel it before it ends: `409 turn_not_cancellable`
      (rule 12). Archive still ends a running one with
      `RUN_FINISHED{cancelled}` (rule 13).
+   - A server MAY withdraw a held server run by its job and merge key, for
+     example when the work it was held for is cancelled. The run leaves the
+     queue and never starts. It has no record, so the withdrawal writes
+     nothing of its own. A run that has started is not held, so a withdrawal
+     that finds no held run for the job and key withdraws nothing. A
+     withdrawal is decided before the recovery that is due (rule 11).
 
 **Grammar** (order only; overlap is governed by rules 14–22):
 
@@ -815,8 +821,8 @@ answers**, so the `turnId` in the response is always in the log.
       one append, so it has no handler and takes no lease.
     - Recovery runs at least once per TTL, and on every request that touches
       the conversation: one that passes the conversation's lookup (§7.0
-      step 8). Except for a cancel or an archive (below), such a request
-      writes the recovery that is due before it reads the log. The current
+      step 8). Except for a cancel, an archive or a withdrawal (below), such
+      a request writes the recovery that is due before it reads the log. The current
       and list routes (§7.2) look no conversation up by id, so they touch none
       and write no recovery: a `Conversation` they return shows the open run
       until a request that touches it writes recovery. When the open run's
@@ -827,10 +833,11 @@ answers**, so the `turnId` in the response is always in the log.
       handler that keeps its lease but never ends therefore ends with
       `turn_timeout`. A cancel of the open run and an archive end that run as
       rules 12 and 13 say, whatever its deadline and lease.
-    - **Cancel and archive come first.** A cancel (rule 12) or an archive
-      (rule 13) that arrives while recovery would end the open run is decided
-      on the log as it stands. Its records come first in one append, and
-      recovery writes in the same append only what is still due:
+    - **Cancel, archive and withdrawal come first.** A cancel (rule 12), an
+      archive (rule 13) or a server's withdrawal of a held server run (rule 8)
+      that arrives while recovery would end the open run is decided on the
+      log as it stands. Its records come first in one append, and recovery
+      writes in the same append only what is still due:
       - cancel of the open run ends it with `RUN_FINISHED{cancelled}`, and
         archive writes its form for an open run; that run gets no
         `RUN_ERROR`;
@@ -839,12 +846,15 @@ answers**, so the `turnId` in the response is always in the log.
         any; the cancelled turn never starts;
       - a refused cancel (`409 turn_not_cancellable`) writes nothing of its
         own; recovery writes as usual.
+      - a withdrawal writes nothing of its own, then recovery's closing
+        records, `RUN_ERROR` and the next queued `RUN_STARTED`, if any; the
+        withdrawn run never starts.
     - **A request that writes nothing of its own** still writes the recovery
       that is due, and its response reads the log after it: a read
       (`GET /conversations/{id}`, `/events`, `/stream`), a replay (§7.4), a
-      cancel of an ended turn (rule 12) and a refused request. A cancel is
-      decided on the log before recovery (above), any other request on the
-      log after it. A replay therefore answers `failed` for the turn whose
+      cancel of an ended turn (rule 12) and a refused request. A cancel and
+      a withdrawal are decided on the log before recovery (above), any other
+      request on the log after it. A replay therefore answers `failed` for the turn whose
       run recovery ended, and `running` for the queued turn recovery started.
     - **Recovery comes before an acceptance.** When a new text turn, intent or
       card answer arrives while recovery would end the open run, recovery's

@@ -18,6 +18,7 @@ from chat_kit.log.kernel import (
     Cancel,
     Cancelled,
     CardOpen,
+    Command,
     Delta,
     Done,
     Emit,
@@ -34,6 +35,7 @@ from chat_kit.log.kernel import (
     StartServerRun,
     ToolEnd,
     ToolStart,
+    WithdrawServerRun,
 )
 from chat_kit.log.serialize import record_json
 from chat_kit.log.state import OpenRun, QueueEntry
@@ -1000,6 +1002,98 @@ def test_a_merged_request_needs_no_room_under_the_bound() -> None:
     assert conversation.do(StartServerRun("report")).result == Refused(
         "server_runs_full"
     )
+
+
+def test_a_withdrawn_server_run_leaves_the_queue_and_writes_nothing() -> None:
+    # A withdrawn held run never starts and touches nothing else (§5.1 rule 8).
+    conversation = _running()
+    conversation.do(StartServerRun("report", key="r2"))
+    conversation.do(StartServerRun("report", {"n": 1}, key="r1"))
+    conversation.do(StartServerRun("report", {"n": 3}, key="r3"))
+    conversation.do(_text("k2"))
+    before, withdrawn = conversation.state, conversation.turns["i4"]
+
+    plan = conversation.do(WithdrawServerRun("report", "r1"))
+
+    assert plan.result == Cancelled("cancelled")
+    assert (plan.append, plan.last_active_at) == ((), None)
+    assert (plan.dispatch, plan.stop) == (None, None)
+    kept = (
+        QueueEntry("i3", "server"),
+        QueueEntry("i5", "server"),
+        QueueEntry("i6", "text"),
+    )
+    assert plan.state == replace(before, queue=kept)
+    assert plan.turns == (replace(withdrawn, status="cancelled"),)
+    started = [conversation.do(Finish(turn)) for turn in ("i1", "i3", "i5")]
+    assert [plan.dispatch for plan in started] == ["i3", "i5", "i6"]
+    assert conversation.turns["i5"].args == {"n": 3}
+
+
+# Nothing held for the job and key, so the withdraw does nothing.
+_NOTHING_HELD = [
+    pytest.param([], id="nothing-at-all"),
+    pytest.param([StartServerRun("report", key="r1")], id="running"),
+    pytest.param([_text("k1"), StartServerRun("digest", key="r1")], id="another-job"),
+    pytest.param([_text("k1"), StartServerRun("report", key="r2")], id="another-key"),
+    pytest.param([_text("k1"), StartServerRun("report")], id="no-key"),
+    pytest.param(
+        [_text("k1"), StartServerRun("report", key="r1"), Archive()], id="archived"
+    ),
+]
+
+
+@pytest.mark.parametrize("before", _NOTHING_HELD)
+def test_a_withdraw_with_nothing_held_does_nothing(before: list[Command]) -> None:
+    conversation = _conversation()
+    for cmd in before:
+        conversation.do(cmd)
+    state, turns = conversation.state, dict(conversation.turns)
+
+    plan = conversation.do(WithdrawServerRun("report", "r1"))
+
+    assert plan.result == Done()
+    assert (plan.append, plan.state, conversation.turns) == ((), state, turns)
+
+
+def test_a_withdraw_comes_before_the_recovery_that_is_due() -> None:
+    # Like a cancel of a queued turn (§5.3 rule 11): the withdrawn run, next
+    # in the queue, never starts; recovery starts the run behind it.
+    conversation = _running()
+    conversation.do(StartServerRun("report", key="r1"))
+    conversation.do(StartServerRun("report", {"n": 2}, key="r2"))
+    conversation.do(_text("k2"))
+
+    plan = conversation.do(WithdrawServerRun("report", "r1"), after_ms=_TTL)
+
+    assert conversation.events(plan) == ["RUN_ERROR turn_lost", "RUN_STARTED i4"]
+    assert (plan.result, plan.dispatch) == (Cancelled("cancelled"), "i4")
+    assert plan.state.queue == (QueueEntry("i5", "text"),)
+    assert conversation.turns["i3"].status == "cancelled"
+    assert conversation.turns["i4"].args == {"n": 2}
+    assert conversation.state_in_log() == conversation.state_from_log()
+
+
+def test_a_withdraw_with_nothing_held_still_writes_the_recovery_that_is_due() -> None:
+    conversation = _running()
+
+    plan = conversation.do(WithdrawServerRun("report", "r1"), after_ms=_TTL)
+
+    assert conversation.events(plan) == ["RUN_ERROR turn_lost"]
+    assert plan.result == Done()
+
+
+def test_a_withdrawn_key_starts_a_new_run_and_frees_its_room() -> None:
+    conversation = _conversation(Settings(server_runs_max=1))
+    conversation.do(_text("k1"))
+    conversation.do(StartServerRun("report", {"n": 1}, key="r1"))
+    conversation.do(WithdrawServerRun("report", "r1"))
+
+    plan = conversation.do(StartServerRun("report", {"n": 2}, key="r1"))
+
+    assert plan.result == Accepted("i4", "queued")
+    assert conversation.turns["i3"].status == "cancelled"
+    assert conversation.turns["i3"].args == {"n": 1}
 
 
 def test_a_server_run_beyond_the_bound_is_refused() -> None:

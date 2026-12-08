@@ -282,8 +282,34 @@ class StartServerRun:
     key: str | None = None
 
 
+@dataclass(frozen=True)
+class WithdrawServerRun:
+    """The server withdraws a held run of its own (§5.1 rule 8).
+
+    The held run of this job and key leaves the queue and never starts,
+    nothing of its own is written, and the answer is `Cancelled`. When none
+    is held, the answer is `Done`: a run that has started is not held.
+
+    Attributes:
+        job: The job of the held run.
+        key: The merge key of the held run.
+    """
+
+    job: str
+    key: str
+
+
 Command = (
-    Accept | Emit | Finish | Fail | Renew | Cancel | Archive | Recover | StartServerRun
+    Accept
+    | Emit
+    | Finish
+    | Fail
+    | Renew
+    | Cancel
+    | Archive
+    | Recover
+    | StartServerRun
+    | WithdrawServerRun
 )
 """Everything that can happen to a conversation."""
 
@@ -338,7 +364,7 @@ class Emitted:
 
 @dataclass(frozen=True)
 class Cancelled:
-    """The answer to a cancel.
+    """The answer to a cancel or a withdrawal.
 
     Attributes:
         status: The turn's status after the cancel.
@@ -452,6 +478,8 @@ class _Step:
         # One clock reading stamps the whole append (§2.4).
         self._ts = max(view.state.last_ts, now_ms)
         self._state = view.state
+        # The state the guard reads this step's append against.
+        self._before = view.state
         self._events: list[ChatEvent] = []
         self._turns: dict[str, TurnRow] = {}
         self._cards: Mapping[str, CardRow] = {}
@@ -490,7 +518,7 @@ class _Step:
             return
         self._events += events
         applied = guard.apply(
-            self._view.state, self._view.cards, self._events, writer=writer
+            self._before, self._view.cards, self._events, writer=writer
         )
         self._cards = applied.cards
         self._state = applied.state
@@ -957,6 +985,23 @@ class _Step:
             self._state = replace(self._state, queue=(*self._state.queue, entry))
         return Accepted(row.turn_id, self._turns[row.turn_id].status)
 
+    def withdraw_server_run(self, cmd: WithdrawServerRun) -> Outcome:
+        # Like a cancel of a queued turn, a withdrawal is decided on the log as
+        # it stands, so the withdrawn run never starts; recovery that is still
+        # due comes after it (§5.3 rule 11).
+        held = self._held_server_run(cmd.job, cmd.key)
+        if held is not None:
+            # A held run has no record (§5.1 rule 8), so withdrawing it
+            # appends nothing.
+            queue = tuple(e for e in self._state.queue if e.turn_id != held.turn_id)
+            self._state = replace(self._state, queue=queue)
+            # Nothing is written before this point, and the recovery written
+            # after it starts the next run that is still held.
+            self._before = self._state
+            self._end_turn(held.turn_id, "cancelled")
+        self._recover()
+        return Done() if held is None else Cancelled("cancelled")
+
 
 def step(
     view: View,
@@ -967,9 +1012,10 @@ def step(
 ) -> Plan:
     """Decide what a command writes.
 
-    Except for a cancel of a waiting or running turn and an archive, a
-    command first writes the recovery that is due (§5.3 rule 11) and is then
-    decided on the log after it. Everything a command writes is one append.
+    Except for a cancel of a waiting or running turn, an archive and a
+    withdrawal, a command first writes the recovery that is due (§5.3
+    rule 11) and is then decided on the log after it. Everything a command
+    writes is one append.
 
     Args:
         view: The conversation as the store loaded it under its lock.
@@ -1013,4 +1059,6 @@ def step(
             result = work.recover()
         case StartServerRun():
             result = work.start_server_run(cmd)
+        case WithdrawServerRun():
+            result = work.withdraw_server_run(cmd)
     return work.plan(result)
