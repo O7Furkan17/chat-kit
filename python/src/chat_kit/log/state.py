@@ -1,7 +1,8 @@
 """What the server keeps about one conversation besides its log.
 
 `ConversationState` is the small state every append reads and rewrites. Its
-size follows the queue and the open items, never the length of the log.
+size follows the queue, the open items and the turns steered into the open
+run, never the length of the log.
 Turns and cards are rows of their own, loaded by id.
 """
 
@@ -31,6 +32,8 @@ class OpenRun:
             deadline has passed once the clock is past it (§5.3 rule 11).
         lease_expires_ms: When its lease expires (§5.3 rule 11). The log does
             not record leases, so a state rebuilt from the log has 0 here.
+        steered: The turns its handler took into it, in the order taken.
+            They end with it and take its status (§5.3).
     """
 
     turn_id: str
@@ -38,6 +41,7 @@ class OpenRun:
     started_ms: int
     deadline_ms: int
     lease_expires_ms: int = 0
+    steered: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -48,10 +52,14 @@ class QueueEntry:
         turn_id: The waiting turn.
         source: What started it. A server run waits without a record
             (§5.1 rule 8), so a state rebuilt from the log has none.
+        sent: Whether a send now named it, directly or as a turn ahead of
+            the one named (§7.5). Sent turns start together, ahead of held
+            server runs.
     """
 
     turn_id: str
     source: Source
+    sent: bool = False
 
 
 @dataclass(frozen=True)

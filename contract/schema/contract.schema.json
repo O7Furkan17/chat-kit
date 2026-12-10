@@ -472,7 +472,8 @@
               "enum": [
                 "chat-kit.conversation_archived",
                 "chat-kit.turn_dequeued",
-                "chat-kit.turn_queued"
+                "chat-kit.turn_queued",
+                "chat-kit.turn_sent_now"
               ]
             },
             "pattern": "^chat-kit\\."
@@ -1055,6 +1056,25 @@
       "title": "RunStartedMeta",
       "type": "object"
     },
+    "SendNowResult": {
+      "additionalProperties": false,
+      "description": "Response of the send-now route (CONTRACT.md §7.5).",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TurnStatus"
+        }
+      },
+      "required": [
+        "turnId",
+        "status"
+      ],
+      "title": "SendNowResult",
+      "type": "object"
+    },
     "ServerInfo": {
       "additionalProperties": false,
       "description": "The server implementation, sent only when the host opts in.",
@@ -1411,8 +1431,13 @@
         "reason": {
           "enum": [
             "cancelled",
-            "archived"
+            "archived",
+            "steered"
           ],
+          "type": "string"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
           "type": "string"
         }
       },
@@ -1446,6 +1471,21 @@
         "info"
       ],
       "title": "TurnQueuedValue",
+      "type": "object"
+    },
+    "TurnSentNowValue": {
+      "additionalProperties": false,
+      "description": "The value of `chat-kit.turn_sent_now`.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "turnId"
+      ],
+      "title": "TurnSentNowValue",
       "type": "object"
     },
     "TurnStatus": {

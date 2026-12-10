@@ -18,6 +18,9 @@ TURN_QUEUED: Final = "chat-kit.turn_queued"
 TURN_DEQUEUED: Final = "chat-kit.turn_dequeued"
 """A queued turn was removed before it started."""
 
+TURN_SENT_NOW: Final = "chat-kit.turn_sent_now"
+"""A send now named the queued text turns that go out now, together."""
+
 CONVERSATION_ARCHIVED: Final = "chat-kit.conversation_archived"
 """The conversation was archived; only its run's terminal event follows."""
 
@@ -54,11 +57,34 @@ class TurnDequeuedValue(WireModel):
 
     Attributes:
         turn_id: The removed turn. It never gets a `RUN_STARTED`.
-        reason: Why the turn was removed.
+        reason: Why the turn was removed. `steered` means the open run took
+            the turn's text (CONTRACT.md §5.2).
+        message_id: The user message that carries a steered turn's text.
+            Present exactly when `reason` is `steered`.
     """
 
     turn_id: Id
-    reason: Literal["cancelled", "archived"]
+    reason: Literal["cancelled", "archived", "steered"]
+    message_id: Opt[Id] = None
+
+    @model_validator(mode="after")
+    def _check_message(self) -> Self:
+        # Like the turn_queued rules, the schema never reaches a CUSTOM value,
+        # so only this model enforces this one.
+        if (self.message_id is not None) != (self.reason == "steered"):
+            raise ValueError("messageId is present exactly when reason is 'steered'")
+        return self
+
+
+class TurnSentNowValue(WireModel):
+    """The value of `chat-kit.turn_sent_now`.
+
+    Attributes:
+        turn_id: The last of the queued turns sent now: it and every queued
+            text turn before it go out together (CONTRACT.md §7.5).
+    """
+
+    turn_id: Id
 
 
 class ConversationArchivedValue(WireModel):
@@ -69,6 +95,7 @@ LIBRARY_CUSTOM_VALUES: Final[Mapping[str, type[WireModel]]] = MappingProxyType(
     {
         TURN_QUEUED: TurnQueuedValue,
         TURN_DEQUEUED: TurnDequeuedValue,
+        TURN_SENT_NOW: TurnSentNowValue,
         CONVERSATION_ARCHIVED: ConversationArchivedValue,
     }
 )

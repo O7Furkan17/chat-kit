@@ -1,0 +1,207 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarise the March invoices.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "March had 14 invoices. ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Also list the unpaid ones."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "And give me the total."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t4",
+            "source": "intent",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t5",
+            "source": "text",
+            "text": "Then export them."
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued",
+          "t3": "queued",
+          "t4": "queued",
+          "t5": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 11
+      }
+    },
+    {
+      "afterSeq": 21,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarise the March invoices.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "March had 14 invoices. ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Also list the unpaid ones.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "And give me the total.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t4",
+            "source": "intent",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t5",
+            "source": "text",
+            "text": "Then export them."
+          }
+        ],
+        "turns": {
+          "t1": "cancelled",
+          "t2": "running",
+          "t3": "running",
+          "t4": "queued",
+          "t5": "queued"
+        },
+        "openRunId": "t2",
+        "archived": false,
+        "cursor": 21
+      }
+    },
+    {
+      "afterSeq": 38,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Summarise the March invoices.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "March had 14 invoices. ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Also list the unpaid ones.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "And give me the total.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Two are unpaid: 7 and 12. The total is 4 120 EUR.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "intent",
+            "turnId": "t4",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "message",
+            "id": "a4",
+            "role": "assistant",
+            "text": "Done. I read the page again.",
+            "state": "done",
+            "turnId": "t4"
+          },
+          {
+            "kind": "message",
+            "id": "u5",
+            "role": "user",
+            "text": "Then export them.",
+            "state": "done",
+            "turnId": "t5"
+          },
+          {
+            "kind": "message",
+            "id": "a5",
+            "role": "assistant",
+            "text": "Exported to invoices-march.csv.",
+            "state": "done",
+            "turnId": "t5"
+          }
+        ],
+        "turns": {
+          "t1": "cancelled",
+          "t2": "succeeded",
+          "t3": "succeeded",
+          "t4": "succeeded",
+          "t5": "succeeded"
+        },
+        "archived": false,
+        "cursor": 38
+      }
+    }
+  ]
+}

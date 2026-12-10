@@ -51,6 +51,7 @@ from chat_kit.contract import (
     RunOutcome,
     RunStarted,
     RunStartedMeta,
+    SendNowResult,
     ServerInfo,
     ServerSource,
     SubmitIntent,
@@ -65,6 +66,7 @@ from chat_kit.contract import (
     TurnAccepted,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
     TurnStatus,
 )
 from chat_kit.contract.wire import MAX_SAFE_INTEGER
@@ -107,6 +109,7 @@ _ROOTS: Final[Sequence[Any]] = (
     # Library CUSTOM values.
     TurnQueuedValue,
     TurnDequeuedValue,
+    TurnSentNowValue,
     ConversationArchivedValue,
     # Routes.
     EmptyBody,
@@ -118,6 +121,7 @@ _ROOTS: Final[Sequence[Any]] = (
     AnswerCard,
     TurnAccepted,
     CancelResult,
+    SendNowResult,
     TurnStatus,
     EventsPage,
     Capability,

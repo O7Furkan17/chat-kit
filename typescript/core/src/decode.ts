@@ -152,7 +152,14 @@ export interface DecodedTurnQueued {
 /** The value of `chat-kit.turn_dequeued`; an unknown reason means `cancelled`. */
 export interface DecodedTurnDequeued {
   readonly turnId: string;
-  readonly reason: 'cancelled' | 'archived';
+  readonly reason: 'cancelled' | 'archived' | 'steered';
+  /** The user message that follows a `steered` notice (§5.2). */
+  readonly messageId?: string;
+}
+
+/** The value of `chat-kit.turn_sent_now`: the last of the queued turns sent now. */
+export interface DecodedTurnSentNow {
+  readonly turnId: string;
 }
 
 /** A library CUSTOM event (`chat-kit.*`) with its typed value. */
@@ -161,6 +168,10 @@ export type LibraryNotice =
   | {
       readonly name: 'chat-kit.turn_dequeued';
       readonly value: DecodedTurnDequeued;
+    }
+  | {
+      readonly name: 'chat-kit.turn_sent_now';
+      readonly value: DecodedTurnSentNow;
     }
   | { readonly name: 'chat-kit.conversation_archived' };
 
@@ -469,12 +480,31 @@ function turnQueued(value: unknown): DecodedTurnQueued {
   return { turnId, info: decoded };
 }
 
+const DEQUEUE_REASONS: ReadonlySet<string> = new Set([
+  'cancelled',
+  'archived',
+  'steered',
+]);
+
 function turnDequeued(value: unknown): DecodedTurnDequeued {
   if (!isObject(value)) fail('turn_dequeued value is not an object');
-  return {
-    turnId: str(value, 'turnId'),
-    reason: str(value, 'reason') === 'archived' ? 'archived' : 'cancelled',
-  };
+  const turnId = str(value, 'turnId');
+  const reason = str(value, 'reason');
+  const messageId = optionalStr(value, 'messageId');
+  if (reason === 'steered') {
+    if (messageId === undefined) fail('a steered turn names no message');
+    return { turnId, reason, messageId };
+  }
+  // An unknown reason falls back to cancelled, and any messageId it carries
+  // is unread.
+  if (!DEQUEUE_REASONS.has(reason)) return { turnId, reason: 'cancelled' };
+  if (messageId !== undefined) fail('only a steered turn names a message');
+  return { turnId, reason: reason === 'archived' ? 'archived' : 'cancelled' };
+}
+
+function turnSentNow(value: unknown): DecodedTurnSentNow {
+  if (!isObject(value)) fail('turn_sent_now value is not an object');
+  return { turnId: str(value, 'turnId') };
 }
 
 function libraryNotice(event: Custom): LibraryNotice | undefined {
@@ -483,6 +513,8 @@ function libraryNotice(event: Custom): LibraryNotice | undefined {
       return { name: event.name, value: turnQueued(event.value) };
     case 'chat-kit.turn_dequeued':
       return { name: event.name, value: turnDequeued(event.value) };
+    case 'chat-kit.turn_sent_now':
+      return { name: event.name, value: turnSentNow(event.value) };
     case 'chat-kit.conversation_archived':
       if (!isObject(event.value))
         fail('conversation_archived value is not an object');

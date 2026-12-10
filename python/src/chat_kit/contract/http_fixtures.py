@@ -27,9 +27,11 @@ from chat_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ConversationArchivedValue,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
 )
 from chat_kit.contract.events import (
     ActivitySnapshot,
@@ -287,9 +289,12 @@ class HandlerStep(_Format):
             lease never expires. `dead` never writes or heartbeats, so its
             lease expires one TTL after its `RUN_STARTED` was written.
             `finish` ends its run with `RUN_FINISHED{success}` at once.
+            `steer` blocks and keeps its lease like `idle`; when a send now
+            asks it to, it takes the queued text turns at once, in one
+            append (CONTRACT.md §5.2).
     """
 
-    handler: Literal["idle", "dead", "finish"]
+    handler: Literal["idle", "dead", "finish", "steer"]
 
 
 class ExchangeStep(_Format):
@@ -469,6 +474,19 @@ def _queued(turn: str, info: RunInfo, text: str | None = None) -> Custom:
 
 def _dequeued(turn: str, reason: Literal["cancelled", "archived"]) -> Custom:
     value = TurnDequeuedValue(turn_id=turn, reason=reason)
+    return Custom(timestamp=0, name=TURN_DEQUEUED, value=value.model_dump(mode="json"))
+
+
+def _sent_now(turn: str) -> Custom:
+    return Custom(
+        timestamp=0,
+        name=TURN_SENT_NOW,
+        value=TurnSentNowValue(turn_id=turn).model_dump(mode="json"),
+    )
+
+
+def _steered(turn: str, message_id: str) -> Custom:
+    value = TurnDequeuedValue(turn_id=turn, reason="steered", message_id=message_id)
     return Custom(timestamp=0, name=TURN_DEQUEUED, value=value.model_dump(mode="json"))
 
 
@@ -716,7 +734,7 @@ class _Builder:
         self._steps.append({"clock": clock})
         self.now = clock
 
-    def handler(self, mode: Literal["idle", "dead", "finish"]) -> None:
+    def handler(self, mode: Literal["idle", "dead", "finish", "steer"]) -> None:
         """Sets what each handler dispatched from now on does."""
         self._steps.append({"handler": mode})
 
@@ -1785,7 +1803,8 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f = _Builder(
         logs,
         "Cancel checks an ended turn first, whatever its source, then refuses a "
-        "queued card answer or a server run that has not ended, then dequeues a "
+        "queued card answer or a running server run with turn_not_cancellable, "
+        "then dequeues a "
         "queued text or intent turn, then ends a running turn itself before it "
         "answers, so the response reads cancelled.",
         ["§5.4 rule 12", "§7.5", "§9.2"],
@@ -1881,6 +1900,124 @@ def _(logs: ValidLog) -> dict[str, Json]:
     )
     f.exchange(cancel("c2", "t1"), _ok(200, _cancel_result("t1", "cancelled")))
     f.exchange(cancel("c2", "t99"), _err(404, "turn_not_found"))
+    return f.build()
+
+
+@_http("send-now")
+def _(logs: ValidLog) -> dict[str, Json]:
+    f = _Builder(
+        logs,
+        "Send now sends every queued user turn from the head of the queue "
+        "through the named one, together; the user turns keep their order. A queued "
+        "intent, or a text turn behind one, is refused with 409 "
+        "turn_not_sendable and nothing is written. While the running turn's "
+        "handler does not steer, one append records the send now, ends that "
+        "turn as cancelled, starts the first sent turn and joins the other to "
+        "its run, so the sent turn reads running. A repeated request writes "
+        "nothing. A steering handler is asked instead and takes the sent turns "
+        "in an append of its own after the request's, so the turn reads queued. "
+        "A running, steered or ended turn reads its status and nothing is "
+        "written.",
+        ["§5.1 rule 6", "§5.2", "§5.4 rule 12", "§7.5", "§9.2"],
+        app={"intents": [{"name": "go", "scopes": "*", "needsCapability": False}]},
+        clock=_T + 1_000,
+    )
+    f.seed("c1", "help-panel", _T)
+    f.handler("idle")
+    turns = "/conversations/c1/turns"
+
+    def submit(key: str, text: str) -> dict[str, Json]:
+        return _post(turns, {"clientTurnId": key, "text": text})
+
+    def send_now(turn: str) -> dict[str, Json]:
+        return _post(f"/conversations/c1/turns/{turn}/send-now", {})
+
+    def queue(turn: str, key: str, text: str) -> None:
+        f.at(f.now + 100)
+        f.mint(turn)
+        f.exchange(
+            submit(key, text),
+            _ok(202, _accepted(turn, "queued", created=True)),
+            f.records(
+                "c1",
+                _queued(
+                    turn, TextSource(max_seconds=_SECONDS, client_turn_id=key), text
+                ),
+            ),
+        )
+
+    f.mint("t1", "u1")
+    f.exchange(
+        submit("k1", "List the invoices."),
+        _ok(202, _accepted("t1", "running", created=True)),
+        f.records("c1", *_text("c1", "t1", "k1", "u1", "List the invoices.")),
+    )
+    queue("t2", "k2", "Only March.")
+    queue("t3", "k3", "And the total.")
+    f.at(f.now + 100)
+    f.mint("t4")
+    f.exchange(
+        _post("/conversations/c1/intents", {"clientTurnId": "k4", "intent": "go"}),
+        _ok(202, _accepted("t4", "queued", created=True)),
+        f.records("c1", _queued("t4", _intent("k4", "go"))),
+    )
+    queue("t5", "k5", "In euros.")
+    f.exchange(send_now("t5"), _err(409, "turn_not_sendable"))
+    f.exchange(send_now("t4"), _err(409, "turn_not_sendable"))
+    f.at(f.now + 100)
+    f.mint("u2", "u3")
+    f.exchange(
+        send_now("t3"),
+        _ok(200, _cancel_result("t3", "running")),
+        f.records(
+            "c1",
+            _sent_now("t3"),
+            _finished("c1", "t1", "cancelled"),
+            *_text("c1", "t2", "k2", "u2", "Only March."),
+            _steered("t3", "u3"),
+            *_user("u3", "And the total."),
+        ),
+    )
+    # The response was lost and the client sends the request again.
+    f.exchange(send_now("t3"), _ok(200, _cancel_result("t3", "running")))
+    f.exchange(send_now("t2"), _ok(200, _cancel_result("t2", "running")))
+    f.handler("steer")
+    f.at(f.now + 100)
+    f.exchange(
+        _post("/conversations/c1/turns/t2/cancel", {}),
+        _ok(200, _cancel_result("t2", "cancelled")),
+        f.records(
+            "c1",
+            _finished("c1", "t2", "cancelled"),
+            _started("c1", "t4", _intent("k4", "go")),
+        ),
+    )
+    queue("t6", "k6", "Rounded.")
+    f.at(f.now + 100)
+    f.mint("u5", "u6")
+    f.exchange(
+        send_now("t6"),
+        _ok(200, _cancel_result("t6", "queued")),
+        f.records("c1", _sent_now("t6")),
+        f.records(
+            "c1",
+            _steered("t5", "u5"),
+            *_user("u5", "In euros."),
+            _steered("t6", "u6"),
+            *_user("u6", "Rounded."),
+        ),
+    )
+    f.exchange(send_now("t6"), _ok(200, _cancel_result("t6", "running")))
+    # A steered turn is cancelled with the run it joined (§5.4 rule 12).
+    f.at(f.now + 100)
+    f.exchange(
+        _post("/conversations/c1/turns/t5/cancel", {}),
+        _ok(200, _cancel_result("t5", "cancelled")),
+        f.records("c1", _finished("c1", "t4", "cancelled")),
+    )
+    f.exchange(send_now("t6"), _ok(200, _cancel_result("t6", "cancelled")))
+    f.exchange(send_now("t1"), _ok(200, _cancel_result("t1", "cancelled")))
+    f.exchange(send_now("t99"), _err(404, "turn_not_found"))
     return f.build()
 
 

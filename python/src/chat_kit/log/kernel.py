@@ -16,6 +16,7 @@ from chat_kit.contract import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ActivitySnapshot,
     AnsweredCard,
     CardAction,
@@ -44,6 +45,7 @@ from chat_kit.contract import (
     ToolCallStart,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
     TurnStatus,
 )
 from chat_kit.contract.wire import MAX_SAFE_INTEGER, JsonObject, WireModel
@@ -188,6 +190,22 @@ class Emit:
 
 
 @dataclass(frozen=True)
+class Steer:
+    """A handler takes queued text turns into its run (§5.2).
+
+    It takes them from the head of the queue, oldest first, and stops at the
+    first turn that is not a text turn, so a held server run or a queued
+    intent at the head leaves nothing to take. Each turn taken is in the log
+    as its `turn_dequeued{steered}` and its text as a user message.
+
+    Attributes:
+        turn_id: The handler's turn.
+    """
+
+    turn_id: str
+
+
+@dataclass(frozen=True)
 class Finish:
     """A handler completes its turn.
 
@@ -249,6 +267,20 @@ class Cancel:
 
 
 @dataclass(frozen=True)
+class SendNow:
+    """A request that a queued turn go out now (§7.5).
+
+    Attributes:
+        turn_id: The turn.
+        steers: Whether the open run's handler takes queued text turns. The
+            server knows which handlers do (§5.2); the log does not say.
+    """
+
+    turn_id: str
+    steers: bool = False
+
+
+@dataclass(frozen=True)
 class Archive:
     """A request to archive the conversation (§5.4 rule 13)."""
 
@@ -302,10 +334,12 @@ class WithdrawServerRun:
 Command = (
     Accept
     | Emit
+    | Steer
     | Finish
     | Fail
     | Renew
     | Cancel
+    | SendNow
     | Archive
     | Recover
     | StartServerRun
@@ -374,11 +408,49 @@ class Cancelled:
 
 
 @dataclass(frozen=True)
+class SteeredTurn:
+    """One turn a handler took into its run.
+
+    Attributes:
+        turn_id: The turn.
+        text: Its typed text.
+        page_context: Its page context. The handler gets it once: the turn's
+            row no longer holds it (§2.9 rule 10).
+    """
+
+    turn_id: str
+    text: str
+    page_context: JsonObject | None
+
+
+@dataclass(frozen=True)
+class Steered:
+    """The turns a handler took into its run.
+
+    Attributes:
+        turns: The turns taken, in queue order; empty when none could be.
+    """
+
+    turns: tuple[SteeredTurn, ...]
+
+
+@dataclass(frozen=True)
+class SentNow:
+    """The answer to a send now.
+
+    Attributes:
+        status: The turn's status after the request.
+    """
+
+    status: TurnStatus
+
+
+@dataclass(frozen=True)
 class Done:
     """The command took effect and has nothing to report."""
 
 
-Outcome = Accepted | Refused | Fenced | Emitted | Cancelled | Done
+Outcome = Accepted | Refused | Fenced | Emitted | Steered | Cancelled | SentNow | Done
 """What a command came to."""
 
 
@@ -389,8 +461,8 @@ class View:
     Attributes:
         conversation_id: The conversation's id.
         state: Its state.
-        turns: The open run's turn, every waiting turn and the turn the
-            command names, by id.
+        turns: The open run's turn, the turns steered into it, every
+            waiting turn and the turn the command names, by id.
         cards: Every open card and the card the command names, by id.
         replayed: The turn that has the command's `clientTurnId`, if any.
         active_turns: The caller's running and queued user turns in every
@@ -426,21 +498,32 @@ class Plan:
         append: The records to append, as one append; may be empty.
         state: The conversation's new state.
         turns: The turns to insert or replace.
+        forget: The turns to delete: server runs that never started. The log
+            has no record of them, so no request may find them (§5.4 rule
+            12).
         cards: The cards to insert or replace.
         last_active_at: The conversation's new `lastActiveAt`, when a turn
             was accepted (§2.4).
         dispatch: The turn whose handler to start.
+        joined: The turns sent now that joined the dispatched turn's run in
+            the append that started it (§7.5). Its handler gets them when it
+            starts; their rows no longer hold the page context.
         stop: The turn whose handler to stop.
+        urge: The turn whose handler to ask to take the queued text turns
+            as soon as it can (§7.5).
         result: What the command came to.
     """
 
     append: tuple[StoredRecord, ...]
     state: ConversationState
     turns: tuple[TurnRow, ...]
+    forget: tuple[str, ...]
     cards: tuple[CardRow, ...]
     last_active_at: int | None
     dispatch: str | None
+    joined: tuple[SteeredTurn, ...]
     stop: str | None
+    urge: str | None
     result: Outcome
 
 
@@ -482,11 +565,14 @@ class _Step:
         self._before = view.state
         self._events: list[ChatEvent] = []
         self._turns: dict[str, TurnRow] = {}
+        self._forget: list[str] = []
         self._cards: Mapping[str, CardRow] = {}
         self._leases: dict[str, int] = {}
         self._last_active: int | None = None
         self._dispatch: str | None = None
+        self._joined: list[SteeredTurn] = []
         self._stop: str | None = None
+        self._urge: str | None = None
 
     def plan(self, result: Outcome) -> Plan:
         first = self._view.state.last_seq + 1
@@ -500,10 +586,13 @@ class _Step:
             append=tuple(records),
             state=self._state,
             turns=tuple(self._turns.values()),
+            forget=tuple(self._forget),
             cards=tuple(self._cards.values()),
             last_active_at=self._last_active,
             dispatch=self._dispatch,
+            joined=tuple(self._joined),
             stop=self._stop,
+            urge=self._urge,
             result=result,
         )
 
@@ -607,6 +696,27 @@ class _Step:
             ]
         return events
 
+    def _take(self, row: TurnRow) -> tuple[list[ChatEvent], SteeredTurn]:
+        # A queued text turn joins the open run: its notice, then its text as
+        # a user message (§5.2).
+        assert row.text is not None
+        message_id = self._ids()
+        notice = TurnDequeuedValue(
+            turn_id=row.turn_id, reason="steered", message_id=message_id
+        )
+        # The handler gets the page context once; it is deleted with the
+        # turn's turn_dequeued (§2.9 rule 10).
+        self._turns[row.turn_id] = replace(row, status="running", page_context=None)
+        events: list[ChatEvent] = [
+            self._custom(TURN_DEQUEUED, notice),
+            TextMessageStart(timestamp=self._ts, message_id=message_id, role="user"),
+            TextMessageContent(
+                timestamp=self._ts, message_id=message_id, delta=row.text
+            ),
+            TextMessageEnd(timestamp=self._ts, message_id=message_id),
+        ]
+        return events, SteeredTurn(row.turn_id, row.text, row.page_context)
+
     def _end_run(
         self,
         end: Sequence[ChatEvent],
@@ -636,12 +746,23 @@ class _Step:
                 TextMessageEnd(timestamp=self._ts, message_id=self._state.message)
             )
         events += end
-        self._end_turn(run.turn_id, status)
+        # A steered turn has the status of the run it joined (§5.3).
+        for turn_id in (run.turn_id, *run.steered):
+            self._end_turn(turn_id, status)
         if stop:
             self._stop = run.turn_id
         started = advance and bool(self._state.queue)
         if started:
-            events += self._begin(self._turn(self._state.queue[0].turn_id))
+            # Turns sent now start together, ahead of held server runs: the
+            # first starts and the others join its run (§7.5).
+            sent = [entry for entry in self._state.queue if entry.sent]
+            starts = sent[0] if sent else self._state.queue[0]
+            events += self._begin(self._turn(starts.turn_id))
+            self._joined = []
+            for entry in sent[1:]:
+                joining, joined = self._take(self._turn(entry.turn_id))
+                events += joining
+                self._joined.append(joined)
         self._write(events)
         if started:
             self._take_lease()
@@ -841,6 +962,25 @@ class _Step:
         self._take_lease()
         return Emitted(tuple(minted))
 
+    def steer(self, cmd: Steer) -> Outcome:
+        if self._fenced(cmd.turn_id):
+            return Fenced()
+        # Rule 14: the turns' messages cannot open inside the handler's own,
+        # so the handler closes it first, whether or not a turn waits.
+        if self._state.message is not None:
+            raise LogViolationError("steered")
+        events: list[ChatEvent] = []
+        taken: list[SteeredTurn] = []
+        for entry in self._state.queue:
+            if entry.source != "text":
+                break
+            joining, joined = self._take(self._turn(entry.turn_id))
+            events += joining
+            taken.append(joined)
+        self._write(events)
+        self._take_lease()
+        return Steered(tuple(taken))
+
     def finish(self, cmd: Finish) -> Outcome:
         if self._fenced(cmd.turn_id):
             return Fenced()
@@ -888,7 +1028,8 @@ class _Step:
         # Rule 12: the cases in order, on the log as it stands; recovery that
         # is still due comes after the cancel's own records (rule 11).
         row = self._view.turns.get(cmd.turn_id)
-        if row is None:
+        # A held server run has no record, so the log knows no such turn.
+        if row is None or (row.info.source == "server" and row.status == "queued"):
             self._recover()
             return Refused("turn_not_found")
         if row.status in _ENDED:
@@ -903,9 +1044,60 @@ class _Step:
             self._end_turn(row.turn_id, "cancelled")
             self._write([self._custom(TURN_DEQUEUED, dequeued)])
             self._recover()
-        else:
-            self._end_run([self._run_finished(row.turn_id, "cancelled")], "cancelled")
+            return Cancelled("cancelled")
+        run = self._state.run
+        # A running turn is the open run or a turn steered into it.
+        assert run is not None
+        assert row.turn_id in (run.turn_id, *run.steered)
+        # A steered turn is cancelled by cancelling the run it joined.
+        if row.turn_id in run.steered and run.source == "server":
+            self._recover()
+            return Refused("turn_not_cancellable")
+        self._end_run([self._run_finished(run.turn_id, "cancelled")], "cancelled")
         return Cancelled("cancelled")
+
+    def send_now(self, cmd: SendNow) -> Outcome:
+        # §7.5: decided on the log as it stands, like a cancel; recovery that
+        # is still due comes after it (rule 11).
+        row = self._view.turns.get(cmd.turn_id)
+        # A held server run has no record, so the log knows no such turn.
+        if row is None or (row.info.source == "server" and row.status == "queued"):
+            self._recover()
+            return Refused("turn_not_found")
+        if row.status != "queued":
+            # The answer is the status after the request, so after recovery.
+            self._recover()
+            return SentNow(self._turn(row.turn_id).status)
+        queue = self._state.queue
+        at = next(n for n, e in enumerate(queue) if e.turn_id == row.turn_id)
+        users = [e for e in queue[: at + 1] if e.source != "server"]
+        if any(e.source != "text" for e in users):
+            # Only the text turns at the head of the queue go out together;
+            # held server runs have no record and wait behind them.
+            self._recover()
+            return Refused("turn_not_sendable")
+        run = self._state.run
+        assert run is not None
+        # A handler takes text turns from the head and stops at a held server
+        # run (§5.2), so it can take the sent turns only when none sits
+        # among them; otherwise they would not go out together.
+        steers = cmd.steers and all(e.source == "text" for e in queue[: at + 1])
+        if not queue[at].sent:
+            notice = TurnSentNowValue(turn_id=row.turn_id)
+            self._write([self._custom(TURN_SENT_NOW, notice)])
+            if not steers and run.source != "server":
+                self._end_run(
+                    [self._run_finished(run.turn_id, "cancelled")], "cancelled"
+                )
+        # A turn already sent writes nothing again, so a repeated request
+        # never cancels a run.
+        if steers:
+            self._urge = run.turn_id
+        self._recover()
+        if self._state.run is None or self._state.run.turn_id != self._urge:
+            # Recovery ended the run whose handler was to be asked.
+            self._urge = None
+        return SentNow(self._turn(row.turn_id).status)
 
     def archive(self) -> Outcome:
         # Rule 13. A second archive writes nothing.
@@ -925,10 +1117,13 @@ class _Step:
             return Done()
         dequeues: list[ChatEvent] = []
         for entry in self._state.queue:
+            if entry.source == "server":
+                # A held run has no record, so nothing may name it (rule 8).
+                self._forget.append(entry.turn_id)
+                continue
             self._end_turn(entry.turn_id, "cancelled")
-            if entry.source != "server":
-                dequeued = TurnDequeuedValue(turn_id=entry.turn_id, reason="archived")
-                dequeues.append(self._custom(TURN_DEQUEUED, dequeued))
+            dequeued = TurnDequeuedValue(turn_id=entry.turn_id, reason="archived")
+            dequeues.append(self._custom(TURN_DEQUEUED, dequeued))
         self._end_run(
             [notice, self._run_finished(run.turn_id, "cancelled")],
             "cancelled",
@@ -998,7 +1193,7 @@ class _Step:
             # Nothing is written before this point, and the recovery written
             # after it starts the next run that is still held.
             self._before = self._state
-            self._end_turn(held.turn_id, "cancelled")
+            self._forget.append(held.turn_id)
         self._recover()
         return Done() if held is None else Cancelled("cancelled")
 
@@ -1012,8 +1207,8 @@ def step(
 ) -> Plan:
     """Decide what a command writes.
 
-    Except for a cancel of a waiting or running turn, an archive and a
-    withdrawal, a command first writes the recovery that is due (§5.3
+    Except for a cancel of a waiting or running turn, a send now, an archive
+    and a withdrawal, a command first writes the recovery that is due (§5.3
     rule 11) and is then decided on the log after it. Everything a command
     writes is one append.
 
@@ -1045,6 +1240,8 @@ def step(
             result = work.accept(cmd)
         case Emit():
             result = work.emit(cmd)
+        case Steer():
+            result = work.steer(cmd)
         case Finish():
             result = work.finish(cmd)
         case Fail():
@@ -1053,6 +1250,8 @@ def step(
             result = work.renew(cmd)
         case Cancel():
             result = work.cancel(cmd)
+        case SendNow():
+            result = work.send_now(cmd)
         case Archive():
             result = work.archive()
         case Recover():

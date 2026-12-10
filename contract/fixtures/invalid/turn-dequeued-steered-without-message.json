@@ -1,0 +1,16 @@
+{
+  "description": "chat-kit.turn_dequeued with reason steered leaves out the messageId of the user message.",
+  "rejectedBySchema": false,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "CUSTOM",
+      "timestamp": 1764000000000,
+      "name": "chat-kit.turn_dequeued",
+      "value": {
+        "turnId": "t2",
+        "reason": "steered"
+      }
+    }
+  }
+}

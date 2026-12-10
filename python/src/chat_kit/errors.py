@@ -42,6 +42,7 @@ ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "card_answered": ErrorSpec(409, "This card was already answered."),
         "card_expired": ErrorSpec(409, "A newer card replaced this one."),
         "turn_not_cancellable": ErrorSpec(409, "This message cannot be stopped."),
+        "turn_not_sendable": ErrorSpec(409, "This message cannot be sent now."),
         "cursor_ahead": ErrorSpec(409, "The conversation needs to be reloaded."),
         "body_too_large": ErrorSpec(413, "The request is too large."),
         "unsupported_media_type": ErrorSpec(415, "The request must be JSON."),

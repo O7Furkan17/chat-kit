@@ -1,5 +1,5 @@
 {
-  "description": "Cancel checks an ended turn first, whatever its source, then refuses a queued card answer or a server run that has not ended, then dequeues a queued text or intent turn, then ends a running turn itself before it answers, so the response reads cancelled.",
+  "description": "Cancel checks an ended turn first, whatever its source, then refuses a queued card answer or a running server run with turn_not_cancellable, then dequeues a queued text or intent turn, then ends a running turn itself before it answers, so the response reads cancelled.",
   "rules": [
     "§5.4 rule 12",
     "§7.5",

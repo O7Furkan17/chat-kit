@@ -6,7 +6,13 @@ from typing import Any, Literal
 import pytest
 from pydantic import ValidationError
 
-from chat_kit.contract import CardAction, CardSource, IntentSource, TextSource
+from chat_kit.contract import (
+    CardAction,
+    CardSource,
+    IntentSource,
+    TextSource,
+    TurnStatus,
+)
 from chat_kit.contract.wire import MAX_SAFE_INTEGER
 from chat_kit.log.guard import LogViolationError
 from chat_kit.log.kernel import (
@@ -32,13 +38,18 @@ from chat_kit.log.kernel import (
     Recover,
     Refused,
     Renew,
+    SendNow,
+    SentNow,
     StartServerRun,
+    Steer,
+    Steered,
+    SteeredTurn,
     ToolEnd,
     ToolStart,
     WithdrawServerRun,
 )
 from chat_kit.log.serialize import record_json
-from chat_kit.log.state import OpenRun, QueueEntry
+from chat_kit.log.state import OpenRun, QueueEntry, Source
 from chat_kit.settings import Settings
 from kernel_harness import CALLER, EPOCH, Conversation
 
@@ -345,6 +356,20 @@ def test_turns_in_other_conversations_count_for_the_caller() -> None:
     assert conversation.do(_text("k2"), active_turns=1).result == (
         Accepted("i1", "running")
     )
+
+
+def test_a_turn_steered_into_a_server_run_counts_until_that_run_ends() -> None:
+    # §2.7: the server run i1 takes the caller's turns i2 and i3 into its run.
+    conversation = _conversation(Settings(active_turns_max_per_caller=2))
+    conversation.do(StartServerRun("digest"))
+    conversation.do(_text("k1"))
+    conversation.do(_text("k2"))
+    conversation.do(Steer("i1"))
+
+    assert conversation.do(_text("k3")).result == Refused("rate_limited")
+    # Recovery in the same command ends the run and the turns it took.
+    plan = conversation.do(_text("k3"), after_ms=_TTL)
+    assert plan.result == Accepted("i6", "running")
 
 
 def test_a_full_queue_is_reported_before_the_callers_limit() -> None:
@@ -663,15 +688,30 @@ def test_a_cancel_of_an_ended_turn_returns_its_final_status() -> None:
         assert (plan.result, plan.append) == (Cancelled("succeeded"), ())
 
 
-def test_a_waiting_card_answer_and_a_server_run_cannot_be_cancelled() -> None:
+def test_a_waiting_card_answer_and_a_running_server_run_cannot_be_cancelled() -> None:
     conversation = _with_open_card()
     conversation.do(StartServerRun("job"))
     conversation.do(_answer("k2", "i3"))
-    conversation.do(StartServerRun("job"))
 
-    for turn_id in ("i4", "i5", "i6"):
+    for turn_id in ("i4", "i5"):
         plan = conversation.do(Cancel(turn_id))
         assert (plan.result, plan.append) == (Refused("turn_not_cancellable"), ())
+
+
+def test_a_server_run_that_never_started_is_unknown_to_cancel() -> None:
+    # §5.4 rule 12: a held, withdrawn or archive-dropped run has no record.
+    conversation = _running()
+    conversation.do(StartServerRun("sync"))
+    conversation.do(StartServerRun("report", key="r1"))
+    conversation.do(StartServerRun("digest"))
+    conversation.do(WithdrawServerRun("report", "r1"))
+    held = conversation.do(Cancel("i3"))
+    conversation.do(Archive())
+
+    assert (held.result, held.append) == (Refused("turn_not_found"), ())
+    for turn_id in ("i4", "i5"):
+        plan = conversation.do(Cancel(turn_id))
+        assert (plan.result, plan.append) == (Refused("turn_not_found"), ())
 
 
 def test_a_waiting_intent_is_dequeued() -> None:
@@ -765,8 +805,9 @@ def test_an_archive_ends_a_run_that_recovery_would_have_ended() -> None:
     assert {row.turn_id: row.status for row in plan.turns} == {
         "i1": "cancelled",
         "i3": "cancelled",
-        "i4": "cancelled",
     }
+    # The held server run never started, so it has no record to keep.
+    assert plan.forget == ("i4",)
 
 
 def test_an_archive_of_an_idle_conversation_has_no_handler() -> None:
@@ -944,7 +985,8 @@ def test_archive_cancels_a_held_keyed_run_and_refuses_its_key() -> None:
 
     archived = conversation.do(Archive())
 
-    assert conversation.turns["i3"].status == "cancelled"
+    assert archived.forget == ("i3",)
+    assert "i3" not in conversation.turns
     assert archived.state.queue == ()
     plan = conversation.do(StartServerRun("report", key="r1"))
     assert plan.result == Refused("conversation_archived")
@@ -954,7 +996,7 @@ def test_a_client_cannot_cancel_a_held_keyed_run() -> None:
     conversation = _running()
     conversation.do(StartServerRun("report", key="r1"))
 
-    assert conversation.do(Cancel("i3")).result == Refused("turn_not_cancellable")
+    assert conversation.do(Cancel("i3")).result == Refused("turn_not_found")
     assert conversation.do(StartServerRun("report", key="r1")).result == Accepted(
         "i3", "queued", created=False
     )
@@ -1024,7 +1066,8 @@ def test_a_withdrawn_server_run_leaves_the_queue_and_writes_nothing() -> None:
         QueueEntry("i6", "text"),
     )
     assert plan.state == replace(before, queue=kept)
-    assert plan.turns == (replace(withdrawn, status="cancelled"),)
+    # The log has no record of it, so the store forgets it.
+    assert (plan.turns, plan.forget) == ((), (withdrawn.turn_id,))
     started = [conversation.do(Finish(turn)) for turn in ("i1", "i3", "i5")]
     assert [plan.dispatch for plan in started] == ["i3", "i5", "i6"]
     assert conversation.turns["i5"].args == {"n": 3}
@@ -1069,7 +1112,7 @@ def test_a_withdraw_comes_before_the_recovery_that_is_due() -> None:
     assert conversation.events(plan) == ["RUN_ERROR turn_lost", "RUN_STARTED i4"]
     assert (plan.result, plan.dispatch) == (Cancelled("cancelled"), "i4")
     assert plan.state.queue == (QueueEntry("i5", "text"),)
-    assert conversation.turns["i3"].status == "cancelled"
+    assert "i3" not in conversation.turns
     assert conversation.turns["i4"].args == {"n": 2}
     assert conversation.state_in_log() == conversation.state_from_log()
 
@@ -1092,8 +1135,8 @@ def test_a_withdrawn_key_starts_a_new_run_and_frees_its_room() -> None:
     plan = conversation.do(StartServerRun("report", {"n": 2}, key="r1"))
 
     assert plan.result == Accepted("i4", "queued")
-    assert conversation.turns["i3"].status == "cancelled"
-    assert conversation.turns["i3"].args == {"n": 1}
+    assert "i3" not in conversation.turns
+    assert conversation.turns["i4"].args == {"n": 2}
 
 
 def test_a_server_run_beyond_the_bound_is_refused() -> None:
@@ -1402,3 +1445,542 @@ def test_an_app_event_value_is_at_most_16_384_bytes() -> None:
         conversation.do(Emit("i1", (too_long,)))
 
     assert refused.value.rule == "custom_size"
+
+
+# Steering and send now (§5.2, §7.5) -------------------------------------------
+
+
+def _steered(conversation: Conversation) -> Conversation:
+    # Turn i1 runs and has taken text turn i3 into its run; intent i4 waits.
+    conversation.do(_text("k2", "Shorter."))
+    conversation.do(_intent("k3"))
+    conversation.do(Steer("i1"))
+    return conversation
+
+
+def test_a_handler_takes_the_queued_text_turns_at_the_head() -> None:
+    conversation = _running()
+    conversation.do(replace(_text("k2", "Shorter."), page_context={"url": "/a"}))
+    conversation.do(_text("k3", "In French."))
+    conversation.do(_intent("k4"))
+    conversation.do(_text("k5"))
+    before = conversation.state
+
+    plan = conversation.do(Steer("i1"))
+
+    assert plan.result == Steered(
+        (
+            SteeredTurn("i3", "Shorter.", {"url": "/a"}),
+            SteeredTurn("i4", "In French.", None),
+        )
+    )
+    message = ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END"]
+    notice = "CUSTOM chat-kit.turn_dequeued"
+    assert conversation.events(plan) == [notice, *message, notice, *message]
+    assert _payload(plan, 0)["value"] == {
+        "turnId": "i3",
+        "reason": "steered",
+        "messageId": "i7",
+    }
+    assert _payload(plan, 1)["role"] == "user"
+    assert [_payload(plan, n)["delta"] for n in (2, 6)] == ["Shorter.", "In French."]
+    assert _payload(plan, 4)["value"]["messageId"] == "i8"
+    assert _payload(plan, 5)["messageId"] == "i8"
+    assert before.run is not None
+    assert plan.state == replace(
+        before,
+        last_ts=EPOCH + 600,
+        last_seq=before.last_seq + 8,
+        run=replace(
+            before.run, lease_expires_ms=EPOCH + 600 + _TTL, steered=("i3", "i4")
+        ),
+        queue=(QueueEntry("i5", "intent"), QueueEntry("i6", "text")),
+    )
+    rows = {row.turn_id: row for row in plan.turns}
+    assert rows == {
+        "i3": replace(conversation.turns["i3"], status="running", page_context=None),
+        "i4": replace(conversation.turns["i4"], status="running"),
+    }
+    assert rows["i3"].text == "Shorter."
+    assert (plan.dispatch, plan.stop, plan.urge) == (None, None, None)
+    assert conversation.state_in_log() == conversation.state_from_log()
+
+
+_NOTHING_TO_TAKE = [
+    pytest.param([], id="empty-queue"),
+    pytest.param([_intent("k2"), _text("k3")], id="intent-at-head"),
+    pytest.param([StartServerRun("sync"), _text("k3")], id="server-run-at-head"),
+]
+
+
+@pytest.mark.parametrize("queued", _NOTHING_TO_TAKE)
+def test_steering_stops_at_the_first_turn_that_is_not_text(
+    queued: list[Command],
+) -> None:
+    conversation = _running()
+    for cmd in queued:
+        conversation.do(cmd)
+    queue = conversation.state.queue
+
+    plan = conversation.do(Steer("i1"))
+
+    assert (plan.result, plan.append) == (Steered(()), ())
+    assert plan.state.queue == queue
+    assert plan.state.run is not None
+    assert plan.state.run.steered == ()
+
+
+@pytest.mark.parametrize("queued", [[], [_text("k2")]], ids=["empty", "waiting"])
+def test_a_handler_cannot_steer_inside_its_own_message(queued: list[Command]) -> None:
+    conversation = _running()
+    for cmd in queued:
+        conversation.do(cmd)
+    conversation.do(Emit("i1", (MessageStart(),)))
+
+    with pytest.raises(LogViolationError) as error:
+        conversation.do(Steer("i1"))
+
+    assert error.value.rule == "steered"
+
+
+def test_a_fenced_handler_steers_nothing() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+    conversation.do(Finish("i1"))
+
+    plan = conversation.do(Steer("i1"))
+
+    assert (plan.result, plan.append) == (Fenced(), ())
+    assert plan.state.queue == (QueueEntry("i4", "text"),)
+
+
+_RUN_ENDS = [
+    pytest.param(Finish("i1"), 100, "succeeded", id="finish"),
+    pytest.param(Fail("i1"), 100, "failed", id="fail"),
+    pytest.param(Cancel("i1"), 100, "cancelled", id="cancel"),
+    pytest.param(Recover(), _TTL, "failed", id="recovery"),
+    pytest.param(Archive(), 100, "cancelled", id="archive"),
+]
+
+
+@pytest.mark.parametrize(("end", "after_ms", "status"), _RUN_ENDS)
+def test_a_steered_turn_ends_with_the_run_it_joined(
+    end: Command, after_ms: int, status: TurnStatus
+) -> None:
+    conversation = _steered(_running())
+    assert conversation.turns["i3"].status == "running"
+
+    conversation.do(end, after_ms=after_ms)
+
+    assert conversation.turns["i1"].status == status
+    assert conversation.turns["i3"].status == status
+
+
+def test_cancelling_a_steered_turn_cancels_the_run_it_joined() -> None:
+    conversation = _steered(_running())
+
+    plan = conversation.do(Cancel("i3"))
+
+    assert plan.result == Cancelled("cancelled")
+    assert conversation.events(plan) == [
+        "RUN_FINISHED cancelled i1",
+        "RUN_STARTED i4",
+    ]
+    assert (plan.stop, plan.dispatch) == ("i1", "i4")
+    statuses = [conversation.turns[t].status for t in ("i1", "i3", "i4")]
+    assert statuses == ["cancelled", "cancelled", "running"]
+
+
+def test_a_turn_steered_into_a_server_run_cannot_be_cancelled() -> None:
+    # The server run i1 runs and has taken text turn i2 into its run.
+    conversation = _conversation()
+    conversation.do(StartServerRun("digest"))
+    conversation.do(_text("k1"))
+    conversation.do(Steer("i1"))
+
+    plan = conversation.do(Cancel("i2"))
+
+    assert (plan.result, plan.append) == (Refused("turn_not_cancellable"), ())
+    assert conversation.turns["i2"].status == "running"
+
+
+_SENT_NOW = "CUSTOM chat-kit.turn_sent_now"
+_USER_TEXT = ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END"]
+_JOIN = ["CUSTOM chat-kit.turn_dequeued", *_USER_TEXT]
+
+
+def _sent(*turns: tuple[str, Source]) -> tuple[QueueEntry, ...]:
+    return tuple(QueueEntry(turn_id, source, sent=True) for turn_id, source in turns)
+
+
+@pytest.mark.parametrize("server", [False, True], ids=["user-run", "server-run"])
+def test_send_now_records_the_turns_and_asks_a_steering_handler(
+    server: bool,
+) -> None:
+    conversation = _conversation()
+    conversation.do(StartServerRun("digest") if server else _text("k1"))
+    conversation.do(_text("k2", "First."))
+    conversation.do(_text("k3", "Second."))
+    first, target = (entry.turn_id for entry in conversation.state.queue)
+
+    plan = conversation.do(SendNow(target, steers=True))
+
+    assert plan.result == SentNow("queued")
+    assert conversation.events(plan) == [_SENT_NOW]
+    assert _payload(plan, 0)["value"] == {"turnId": target}
+    assert plan.turns == ()
+    assert plan.state.queue == _sent((first, "text"), (target, "text"))
+    assert (plan.urge, plan.stop, plan.dispatch) == ("i1", None, None)
+    assert conversation.state_in_log() == conversation.state_from_log()
+    taken = conversation.do(Steer("i1")).result
+    assert isinstance(taken, Steered)
+    assert [turn.turn_id for turn in taken.turns] == [first, target]
+
+
+def test_send_now_cancels_the_open_user_run_and_starts_the_sent_turns_together() -> (
+    None
+):
+    conversation = _running()
+    conversation.do(_text("k2", "First."))
+    conversation.do(
+        Accept(
+            CALLER,
+            TextSource(client_turn_id="k3", max_seconds=600),
+            meaning_hash="k3",
+            text="Second.",
+            page_context={"url": "/b"},
+        )
+    )
+    conversation.do(_intent("k4"))
+    conversation.do(_text("k5", "Later."))
+
+    plan = conversation.do(SendNow("i4"))
+
+    assert plan.result == SentNow("running")
+    assert conversation.events(plan) == [
+        _SENT_NOW,
+        "RUN_FINISHED cancelled i1",
+        "RUN_STARTED i3",
+        *_USER_TEXT,
+        *_JOIN,
+    ]
+    assert (plan.stop, plan.dispatch, plan.urge) == ("i1", "i3", None)
+    # The handler gets the joined turn's page context once (§2.9 rule 10).
+    assert plan.joined == (SteeredTurn("i4", "Second.", {"url": "/b"}),)
+    assert conversation.turns["i4"].page_context is None
+    statuses = [conversation.turns[t].status for t in ("i1", "i3", "i4", "i5", "i6")]
+    assert statuses == ["cancelled", "running", "running", "queued", "queued"]
+    assert plan.state.queue == (QueueEntry("i5", "intent"), QueueEntry("i6", "text"))
+    assert conversation.state_in_log() == conversation.state_from_log()
+
+
+@pytest.mark.parametrize(
+    ("target", "result"),
+    [
+        ("i4", Refused("turn_not_sendable")),
+        ("x9", Refused("turn_not_found")),
+    ],
+    ids=["not-sendable", "unknown"],
+)
+def test_a_refused_send_now_still_writes_the_recovery_that_is_due(
+    target: str, result: object
+) -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_intent("k3"))
+
+    plan = conversation.do(SendNow(target), after_ms=_TTL)
+
+    assert plan.result == result
+    assert conversation.events(plan)[:2] == ["RUN_ERROR turn_lost", "RUN_STARTED i3"]
+
+
+@pytest.mark.parametrize("target", ["i6", "i7"], ids=["a-card-answer", "behind-one"])
+def test_send_now_refuses_a_queued_card_answer_and_the_text_turns_behind_it(
+    target: str,
+) -> None:
+    # Card i3 is open; text turn i4 runs; answer i6 and text turn i7 wait.
+    conversation = _with_open_card()
+    conversation.do(_text("k2"))
+    conversation.do(_answer("k3", "i3"))
+    conversation.do(_text("k4"))
+
+    plan = conversation.do(SendNow(target))
+
+    assert (plan.result, plan.append) == (Refused("turn_not_sendable"), ())
+
+
+@pytest.mark.parametrize(
+    "target", ["i4", "i5"], ids=["an-intent", "a-text-turn-behind-an-intent"]
+)
+def test_send_now_refuses_a_turn_that_cannot_go_out_with_the_turns_ahead(
+    target: str,
+) -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_intent("k3"))
+    conversation.do(_text("k4"))
+    state = conversation.state
+
+    plan = conversation.do(SendNow(target, steers=True))
+
+    assert (plan.result, plan.append, plan.urge) == (
+        Refused("turn_not_sendable"),
+        (),
+        None,
+    )
+    assert plan.state == replace(state, last_ts=plan.state.last_ts)
+
+
+def test_sent_turns_wait_for_a_server_run_and_start_together_when_it_ends() -> None:
+    conversation = _conversation()
+    conversation.do(StartServerRun("sync"))
+    conversation.do(_text("k2", "First."))
+    conversation.do(_text("k3", "Second."))
+
+    plan = conversation.do(SendNow("i3"))
+
+    assert (plan.result, plan.urge, plan.stop) == (SentNow("queued"), None, None)
+    assert conversation.events(plan) == [_SENT_NOW]
+    assert conversation.state_in_log() == conversation.state_from_log()
+    ended = conversation.do(Finish("i1"))
+    assert conversation.events(ended) == [
+        "RUN_FINISHED success i1",
+        "RUN_STARTED i2",
+        *_USER_TEXT,
+        *_JOIN,
+    ]
+    assert (ended.dispatch, ended.joined) == (
+        "i2",
+        (SteeredTurn("i3", "Second.", None),),
+    )
+
+
+def test_sent_turns_start_ahead_of_held_server_runs() -> None:
+    # A held server run at the head stops a steering handler (§5.2), so the
+    # open user run is cancelled.
+    conversation = _running()
+    conversation.do(StartServerRun("sync"))
+    conversation.do(_text("k2"))
+    conversation.do(StartServerRun("report"))
+    conversation.do(_text("k3"))
+
+    plan = conversation.do(SendNow("i6", steers=True))
+
+    assert plan.result == SentNow("running")
+    assert conversation.events(plan)[:3] == [
+        _SENT_NOW,
+        "RUN_FINISHED cancelled i1",
+        "RUN_STARTED i4",
+    ]
+    assert (plan.urge, plan.dispatch) == (None, "i4")
+    assert [turn.turn_id for turn in plan.joined] == ["i6"]
+    assert plan.state.queue == (QueueEntry("i3", "server"), QueueEntry("i5", "server"))
+    assert conversation.do(Finish("i4")).dispatch == "i3"
+
+
+@pytest.mark.parametrize("server", [False, True], ids=["user-run", "server-run"])
+def test_a_held_server_run_among_the_sent_turns_keeps_them_from_a_steering_handler(
+    server: bool,
+) -> None:
+    # The handler would stop at held run i4 and leave i5 behind (§5.2), so
+    # the sent turns are not offered to it.
+    conversation = _conversation()
+    conversation.do(StartServerRun("digest") if server else _text("k1"))
+    first = conversation.do(_text("k2")).result
+    assert isinstance(first, Accepted)
+    conversation.do(StartServerRun("sync"))
+    last = conversation.do(_text("k3")).result
+    assert isinstance(last, Accepted)
+
+    plan = conversation.do(SendNow(last.turn_id, steers=True))
+
+    assert plan.urge is None
+    if server:
+        assert (plan.result, plan.dispatch) == (SentNow("queued"), None)
+    else:
+        assert (plan.result, plan.dispatch) == (SentNow("running"), first.turn_id)
+        assert [turn.turn_id for turn in plan.joined] == [last.turn_id]
+
+
+def test_sent_turns_a_steering_handler_left_start_together_when_its_run_ends() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+    conversation.do(SendNow("i4", steers=True))
+
+    plan = conversation.do(Finish("i1"))
+
+    assert conversation.events(plan) == [
+        "RUN_FINISHED success i1",
+        "RUN_STARTED i3",
+        *_USER_TEXT,
+        *_JOIN,
+    ]
+    assert plan.dispatch == "i3"
+    assert [turn.turn_id for turn in plan.joined] == ["i4"]
+
+
+def test_a_dequeued_sent_turn_leaves_the_others_sent() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+    conversation.do(SendNow("i4", steers=True))
+
+    plan = conversation.do(Cancel("i3"))
+
+    assert plan.state.queue == _sent(("i4", "text"))
+    assert conversation.state_in_log() == conversation.state_from_log()
+
+
+# Each case sends the same request twice, as a client does when the response
+# to the first one is lost (§7.5).
+_REPEATS = [
+    pytest.param(_text("k1"), False, None, "running", None, id="cancel"),
+    pytest.param(_text("k1"), True, None, "queued", "i1", id="steering-handler"),
+    pytest.param(StartServerRun("sync"), False, None, "queued", None, id="server-run"),
+    pytest.param(
+        _text("k1"), True, Finish("i1"), "running", None, id="run-ended-between"
+    ),
+]
+
+
+@pytest.mark.parametrize(("first", "steers", "between", "status", "urge"), _REPEATS)
+def test_a_repeated_send_now_never_cancels_a_run(
+    first: Command,
+    steers: bool,
+    between: Command | None,
+    status: TurnStatus,
+    urge: str | None,
+) -> None:
+    conversation = _conversation()
+    conversation.do(first)
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+    target = conversation.state.queue[-1].turn_id
+    conversation.do(SendNow(target, steers=steers))
+    if between is not None:
+        conversation.do(between)
+    state, turns = conversation.state, dict(conversation.turns)
+
+    plan = conversation.do(SendNow(target, steers=steers))
+
+    assert plan.result == SentNow(status)
+    assert (plan.append, plan.turns, plan.stop) == ((), (), None)
+    assert plan.urge == urge
+    assert plan.state == replace(state, last_ts=plan.state.last_ts)
+    assert conversation.turns == turns
+
+
+def _sent_and_started() -> Conversation:
+    # Turn i1 runs; i3 is sent now, so i1 ends and i3 runs.
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(SendNow("i3"))
+    return conversation
+
+
+_STATUS_ONLY = [
+    pytest.param(_running, "i1", SentNow("running"), id="running"),
+    pytest.param(lambda: _steered(_running()), "i3", SentNow("running"), id="steered"),
+    pytest.param(_sent_and_started, "i3", SentNow("running"), id="started-already"),
+    pytest.param(_with_open_card, "i1", SentNow("succeeded"), id="ended"),
+    pytest.param(_running, "x9", Refused("turn_not_found"), id="unknown"),
+]
+
+
+@pytest.mark.parametrize(("build", "turn_id", "result"), _STATUS_ONLY)
+def test_send_now_of_a_turn_that_is_not_queued_returns_its_status(
+    build: Any, turn_id: str, result: object
+) -> None:
+    conversation = build()
+    state = conversation.state
+
+    plan = conversation.do(SendNow(turn_id, steers=True))
+
+    assert plan.result == result
+    assert (plan.append, plan.turns, plan.urge) == ((), (), None)
+    assert plan.state == replace(state, last_ts=plan.state.last_ts)
+
+
+def test_a_held_server_run_is_unknown_to_send_now() -> None:
+    conversation = _running()
+    conversation.do(StartServerRun("sync"))
+    conversation.do(_text("k2"))
+    state = conversation.state
+
+    plan = conversation.do(SendNow("i3"))
+
+    assert (plan.result, plan.append, plan.state) == (
+        Refused("turn_not_found"),
+        (),
+        state,
+    )
+
+
+def test_send_now_records_and_cancels_before_the_recovery_that_is_due() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+
+    plan = conversation.do(SendNow("i4"), after_ms=_TTL)
+
+    assert conversation.events(plan)[:3] == [
+        _SENT_NOW,
+        "RUN_FINISHED cancelled i1",
+        "RUN_STARTED i3",
+    ]
+    assert conversation.turns["i1"].status == "cancelled"
+    assert plan.result == SentNow("running")
+
+
+def test_send_now_asks_no_handler_whose_run_recovery_ends() -> None:
+    conversation = _running()
+    conversation.do(_text("k2"))
+    conversation.do(_text("k3"))
+
+    plan = conversation.do(SendNow("i4", steers=True), after_ms=_TTL)
+
+    assert conversation.events(plan) == [
+        _SENT_NOW,
+        "RUN_ERROR turn_lost",
+        "RUN_STARTED i3",
+        *_USER_TEXT,
+        *_JOIN,
+    ]
+    assert (plan.result, plan.urge, plan.dispatch) == (SentNow("running"), None, "i3")
+
+
+@pytest.mark.parametrize("turn_id", ["i1", "i3"], ids=["running", "steered"])
+def test_send_now_answers_the_status_after_the_recovery_it_writes(turn_id: str) -> None:
+    conversation = _steered(_running())
+
+    plan = conversation.do(SendNow(turn_id, steers=True), after_ms=_TTL)
+
+    assert conversation.events(plan)[:2] == ["RUN_ERROR turn_lost", "RUN_STARTED i4"]
+    assert plan.result == SentNow("failed")
+
+
+def test_a_steered_turn_cancel_comes_before_the_recovery_that_is_due() -> None:
+    conversation = _steered(_running())
+
+    plan = conversation.do(Cancel("i3"), after_ms=_TTL)
+
+    assert plan.result == Cancelled("cancelled")
+    assert conversation.events(plan) == ["RUN_FINISHED cancelled i1", "RUN_STARTED i4"]
+
+
+def test_a_refused_cancel_of_a_steered_turn_still_writes_the_recovery_that_is_due() -> (
+    None
+):
+    conversation = _conversation()
+    conversation.do(StartServerRun("digest"))
+    conversation.do(_text("k1"))
+    conversation.do(Steer("i1"))
+
+    plan = conversation.do(Cancel("i2"), after_ms=_TTL)
+
+    assert plan.result == Refused("turn_not_cancellable")
+    assert conversation.events(plan) == ["RUN_ERROR turn_lost"]
+    assert conversation.turns["i2"].status == "failed"

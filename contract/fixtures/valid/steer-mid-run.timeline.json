@@ -1,0 +1,173 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 10,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft the release note.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the changes",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Use bullet points."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "And keep it short."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t4",
+            "source": "intent",
+            "intent": "refresh_context"
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued",
+          "t3": "queued",
+          "t4": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 10
+      }
+    },
+    {
+      "afterSeq": 18,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft the release note.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the changes",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Use bullet points.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "And keep it short.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t4",
+            "source": "intent",
+            "intent": "refresh_context"
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "running",
+          "t3": "running",
+          "t4": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 18
+      }
+    },
+    {
+      "afterSeq": 27,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft the release note.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "tool",
+            "id": "x1",
+            "label": "Reading the changes",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Use bullet points.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "And keep it short.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "- Three fixes.\n- One new setting.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "intent",
+            "turnId": "t4",
+            "intent": "refresh_context"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Done. I read the page again.",
+            "state": "done",
+            "turnId": "t4"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded",
+          "t3": "succeeded",
+          "t4": "succeeded"
+        },
+        "archived": false,
+        "cursor": 27
+      }
+    }
+  ]
+}

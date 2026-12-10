@@ -124,6 +124,92 @@ describe('decodeRecord', () => {
   });
 });
 
+describe('turn_dequeued', () => {
+  const dequeued = (value: Record<string, unknown>): unknown =>
+    decodeRecord({
+      seq: 1,
+      event: {
+        type: 'CUSTOM',
+        timestamp: TIME,
+        name: 'chat-kit.turn_dequeued',
+        value,
+      },
+    });
+
+  it.each(['cancelled', 'archived'])('reads the reason %s', (reason) => {
+    expect(dequeued({ turnId: 't2', reason })).toMatchObject({
+      kind: 'event',
+      notice: { value: { turnId: 't2', reason } },
+    });
+  });
+
+  it('reads the message a steered turn names', () => {
+    expect(
+      dequeued({ turnId: 't2', reason: 'steered', messageId: 'u2' }),
+    ).toMatchObject({
+      kind: 'event',
+      notice: { value: { turnId: 't2', reason: 'steered', messageId: 'u2' } },
+    });
+  });
+
+  it.each([
+    [{ turnId: 't2', reason: 'steered' }, 'a steered turn names no message'],
+    [
+      { turnId: 't2', reason: 'steered', messageId: 5 },
+      'a steered turn names no message',
+    ],
+    [
+      { turnId: 't2', reason: 'cancelled', messageId: 'u2' },
+      'only a steered turn names a message',
+    ],
+    [
+      { turnId: 't2', reason: 'archived', messageId: 'u2' },
+      'only a steered turn names a message',
+    ],
+  ])('refuses %j', (value, reason) => {
+    expect(dequeued(value)).toMatchObject({
+      kind: 'invalid',
+      reason: `CUSTOM: ${reason}`,
+    });
+  });
+
+  it('reads an unknown reason as cancelled and leaves its message unread', () => {
+    expect(
+      dequeued({ turnId: 't2', reason: 'merged', messageId: 'u2' }),
+    ).toMatchObject({
+      kind: 'event',
+      notice: { value: { turnId: 't2', reason: 'cancelled' } },
+    });
+    expect(
+      dequeued({ turnId: 't2', reason: 'merged', messageId: 'u2' }),
+    ).not.toHaveProperty(['notice', 'value', 'messageId']);
+  });
+});
+
+describe('turn_sent_now', () => {
+  const sentNow = (value: unknown): unknown =>
+    decodeRecord({
+      seq: 1,
+      event: {
+        type: 'CUSTOM',
+        timestamp: TIME,
+        name: 'chat-kit.turn_sent_now',
+        value,
+      },
+    });
+
+  it('reads the turn it names', () => {
+    expect(sentNow({ turnId: 't3' })).toMatchObject({
+      kind: 'event',
+      notice: { name: 'chat-kit.turn_sent_now', value: { turnId: 't3' } },
+    });
+  });
+
+  it.each([[{}], [{ turnId: 3 }], ['t3']])('refuses %j', (value) => {
+    expect(sentNow(value)).toMatchObject({ kind: 'invalid' });
+  });
+});
+
 describe('decodeEvent', () => {
   it('decodes an SSE frame whose seq came from the id line', () => {
     expect(

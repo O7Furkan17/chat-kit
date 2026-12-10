@@ -19,10 +19,15 @@ from test_fixtures import (
 
 from chat_kit.contract import (
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ActivitySnapshot,
     Custom,
     EventRecord,
+    IntentSource,
     OpenCard,
+    RunStarted,
+    RunStartedMeta,
+    ServerSource,
 )
 from chat_kit.contract.fixtures import VALID_SUFFIX
 from chat_kit.log.guard import RULES, LogViolationError, apply, replay
@@ -91,8 +96,8 @@ def test_replay_refuses_a_broken_archive(case: str) -> None:
 
 
 # The broken logs of the `check_stream` tests that the guard refuses too. It
-# leaves out the one that needs what the state does not hold: a queued turn's
-# RunInfo.
+# leaves out the two that need what the state does not hold: a queued turn's
+# RunInfo and text.
 _STREAM_RULES = {
     "timeout-at-the-limit": "timeout_stamp",
     "timeout-too-early": "timeout_stamp",
@@ -106,6 +111,19 @@ _STREAM_RULES = {
     "tools-closed-out-of-start-order": "closing_order",
     "library-error-not-retryable": "retryable",
     "library-error-without-retryable": "retryable",
+    "steered-out-of-queue-order": "steered",
+    "steered-turn-is-not-text": "steered",
+    "steered-inside-a-message": "steered",
+    "steered-message-is-another": "steered",
+    "steered-message-in-its-own-append": "steered",
+    "sent-now-of-a-running-turn": "sent_now",
+    "sent-now-of-an-intent": "sent_now",
+    "sent-now-behind-an-intent": "sent_now",
+    "sent-now-twice": "sent_now",
+    "sent-turns-start-behind-a-server-run": "sent_now",
+    "sent-now-after-a-closing": "sent_now",
+    "sent-now-inside-an-append": "sent_now",
+    "sent-turn-joins-late": "sent_now",
 }
 
 
@@ -475,6 +493,11 @@ _BROKEN = {
         _both(_shift(8, -100), _shift(9, -100), _shift(10, -100)),
         "archive_form",
     ),
+    "a turn steered past the head of the queue": (
+        "steer-mid-run",
+        _delete(10, 11, 12, 13),
+        "steered",
+    ),
     "an archive that does not end its run": (
         "archive-while-idle",
         _replace(10, type="RUN_ERROR", code="app_failed", message="No."),
@@ -635,6 +658,98 @@ def test_an_archive_drops_the_server_runs_that_wait() -> None:
 
     assert held.queue == (QueueEntry("s2", "server"), QueueEntry("t2", "text"))
     assert (applied.state.archived, applied.state.queue) == (True, ())
+
+
+def test_a_send_now_never_names_a_server_run() -> None:
+    # A held server run waits without a record (§5.1 rule 8), so no notice
+    # may name it.
+    records = _records("send-now-sends-the-queue-together")
+    before = replay(records[:8])
+    kept = replace(before, queue=(before.queue[0], QueueEntry("s9", "server")))
+    notice = Custom(
+        timestamp=before.last_ts + 100, name=TURN_SENT_NOW, value={"turnId": "s9"}
+    )
+
+    with pytest.raises(LogViolationError) as refused:
+        apply(kept, {}, [notice])
+
+    assert refused.value.rule == "sent_now"
+
+
+_CARD_AHEAD = (
+    QueueEntry("t2", "text"),
+    QueueEntry("t3", "card"),
+    QueueEntry("t4", "text"),
+)
+
+
+@pytest.mark.parametrize(
+    ("turn_id", "queue"),
+    [("t4", None), ("t5", None), ("t3", _CARD_AHEAD), ("t4", _CARD_AHEAD)],
+    ids=["intent", "behind-an-intent", "card-answer", "behind-a-card-answer"],
+)
+def test_a_send_now_names_only_text_turns_with_text_turns_ahead(
+    turn_id: str, queue: tuple[QueueEntry, ...] | None
+) -> None:
+    # Queue: text t2, text t3, intent t4, text t5, unless the case gives one.
+    # The notice alone is the whole append, so nothing after it can refuse it
+    # instead.
+    records = _records("send-now-sends-the-queue-together")
+    queued = replay(records[:10])
+    if queue is not None:
+        queued = replace(queued, queue=queue)
+    notice = Custom(
+        timestamp=queued.last_ts + 100, name=TURN_SENT_NOW, value={"turnId": turn_id}
+    )
+
+    with pytest.raises(LogViolationError) as refused:
+        apply(queued, {}, [notice])
+
+    assert refused.value.rule == "sent_now"
+
+
+def test_a_sent_turn_starts_as_the_text_turn_it_was_queued_as() -> None:
+    records = _records("send-now-sends-the-queue-together")
+    sent = replay(records[:11])
+    ending = [record.event for record in records[11:13]]
+    as_intent = RunStarted(
+        timestamp=ending[0].timestamp,
+        thread_id="c1",
+        run_id="t2",
+        metadata=RunStartedMeta(
+            chat_kit=IntentSource(max_seconds=600, client_turn_id="k2", intent="go")
+        ),
+    )
+
+    with pytest.raises(LogViolationError) as refused:
+        apply(sent, {}, [*ending, as_intent])
+
+    assert refused.value.rule == "sent_now"
+
+
+def test_sent_turns_start_ahead_of_a_held_server_run() -> None:
+    # The server run waited first, but the sent turns go out now (§7.5).
+    records = _records("send-now-sends-the-queue-together")
+    sent = replay(records[:11])
+    kept = replace(sent, queue=(QueueEntry("s9", "server"), *sent.queue))
+    ending = [record.event for record in records[11:21]]
+    server_first = [
+        *ending[:2],
+        RunStarted(
+            timestamp=ending[0].timestamp,
+            thread_id="c1",
+            run_id="s9",
+            metadata=RunStartedMeta(chat_kit=ServerSource(max_seconds=600)),
+        ),
+    ]
+
+    assert apply(kept, {}, ending).state.queue == (
+        QueueEntry("s9", "server"),
+        *sent.queue[2:],
+    )
+    with pytest.raises(LogViolationError) as refused:
+        apply(kept, {}, server_first)
+    assert refused.value.rule == "sent_now"
 
 
 @pytest.mark.parametrize(

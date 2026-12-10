@@ -29,9 +29,11 @@ from chat_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ConversationArchivedValue,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
 )
 from chat_kit.contract.events import (
     ActivitySnapshot,
@@ -236,6 +238,15 @@ def _queued(turn_id: str, info: RunInfo, text: str | None = None) -> Custom:
 def _dequeued(turn_id: str, reason: Literal["cancelled", "archived"]) -> Custom:
     value = TurnDequeuedValue(turn_id=turn_id, reason=reason)
     return _custom(TURN_DEQUEUED, value.model_dump(mode="json"))
+
+
+def _steered(turn_id: str, message_id: str) -> Custom:
+    value = TurnDequeuedValue(turn_id=turn_id, reason="steered", message_id=message_id)
+    return _custom(TURN_DEQUEUED, value.model_dump(mode="json"))
+
+
+def _sent_now(turn_id: str) -> Custom:
+    return _custom(TURN_SENT_NOW, TurnSentNowValue(turn_id=turn_id).model_dump())
 
 
 def _archived() -> Custom:
@@ -897,6 +908,228 @@ def _(log: _Log) -> None:
     )
 
 
+@_valid(
+    "steer-mid-run",
+    "A running turn takes two queued text turns after its tool call ends and "
+    "before its reply. One append holds, for each, turn_dequeued with reason "
+    "steered and the messageId of its user message, then that message. It "
+    "stops at the queued intent turn, which starts after the run, in its "
+    "order. The steered turns end with the run that took them.",
+)
+def _(log: _Log) -> None:
+    bullets, short = "Use bullet points.", "And keep it short."
+    refresh = IntentSource(
+        max_seconds=_RUN_SECONDS, client_turn_id="k4", intent="refresh_context"
+    )
+    log.append(*_text_turn("t1", "k1", "u1", "Draft the release note."))
+    log.append(_tool_start("x1", "Reading the changes"))
+    log.append(
+        _queued(
+            "t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), bullets
+        )
+    )
+    log.append(
+        _queued("t3", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"), short)
+    )
+    log.append(_queued("t4", refresh))
+    log.append(*_tool_end("x1", "r1"))
+    log.append(
+        _steered("t2", "u2"),
+        *_user_text("u2", bullets),
+        _steered("t3", "u3"),
+        *_user_text("u3", short),
+    )
+    _reply(log, "a1", "- Three fixes.\n- One new setting.")
+    log.append(_run_finished("t1"), _run_started("t4", refresh))
+    _reply(log, "a2", "Done. I read the page again.")
+    log.append(_run_finished("t4"))
+
+
+@_valid(
+    "steer-into-server-run",
+    "A server run takes a text turn queued while it runs and goes on with it. "
+    "The steered turn ends with the server run.",
+)
+def _(log: _Log) -> None:
+    ask = "Only the security fixes, please."
+    log.append(*_text_turn("t1", "k1", "u1", "Send me the weekly digest."))
+    _reply(log, "a1", "I will write it in a moment.")
+    log.append(
+        _run_finished("t1"), _run_started("s1", ServerSource(max_seconds=_RUN_SECONDS))
+    )
+    log.append(_custom("acme.digest_started", {"week": 49}))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), ask)
+    )
+    log.append(_steered("t2", "u2"), *_user_text("u2", ask))
+    _reply(log, "a2", "Two security fixes shipped this week.")
+    log.append(_run_finished("s1"))
+
+
+@_valid(
+    "steered-run-cancelled",
+    "A turn steered into a user turn's run is cancelled with it: a cancel of "
+    "either turn ends the run that holds both. One append closes the open "
+    "message and writes RUN_FINISHED with outcome cancelled, and both turns "
+    "read cancelled.",
+)
+def _(log: _Log) -> None:
+    ask = "Compare it with last year."
+    log.append(*_text_turn("t1", "k1", "u1", "Summarize the budget."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "The budget grew "))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), ask)
+    )
+    log.append(_delta("a1", "by four percent."))
+    log.append(_end("a1"))
+    log.append(_steered("t2", "u2"), *_user_text("u2", ask))
+    log.append(_start("a2"))
+    log.append(_delta("a2", "Last year it "))
+    log.append(_end("a2"), _run_finished("t1", "cancelled"))
+
+
+@_valid(
+    "send-now-ahead-of-server-run",
+    "A turn is sent now while the running turn does not steer: one append "
+    "records the send now, ends the running turn as cancelled and starts the "
+    "sent turn, ahead of a server "
+    "run the server requested before it. The held run has no record, so its "
+    "place in the queue is not visible in this log; the server's tests check "
+    "it.",
+)
+def _(log: _Log) -> None:
+    ask = "Stop, just give me the total."
+    log.append(*_text_turn("t1", "k1", "u1", "List every invoice of March."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "Invoice 1: "))
+    # The server requests run s1 here; it waits without a record.
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), ask)
+    )
+    # The client sends t2 now.
+    log.append(
+        _sent_now("t2"),
+        _end("a1"),
+        _run_finished("t1", "cancelled"),
+        *_text_turn("t2", "k2", "u2", ask),
+    )
+    _reply(log, "a2", "The total is 4 120 EUR.")
+    log.append(
+        _run_finished("t2"), _run_started("s1", ServerSource(max_seconds=_RUN_SECONDS))
+    )
+    log.append(_custom("acme.invoices_synced", {"count": 12}))
+    log.append(_run_finished("s1"))
+
+
+@_valid(
+    "send-now-sends-the-queue-together",
+    "The last of two queued text turns is sent now while the running turn does "
+    "not steer. One append records the send now, closes the running turn's "
+    "message, ends that turn as cancelled, starts the first text turn and joins "
+    "the second to its run. The user turns keep their order: the intent and the text "
+    "turn behind the sent turns wait and start after them.",
+)
+def _(log: _Log) -> None:
+    unpaid, total = "Also list the unpaid ones.", "And give me the total."
+    later = "Then export them."
+    refresh = IntentSource(
+        max_seconds=_RUN_SECONDS, client_turn_id="k4", intent="refresh_context"
+    )
+    log.append(*_text_turn("t1", "k1", "u1", "Summarise the March invoices."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "March had 14 invoices. "))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), unpaid)
+    )
+    log.append(
+        _queued("t3", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"), total)
+    )
+    log.append(_queued("t4", refresh))
+    log.append(
+        _queued("t5", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k5"), later)
+    )
+    # The client sends t3 now, and with it t2 ahead of it.
+    log.append(
+        _sent_now("t3"),
+        _end("a1"),
+        _run_finished("t1", "cancelled"),
+        *_text_turn("t2", "k2", "u2", unpaid),
+        _steered("t3", "u3"),
+        *_user_text("u3", total),
+    )
+    _reply(log, "a2", "Two are unpaid: 7 and 12. The total is 4 120 EUR.")
+    log.append(_run_finished("t2"), _run_started("t4", refresh))
+    _reply(log, "a4", "Done. I read the page again.")
+    log.append(_run_finished("t4"), *_text_turn("t5", "k5", "u5", later))
+    _reply(log, "a5", "Exported to invoices-march.csv.")
+    log.append(_run_finished("t5"))
+
+
+@_valid(
+    "send-now-into-a-steering-run",
+    "The last of two queued text turns is sent now while the running turn's "
+    "handler steers. The request records the send now and writes nothing else; "
+    "the user turns keep their order. The handler closes its message, takes both text "
+    "turns from the head of the queue and answers them in its run.",
+)
+def _(log: _Log) -> None:
+    late, short = "Mention the late delivery.", "Keep it short."
+    log.append(*_text_turn("t1", "k1", "u1", "Draft a reply to the supplier."))
+    log.append(_start("a1"))
+    log.append(_delta("a1", "Dear supplier, thank you for "))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), late)
+    )
+    log.append(
+        _queued("t3", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"), short)
+    )
+    # The client sends t3 now; the handler is asked to take the sent turns.
+    log.append(_sent_now("t3"))
+    log.append(_end("a1"))
+    log.append(
+        _steered("t2", "u2"),
+        *_user_text("u2", late),
+        _steered("t3", "u3"),
+        *_user_text("u3", short),
+    )
+    _reply(log, "a2", "Dear supplier, the order arrived late. Please confirm.")
+    log.append(_run_finished("t1"))
+
+
+@_valid(
+    "send-now-behind-a-server-run",
+    "Three queued text turns are sent now while a server-initiated run that "
+    "does not steer is open. The request records the send now and writes "
+    "nothing else. The client then cancels the second turn, which is no longer "
+    "sent. When the server run ends, the same append starts the first text turn "
+    "and joins the third to its run.",
+)
+def _(log: _Log) -> None:
+    which, when, why = "Which invoices changed?", "When?", "And why?"
+    log.append(_run_started("s1", ServerSource(max_seconds=_RUN_SECONDS)))
+    log.append(
+        _queued("t2", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k2"), which)
+    )
+    log.append(
+        _queued("t3", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k3"), when)
+    )
+    log.append(
+        _queued("t4", TextSource(max_seconds=_RUN_SECONDS, client_turn_id="k4"), why)
+    )
+    log.append(_sent_now("t4"))
+    log.append(_dequeued("t3", "cancelled"))
+    log.append(_custom("acme.invoices_synced", {"count": 12}))
+    log.append(
+        _run_finished("s1"),
+        *_text_turn("t2", "k2", "u2", which),
+        _steered("t4", "u4"),
+        *_user_text("u4", why),
+    )
+    _reply(log, "a2", "Invoices 7 and 12 changed: both were paid.")
+    log.append(_run_finished("t2"))
+
+
 # Invalid records -------------------------------------------------------------
 
 
@@ -1042,6 +1275,40 @@ def _() -> dict[str, Any]:
 def _() -> dict[str, Any]:
     record = _record(_queued("t2", _SUMMARIZE))
     record["event"]["value"]["info"] = {"source": "server"}
+    return record
+
+
+@_invalid(
+    "turn-dequeued-steered-without-message",
+    "chat-kit.turn_dequeued with reason steered leaves out the messageId of the "
+    "user message.",
+    rejected_by_schema=False,
+)
+def _() -> dict[str, Any]:
+    record = _record(_steered("t2", "u2"))
+    del record["event"]["value"]["messageId"]
+    return record
+
+
+@_invalid(
+    "turn-dequeued-message-without-steered",
+    "chat-kit.turn_dequeued names a messageId for a turn that was not steered.",
+    rejected_by_schema=False,
+)
+def _() -> dict[str, Any]:
+    record = _record(_dequeued("t2", "cancelled"))
+    record["event"]["value"]["messageId"] = "u2"
+    return record
+
+
+@_invalid(
+    "turn-sent-now-without-turn",
+    "chat-kit.turn_sent_now leaves out the turnId of the last turn sent now.",
+    rejected_by_schema=False,
+)
+def _() -> dict[str, Any]:
+    record = _record(_sent_now("t3"))
+    del record["event"]["value"]["turnId"]
     return record
 
 

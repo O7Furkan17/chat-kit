@@ -137,7 +137,7 @@ value.
 | Run source       | `metadata["chat-kit"].source` on `RUN_STARTED`, `info.source` in `turn_queued` | Treat as `server`: no chip, no pending item. Use `clientTurnId` if it is present and a string. |
 | Run outcome      | `RUN_FINISHED.outcome.type`                                                    | The run ended; the turn status is `succeeded`.                                                 |
 | Dequeue reason   | `turn_dequeued.reason`                                                         | Treat as `cancelled`.                                                                          |
-| Turn status      | `TurnAccepted.status`, `CancelResult.status`                                   | Treat as `running`.                                                                            |
+| Turn status      | `TurnAccepted.status`, `CancelResult.status`, `SendNowResult.status`           | Treat as `running`.                                                                            |
 | Error code       | error body `code`, `RUN_ERROR.code`                                            | Show `message`; act on the HTTP status.                                                        |
 
 Every other enum is **closed**, in particular `TEXT_MESSAGE_START.role`
@@ -436,6 +436,9 @@ engines disagree on `\s`, so the schema spells the set out.
 
 Server-initiated turns (§5.1 rule 8) do not count toward `queuedTurnsMax` or
 `activeTurnsMaxPerCaller`. A user turn never gets `429` because of server runs.
+A user turn steered into a run (§5.2) counts toward `activeTurnsMaxPerCaller`
+as a running turn until that run ends, even when the run is server-initiated.
+It no longer counts toward `queuedTurnsMax`.
 
 `queuedTurnsMax` counts the user turns that wait behind the open run. At 5,
 five can wait and a sixth is refused. Queued intents and card answers count;
@@ -625,11 +628,12 @@ type RunInfo =
 
 ### 4.2 Library CUSTOM names (`chat-kit.*`)
 
-| `name`                           | `value`                                                                                                                                | Emitted when                                                                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chat-kit.turn_queued`           | `TurnQueuedValue {turnId, info: RunInfo, text?}`. `text` is present exactly when `info.source = "text"` and holds the full typed text. | A user turn is accepted while a run is open; written inside that open run in the acceptance append (§5.2). Not written for server-initiated turns. |
-| `chat-kit.turn_dequeued`         | `TurnDequeuedValue {turnId, reason: "cancelled" \| "archived"}`                                                                        | A queued turn is removed before it starts; written inside the open run. That turn never gets `RUN_STARTED`.                                        |
-| `chat-kit.conversation_archived` | `ConversationArchivedValue {}`                                                                                                         | The conversation is archived (§5.4 rule 13). Only the terminal event of its run follows it; nothing is appended after that.                        |
+| `name`                           | `value`                                                                                                                                             | Emitted when                                                                                                                                                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chat-kit.turn_queued`           | `TurnQueuedValue {turnId, info: RunInfo, text?}`. `text` is present exactly when `info.source = "text"` and holds the full typed text.              | A user turn is accepted while a run is open; written inside that open run in the acceptance append (§5.2). Not written for server-initiated turns.                                                                     |
+| `chat-kit.turn_dequeued`         | `TurnDequeuedValue {turnId, reason: "cancelled" \| "archived" \| "steered", messageId?}`. `messageId` is present exactly when `reason = "steered"`. | A queued turn is removed before it starts; written inside the open run. That turn never gets `RUN_STARTED`. With `steered`, the open run took the turn's text: `messageId` names the user message that follows (§5.2). |
+| `chat-kit.turn_sent_now`         | `TurnSentNowValue {turnId}`                                                                                                                         | A send now (§7.5): the text turn `turnId` and every queued text turn before it go out now, together. Written inside the open run, as the first record of its append. The queued user turns keep their order.           |
+| `chat-kit.conversation_archived` | `ConversationArchivedValue {}`                                                                                                                      | The conversation is archived (§5.4 rule 13). Only the terminal event of its run follows it; nothing is appended after that.                                                                                            |
 
 - A library notice whose `value` fails its typed shape is decoded as
   **invalid** (§2.6).
@@ -679,8 +683,11 @@ below and against each rule a log shows on its own (§10).
 3. **Atomic appends.** Records written together are committed together: an
    acceptance (§5.2); a terminal event plus the next turn's start (rule 6); an
    expiry plus a new card (rule 20); a cancel or an archive, with any recovery
-   it carries (rules 11–13); a tool call's `TOOL_CALL_END` and
-   `TOOL_CALL_RESULT` (rule 15).
+   it carries (rules 11–13); a send now, with the cancel, the start of the
+   turns it sends and any recovery it carries (§7.5); a tool call's
+   `TOOL_CALL_END` and
+   `TOOL_CALL_RESULT` (rule 15); a steered turn's `turn_dequeued` and its user
+   message (§5.2).
 4. **Every event lies inside a run.** Nothing is written before the first
    `RUN_STARTED` or between two runs (see [AG-UI lifecycle
    events][ag-ui-lifecycle]).
@@ -690,7 +697,10 @@ below and against each rule a log shows on its own (§10).
    first out, per conversation. When a run closes and the queue is not empty,
    the next turn's `RUN_STARTED` and its input records are written **in the
    same append** as the terminal event. Therefore _queue not empty ⇒ a run is
-   open_.
+   open_. A run's handler may take the text turns at the head of the queue
+   into its own run (§5.2). Turns sent now (§7.5) start together: the first
+   of them starts, and the others join its run in the same append, ahead of
+   every held server run.
 7. **Exactly one terminal event per started turn.** Every turn that started
    ends with exactly one `RUN_FINISHED` or `RUN_ERROR`; nothing of that turn is
    appended afterwards.
@@ -711,6 +721,10 @@ below and against each rule a log shows on its own (§10).
      queue as user turns at the moment the server requests it (rule 6), and
      survives a restart like a queued user turn (rule 10). No `turn_queued` is
      written for it, so the log shows its place only at its `RUN_STARTED`.
+   - A held server run yields to user turns the client sends now (§7.5):
+     they start ahead of every held server run.
+   - Its handler MAY take queued text turns into the run, as any run's
+     handler may (§5.2).
    - It does **not** count toward `queuedTurnsMax` or
      `activeTurnsMaxPerCaller`. The server bounds held server runs separately
      and refuses one beyond that bound with nothing written.
@@ -742,9 +756,12 @@ run             = RUN_STARTED input? item* end
 input           = user_text                              ; text turn
                 | answered_card                          ; card turn accepted while no run was open
 item            = assistant_text | tool_call | card_snapshot | app_custom | queue_notice
+                | steered_input
                 | archived_notice                        ; archived_notice is always the last item of the log
 queue_notice    = CUSTOM(chat-kit.turn_queued) answered_card?   ; one acceptance append (§5.2)
-                | CUSTOM(chat-kit.turn_dequeued)
+                | CUSTOM(chat-kit.turn_dequeued)         ; reason cancelled or archived
+                | CUSTOM(chat-kit.turn_sent_now)         ; turns sent now (§7.5)
+steered_input   = CUSTOM(chat-kit.turn_dequeued) user_text      ; reason steered (§5.2)
 archived_notice = CUSTOM(chat-kit.conversation_archived)
 user_text       = TEXT_MESSAGE_START(role=user) TEXT_MESSAGE_CONTENT TEXT_MESSAGE_END
 assistant_text  = TEXT_MESSAGE_START(role=assistant) (TEXT_MESSAGE_CONTENT | queue_notice)* TEXT_MESSAGE_END
@@ -766,13 +783,38 @@ answers**, so the `turnId` in the response is always in the log.
 | Card answer      | `RUN_STARTED`, then the card's `answered` snapshot | `turn_queued`, then the card's `answered` snapshot | `RUN_STARTED` (the card is already answered) |
 | Server-initiated | `RUN_STARTED`                                      | nothing (held by the server)                       | `RUN_STARTED`                                |
 
-- User text is never written inside another turn's run. A queued text turn is
-  visible through `turn_queued.text` until it starts.
+- User text is written inside another turn's run only by steering (below). A
+  queued text turn is visible through `turn_queued.text` until it starts or
+  is steered.
 - A card's `answered` snapshot is **always** written at acceptance, so every
   tab sees the answer at once and a second answer is checked against the log.
 - An acceptance append MAY land between an assistant message's `START` and
   `END` (grammar above). The server never delays acceptance to wait for a
   message boundary.
+
+**Steering.** A run's handler MAY take queued text turns into its own run, so
+that the reply it is writing answers them too. The server decides which
+handlers do; nothing on the wire says so before it happens.
+
+- The handler takes turns from the head of the queue, oldest first, and stops
+  at the first turn that is not a text turn, so the queue keeps its order.
+- It takes them only while no text message is open (rule 14).
+- For each turn taken, the append writes, inside the open run,
+  `turn_dequeued{turnId, reason: "steered", messageId}` and right after it
+  that turn's `user_text`, whose `messageId` is the one the notice names.
+  One append MAY take several turns, each notice followed by its message.
+- The handler gets each turn it takes with its text and its `pageContext`
+  (§7.4). The `pageContext` is then deleted, as for any dequeued turn (§2.9
+  rule 10).
+- A steered turn never gets `RUN_STARTED` and has no terminal event of its
+  own. Its status is the status of the run it joined (§5.3, derived status).
+  The run keeps its own deadline; the steered turn's `maxSeconds` is not
+  used.
+- The append is the handler's own, so fencing applies (rule 7).
+- A run that starts for turns sent now (§7.5) takes the others the same way,
+  in the append that starts it, right after its own `user_text`. Its
+  handler gets them all when it starts, each with its text and
+  `pageContext`.
 
 ### 5.3 Execution, leases and recovery
 
@@ -821,9 +863,9 @@ answers**, so the `turnId` in the response is always in the log.
       one append, so it has no handler and takes no lease.
     - Recovery runs at least once per TTL, and on every request that touches
       the conversation: one that passes the conversation's lookup (§7.0
-      step 8). Except for a cancel, an archive or a withdrawal (below), such
-      a request writes the recovery that is due before it reads the log. The current
-      and list routes (§7.2) look no conversation up by id, so they touch none
+      step 8). Except for a cancel, a send now, an archive or a withdrawal
+      (below), such a request writes the recovery that is due before it reads
+      the log. The current and list routes (§7.2) look no conversation up by id, so they touch none
       and write no recovery: a `Conversation` they return shows the open run
       until a request that touches it writes recovery. When the open run's
       deadline has passed or its lease has expired, recovery writes in one
@@ -833,8 +875,9 @@ answers**, so the `turnId` in the response is always in the log.
       handler that keeps its lease but never ends therefore ends with
       `turn_timeout`. A cancel of the open run and an archive end that run as
       rules 12 and 13 say, whatever its deadline and lease.
-    - **Cancel, archive and withdrawal come first.** A cancel (rule 12), an
-      archive (rule 13) or a server's withdrawal of a held server run (rule 8)
+    - **Cancel, send now, archive and withdrawal come first.** A cancel
+      (rule 12), a send now (§7.5), an archive (rule 13) or a server's
+      withdrawal of a held server run (rule 8)
       that arrives while recovery would end the open run is decided on the
       log as it stands. Its records come first in one append, and recovery
       writes in the same append only what is still due:
@@ -849,13 +892,16 @@ answers**, so the `turnId` in the response is always in the log.
       - a withdrawal writes nothing of its own, then recovery's closing
         records, `RUN_ERROR` and the next queued `RUN_STARTED`, if any; the
         withdrawn run never starts.
+      - a send now writes its `turn_sent_now`, if any, and its cancel of the
+        open run, if it makes one; recovery then writes what is still due,
+        and a run it starts belongs to the turns sent now (rule 6).
     - **A request that writes nothing of its own** still writes the recovery
       that is due, and its response reads the log after it: a read
       (`GET /conversations/{id}`, `/events`, `/stream`), a replay (§7.4), a
-      cancel of an ended turn (rule 12) and a refused request. A cancel and
-      a withdrawal are decided on the log before recovery (above), any other
-      request on the log after it. A replay therefore answers `failed` for the turn whose
-      run recovery ended, and `running` for the queued turn recovery started.
+      cancel of an ended turn (rule 12) and a refused request. A cancel, a
+      send now and a withdrawal are decided on the log before recovery
+      (above), any other request on the log after it. A replay therefore
+      answers `failed` for the turn whose run recovery ended, and `running` for the queued turn recovery started.
     - **Recovery comes before an acceptance.** When a new text turn, intent or
       card answer arrives while recovery would end the open run, recovery's
       records are written first, in their own append or at the start of the
@@ -869,13 +915,17 @@ answers**, so the `turnId` in the response is always in the log.
 **Derived status.** Each turn's status follows from the log alone; route
 responses use the same five values:
 
-| Status      | Condition                                                        |
-| ----------- | ---------------------------------------------------------------- |
-| `queued`    | Has `turn_queued`, and neither `RUN_STARTED` nor `turn_dequeued` |
-| `running`   | Its run is open                                                  |
-| `succeeded` | `RUN_FINISHED{success}` (or an unknown outcome type)             |
-| `cancelled` | `RUN_FINISHED{cancelled}`, or `turn_dequeued`                    |
-| `failed`    | `RUN_ERROR`                                                      |
+| Status      | Condition                                                                           |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `queued`    | Has `turn_queued`, and neither `RUN_STARTED` nor `turn_dequeued`                    |
+| `running`   | Its run is open, or the run it was steered into is open                             |
+| `succeeded` | `RUN_FINISHED{success}` (or an unknown outcome type)                                |
+| `cancelled` | `RUN_FINISHED{cancelled}`, or `turn_dequeued` with reason `cancelled` or `archived` |
+| `failed`    | `RUN_ERROR`                                                                         |
+
+A steered turn (§5.2) has the status of the run inside which its
+`turn_dequeued{steered}` was written: `running` while that run is open, then
+that run's status.
 
 ### 5.4 Cancel and archive
 
@@ -886,12 +936,19 @@ responses use the same five values:
       for the open run is still written, and the turn's final status is the
       one the log gave before it (rule 11). The route returns that status.
       Cancel is idempotent.
-    - **Queued card-answer turn, or a server-initiated turn that has not
-      ended.** Refused with `409 turn_not_cancellable`. An accepted answer is
-      already `answered` in the log and cannot be revoked.
+    - **Server-initiated turn that never started** (held, withdrawn, or
+      dropped by an archive). It has no record (rule 8), so the cancel answers
+      `404 turn_not_found`, as for an unknown id.
+    - **Queued card-answer turn, or a running server-initiated turn.**
+      Refused with `409 turn_not_cancellable`. An accepted answer is already
+      `answered` in the log and cannot be revoked.
     - **Queued text or intent turn.** The route writes
       `turn_dequeued{reason:"cancelled"}` inside the open run. The turn never
       runs.
+    - **Steered turn** (§5.2) whose run is open. The cancel is a cancel of
+      that run: refused with `409 turn_not_cancellable` when the run is
+      server-initiated, otherwise as for a running turn below. The route
+      returns the steered turn's status, which is then `cancelled`.
     - **Running turn.** The route writes one append, committed before it
       answers: the closing records of every open item (rule 17),
       `RUN_FINISHED{cancelled}` and the next queued `RUN_STARTED`. This holds
@@ -951,11 +1008,12 @@ responses use the same five values:
     of a card has the `activityType` of its first one.
 22. **Placement inside a message.** Between a text message's `START` and
     `END`, the log holds only that message's `CONTENT`, tool call records
-    (rule 16), `chat-kit.turn_queued`, `chat-kit.turn_dequeued` and an
-    acceptance's `answered` snapshot. App CUSTOM events and `open` or
-    `expired` card snapshots are never written there, although AG-UI allows
-    CUSTOM and activity events anywhere in an open run (see [AG-UI passthrough
-    events][ag-ui-passthrough]).
+    (rule 16), `chat-kit.turn_queued`, `chat-kit.turn_dequeued` (never a
+    `steered` one: its user message would overlap the open one, rule 14),
+    `chat-kit.turn_sent_now` and an acceptance's `answered` snapshot. App
+    CUSTOM events and `open` or `expired` card snapshots are never written
+    there, although AG-UI allows CUSTOM and activity events anywhere in an
+    open run (see [AG-UI passthrough events][ag-ui-passthrough]).
 23. **Producer enforcement.** The server checks at append time, and refuses
     with an internal error (never written):
     - an id it did not mint (§2.9);
@@ -996,6 +1054,9 @@ two open-set cases listed after the table.
 | An app CUSTOM, or an `open` or `expired` card snapshot, between a message's `START` and `END`  | Apply it.                                                                                                                                       |
 | `turn_queued` for a turn already known                                                         | Skip it.                                                                                                                                        |
 | `turn_dequeued` for a turn that is not queued                                                  | Skip it.                                                                                                                                        |
+| `turn_sent_now` for a turn that is not queued                                                  | Skip it.                                                                                                                                        |
+| `turn_dequeued` `steered` while no run is open                                                 | Apply it as `cancelled`: the turn joined no run.                                                                                                |
+| `turn_dequeued` `steered` not followed at once by the `TEXT_MESSAGE_START` it names            | Apply it. Only the record right after the notice can be the steered turn's message; a message that starts later belongs to the open run.        |
 | `chat-kit.conversation_archived` while a message or tool call is open                          | Apply it. The run's terminal event closes the open items. With no run open, the notice closes them itself: no `RUN_STARTED` follows an archive. |
 | A second `chat-kit.conversation_archived`                                                      | Skip it. The first one decides which run's terminal event is expected.                                                                          |
 | An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it. An unknown `type` still goes to the app's event callback (§1.4).                                                                      |
@@ -1025,7 +1086,9 @@ A client builds its timeline from the log with these rules:
   from `turn_queued`), an intent turn as a pending chip. A card turn draws
   nothing extra (the card already shows the answer). When the turn's
   `RUN_STARTED` arrives, the pending item is replaced by the real one at its
-  log position. `turn_dequeued` removes it.
+  log position. `turn_dequeued` removes it. A `steered` one replaces it with
+  the user message it names, at that message's position; that message item
+  carries the steered turn's `turnId`.
 - After `chat-kit.conversation_archived`, the timeline is read-only.
 - The timeline does not try to tell truncated text from complete text. It
   exposes each item's `turnId` and each turn's status, so a UI can mark the
@@ -1331,6 +1394,7 @@ Conversation   = { id, scope, title?: string (1–200), context?: object,
 TurnStatus     = "queued" | "running" | "succeeded" | "cancelled" | "failed"
 TurnAccepted   = { turnId, status: TurnStatus, created: boolean }
 CancelResult   = { turnId, status: TurnStatus }
+SendNowResult  = { turnId, status: TurnStatus }
 EventRecord    = { seq, event: ChatEvent }
 EventsPage     = { events: EventRecord[], hasMore: boolean, lastSeq: integer, archived: boolean }
 Capability     = { id, label (1–80), intent, args?: object, description?: string (≤ 200), icon?: string (≤ 64) }
@@ -1472,7 +1536,7 @@ so an archive that commits after step 1 still answers
   run, `queued` when it writes `turn_queued`. This holds even when the turn
   has moved on before the response is sent. The log is the source of truth.
 
-### 7.5 Cancel
+### 7.5 Cancel and send now
 
 `POST /conversations/{id}/turns/{turnId}/cancel` with `{}`.
 
@@ -1483,8 +1547,53 @@ so an archive that commits after step 1 still answers
 - Idempotent: an ended turn returns its final status unchanged, whatever its
   source (rule 12).
 - Route errors: `404 conversation_not_found`, `404 turn_not_found`,
-  `409 turn_not_cancellable` (a queued card answer, or a server-initiated turn
-  that has not ended).
+  `409 turn_not_cancellable` (a queued card answer, a running
+  server-initiated turn, or a turn steered into one). A server-initiated turn
+  that never started has no record, so its id is not found (rule 12).
+
+`POST /conversations/{id}/turns/{turnId}/send-now` with `{}` asks that this
+queued text turn and every queued text turn before it go out now, together.
+The turns after it are not sent: they keep waiting, unless a steering
+handler takes them too (§5.2). The queued user turns keep their order;
+the sent turns start ahead of every held server run (§5.1 rule 6). A client
+offers send now on the last of the text turns at the head of the queue.
+
+- Returns `200 SendNowResult {turnId, status}`, the turn's status after the
+  request, recovery included: `queued` while the turn still waits, `running`
+  once it started or joined a run.
+- It is decided on the log as it stands, like a cancel; recovery that is
+  still due follows in the same append (rule 11).
+- Only a text turn with no queued intent or card answer ahead of it can be
+  sent now. Any other queued turn is refused with
+  `409 turn_not_sendable`, and nothing is written. Held server runs ahead of
+  it do not count: they have no record (§5.1 rule 8) and wait behind the
+  turns sent now.
+- The request writes `chat-kit.turn_sent_now{turnId}` inside the open run,
+  as the first record of its append (§4.2). The turns it names are **sent**
+  until they start, join a run or are dequeued. Then:
+  - **The open run's handler steers, and no held server run waits among the
+    sent turns.** The server asks that handler to take them as soon as it can,
+    for example by stopping the reply it is writing. The handler takes them
+    in its own append (§5.2); how its reply answers them is up to the app.
+  - **Otherwise, when the open run is not server-initiated,** the request
+    cancels it as rule 12 says for a running turn, and the sent turns start
+    together in the same append.
+  - **Otherwise** (a server-initiated run whose handler cannot take them
+    now),
+    nothing more is written. A client can show that the turns wait for a run
+    whose `source` is `server`.
+- **Together** means one append that writes the first sent turn's
+  `RUN_STARTED` and `user_text`, then for each other sent turn, in queue
+  order, `turn_dequeued{steered}` and its `user_text` (§5.2). However the
+  open run ends, the run that follows is the sent turns' (§5.1 rule 6).
+- A send now of a turn that is already sent writes nothing; when the open
+  run's handler steers, the server asks it again. A client that repeats the
+  request after a lost response therefore never cancels a run.
+- A turn that is running, steered or ended: nothing of its own is written,
+  and the route returns its status. For such a turn, send now is idempotent.
+- Route errors: `404 conversation_not_found`, `404 turn_not_found`,
+  `409 turn_not_sendable`. A server-initiated turn that never started has
+  no record (§5.1 rule 8), so its id is not found.
 
 ### 7.6 Events (polling) and stream
 
@@ -1777,33 +1886,34 @@ dropped as a duplicate, and it never moves the cursor.
 
 ### 9.2 HTTP error codes
 
-| Code                     | Status | Default `retryable`                      | When                                                                                          |
-| ------------------------ | ------ | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                  |
-| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                       |
-| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.      |
-| `not_found`              | 404    | false                                    | Unknown route                                                                                 |
-| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                        |
-| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                            |
-| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                                 |
-| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                                 |
-| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                           |
-| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                            |
-| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                           |
-| `card_answered`          | 409    | false                                    | The card was already answered                                                                 |
-| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                     |
-| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer, or of a server-initiated turn that has not ended              |
-| `cursor_ahead`           | 409    | false (reset, then reload)               | The request's cursor (§7.6) > `lastSeq`                                                       |
-| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                      |
-| `unsupported_media_type` | 415    | false                                    | `POST` with a missing, repeated or other `Content-Type`, or with an empty body (§7.0)         |
-| `invalid_request`        | 422    | false                                    | Body that is not JSON, schema failure, unknown field or parameter, NUL, depth, limit exceeded |
-| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                              |
-| `intent_unknown`         | 422    | false                                    | Intent not visible to the caller in the conversation's scope (§2.9)                           |
-| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                      |
-| `turn_queue_full`        | 429    | true                                     | The conversation already has `queuedTurnsMax` queued user turns                               |
-| `rate_limited`           | 429    | true                                     | A per-caller limit that is on (§2.7), or an app or deployment limit; may carry `Retry-After`  |
-| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                          |
-| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                      |
+| Code                     | Status | Default `retryable`                      | When                                                                                              |
+| ------------------------ | ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                      |
+| `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                           |
+| `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.          |
+| `not_found`              | 404    | false                                    | Unknown route                                                                                     |
+| `scope_not_found`        | 404    | false                                    | The scope check denied the scope, or it does not exist                                            |
+| `conversation_not_found` | 404    | false                                    | Unknown conversation, or one the caller cannot see                                                |
+| `turn_not_found`         | 404    | false                                    | Turn not in this conversation                                                                     |
+| `card_not_found`         | 404    | false                                    | Card not in this conversation                                                                     |
+| `method_not_allowed`     | 405    | false                                    | Unsupported method on a known path; `Allow` is sent                                               |
+| `conversation_archived`  | 409    | false                                    | Turn, intent or answer on an archived conversation                                                |
+| `idempotency_conflict`   | 409    | false                                    | `clientTurnId` reused with different meaning fields                                               |
+| `card_answered`          | 409    | false                                    | The card was already answered                                                                     |
+| `card_expired`           | 409    | false                                    | A newer card of the same kind replaced it                                                         |
+| `turn_not_cancellable`   | 409    | false                                    | Cancel of a queued card answer, of a running server-initiated turn, or of a turn steered into one |
+| `turn_not_sendable`      | 409    | false                                    | Send now of a queued intent or card answer, or of a text turn behind one (§7.5)                   |
+| `cursor_ahead`           | 409    | false (reset, then reload)               | The request's cursor (§7.6) > `lastSeq`                                                           |
+| `body_too_large`         | 413    | false                                    | Body over `bodyMaxBytes`                                                                          |
+| `unsupported_media_type` | 415    | false                                    | `POST` with a missing, repeated or other `Content-Type`, or with an empty body (§7.0)             |
+| `invalid_request`        | 422    | false                                    | Body that is not JSON, schema failure, unknown field or parameter, NUL, depth, limit exceeded     |
+| `card_action_unknown`    | 422    | false                                    | The action id is not on the card                                                                  |
+| `intent_unknown`         | 422    | false                                    | Intent not visible to the caller in the conversation's scope (§2.9)                               |
+| `invalid_args`           | 422    | false                                    | `args` refused by the intent's or card kind's validation                                          |
+| `turn_queue_full`        | 429    | true                                     | The conversation already has `queuedTurnsMax` queued user turns                                   |
+| `rate_limited`           | 429    | true                                     | A per-caller limit that is on (§2.7), or an app or deployment limit; may carry `Retry-After`      |
+| `internal`               | 500    | true                                     | Unexpected failure. Message: "Something went wrong."                                              |
+| `unavailable`            | 503    | true                                     | Not healthy, shutting down or overloaded                                                          |
 
 ### 9.3 `RUN_ERROR` codes
 
@@ -1919,7 +2029,9 @@ lists every fixture and the rule it shows.
     for it often enough that its lease never expires. A `dead` handler never
     writes or heartbeats, so its lease expires one TTL after the clock reading
     at which its `RUN_STARTED` was written. A `finish` handler ends its run
-    with `RUN_FINISHED{success}` at once.
+    with `RUN_FINISHED{success}` at once. A `steer` handler blocks and keeps
+    its lease like an `idle` one; when a send now asks it to (§7.5), it takes
+    the queued text turns at once, in one append (§5.2).
   - An exchange is a `request`, the expected `response` and the records the
     exchange `appended`, which may be none. The request gives the method, the
     raw path and query, the headers, sent exactly as listed, and at most one

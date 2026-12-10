@@ -985,6 +985,312 @@ def _() -> Checkpoints:
     ]
 
 
+@_expect("steer-mid-run")
+def _() -> Checkpoints:
+    bullets, short = "Use bullet points.", "And keep it short."
+    question = _user("u1", "Draft the release note.", "t1")
+    tool = _tool("x1", "Reading the changes", "t1")
+    steered = [_user("u2", bullets, "t2"), _user("u3", short, "t3")]
+    waiting = _pending_intent("t4", "refresh_context")
+    return [
+        (
+            10,
+            _timeline(
+                10,
+                [
+                    question,
+                    tool,
+                    _pending_text("t2", bullets),
+                    _pending_text("t3", short),
+                    waiting,
+                ],
+                {"t1": "running", "t2": "queued", "t3": "queued", "t4": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            18,
+            _timeline(
+                18,
+                [question, tool, *steered, waiting],
+                {"t1": "running", "t2": "running", "t3": "running", "t4": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            27,
+            _timeline(
+                27,
+                [
+                    question,
+                    tool,
+                    *steered,
+                    _bot("a1", "- Three fixes.\n- One new setting.", "t1"),
+                    _chip("t4", "refresh_context"),
+                    _bot("a2", "Done. I read the page again.", "t4"),
+                ],
+                {
+                    "t1": "succeeded",
+                    "t2": "succeeded",
+                    "t3": "succeeded",
+                    "t4": "succeeded",
+                },
+            ),
+        ),
+    ]
+
+
+@_expect("steer-into-server-run")
+def _() -> Checkpoints:
+    ask = "Only the security fixes, please."
+    first = [
+        _user("u1", "Send me the weekly digest.", "t1"),
+        _bot("a1", "I will write it in a moment.", "t1"),
+    ]
+    return [
+        (
+            11,
+            _timeline(
+                11,
+                [*first, _pending_text("t2", ask)],
+                {"t1": "succeeded", "s1": "running", "t2": "queued"},
+                open_run="s1",
+            ),
+        ),
+        (
+            15,
+            _timeline(
+                15,
+                [*first, _user("u2", ask, "t2")],
+                {"t1": "succeeded", "s1": "running", "t2": "running"},
+                open_run="s1",
+            ),
+        ),
+        (
+            19,
+            _timeline(
+                19,
+                [
+                    *first,
+                    _user("u2", ask, "t2"),
+                    _bot("a2", "Two security fixes shipped this week.", "s1"),
+                ],
+                {"t1": "succeeded", "s1": "succeeded", "t2": "succeeded"},
+            ),
+        ),
+    ]
+
+
+@_expect("steered-run-cancelled")
+def _() -> Checkpoints:
+    question = _user("u1", "Summarize the budget.", "t1")
+    first = _bot("a1", "The budget grew by four percent.", "t1")
+    ask = _user("u2", "Compare it with last year.", "t2")
+    return [
+        (
+            13,
+            _timeline(
+                13,
+                [question, first, ask],
+                {"t1": "running", "t2": "running"},
+                open_run="t1",
+            ),
+        ),
+        (
+            17,
+            _timeline(
+                17,
+                [question, first, ask, _bot("a2", "Last year it ", "t1")],
+                {"t1": "cancelled", "t2": "cancelled"},
+            ),
+        ),
+    ]
+
+
+@_expect("send-now-sends-the-queue-together")
+def _() -> Checkpoints:
+    unpaid, total = "Also list the unpaid ones.", "And give me the total."
+    later = "Then export them."
+    question = _user("u1", "Summarise the March invoices.", "t1")
+    behind = [_pending_intent("t4", "refresh_context"), _pending_text("t5", later)]
+    joined = [_user("u2", unpaid, "t2"), _user("u3", total, "t3")]
+    return [
+        (
+            11,
+            _timeline(
+                11,
+                [
+                    question,
+                    _bot("a1", "March had 14 invoices. ", "t1", streaming=True),
+                    _pending_text("t2", unpaid),
+                    _pending_text("t3", total),
+                    *behind,
+                ],
+                {
+                    "t1": "running",
+                    "t2": "queued",
+                    "t3": "queued",
+                    "t4": "queued",
+                    "t5": "queued",
+                },
+                open_run="t1",
+            ),
+        ),
+        (
+            21,
+            _timeline(
+                21,
+                [
+                    question,
+                    _bot("a1", "March had 14 invoices. ", "t1"),
+                    *joined,
+                    *behind,
+                ],
+                {
+                    "t1": "cancelled",
+                    "t2": "running",
+                    "t3": "running",
+                    "t4": "queued",
+                    "t5": "queued",
+                },
+                open_run="t2",
+            ),
+        ),
+        (
+            38,
+            _timeline(
+                38,
+                [
+                    question,
+                    _bot("a1", "March had 14 invoices. ", "t1"),
+                    *joined,
+                    _bot(
+                        "a2", "Two are unpaid: 7 and 12. The total is 4 120 EUR.", "t2"
+                    ),
+                    _chip("t4", "refresh_context"),
+                    _bot("a4", "Done. I read the page again.", "t4"),
+                    _user("u5", later, "t5"),
+                    _bot("a5", "Exported to invoices-march.csv.", "t5"),
+                ],
+                {
+                    "t1": "cancelled",
+                    "t2": "succeeded",
+                    "t3": "succeeded",
+                    "t4": "succeeded",
+                    "t5": "succeeded",
+                },
+            ),
+        ),
+    ]
+
+
+@_expect("send-now-into-a-steering-run")
+def _() -> Checkpoints:
+    late, short = "Mention the late delivery.", "Keep it short."
+    question = _user("u1", "Draft a reply to the supplier.", "t1")
+    return [
+        (
+            9,
+            _timeline(
+                9,
+                [
+                    question,
+                    _bot("a1", "Dear supplier, thank you for ", "t1", streaming=True),
+                    _pending_text("t2", late),
+                    _pending_text("t3", short),
+                ],
+                {"t1": "running", "t2": "queued", "t3": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            22,
+            _timeline(
+                22,
+                [
+                    question,
+                    _bot("a1", "Dear supplier, thank you for ", "t1"),
+                    _user("u2", late, "t2"),
+                    _user("u3", short, "t3"),
+                    _bot(
+                        "a2",
+                        "Dear supplier, the order arrived late. Please confirm.",
+                        "t1",
+                    ),
+                ],
+                {"t1": "succeeded", "t2": "succeeded", "t3": "succeeded"},
+            ),
+        ),
+    ]
+
+
+@_expect("send-now-behind-a-server-run")
+def _() -> Checkpoints:
+    which, why = "Which invoices changed?", "And why?"
+    return [
+        (
+            7,
+            _timeline(
+                7,
+                [_pending_text("t2", which), _pending_text("t4", why)],
+                {"s1": "running", "t2": "queued", "t3": "cancelled", "t4": "queued"},
+                open_run="s1",
+            ),
+        ),
+        (
+            20,
+            _timeline(
+                20,
+                [
+                    _user("u2", which, "t2"),
+                    _user("u4", why, "t4"),
+                    _bot("a2", "Invoices 7 and 12 changed: both were paid.", "t2"),
+                ],
+                {
+                    "s1": "succeeded",
+                    "t2": "succeeded",
+                    "t3": "cancelled",
+                    "t4": "succeeded",
+                },
+            ),
+        ),
+    ]
+
+
+@_expect("send-now-ahead-of-server-run")
+def _() -> Checkpoints:
+    ask = "Stop, just give me the total."
+    question = _user("u1", "List every invoice of March.", "t1")
+    return [
+        (
+            7,
+            _timeline(
+                7,
+                [
+                    question,
+                    _bot("a1", "Invoice 1: ", "t1", streaming=True),
+                    _pending_text("t2", ask),
+                ],
+                {"t1": "running", "t2": "queued"},
+                open_run="t1",
+            ),
+        ),
+        (
+            21,
+            _timeline(
+                21,
+                [
+                    question,
+                    _bot("a1", "Invoice 1: ", "t1"),
+                    _user("u2", ask, "t2"),
+                    _bot("a2", "The total is 4 120 EUR.", "t2"),
+                ],
+                {"t1": "cancelled", "t2": "succeeded", "s1": "succeeded"},
+            ),
+        ),
+    ]
+
+
 # Tolerance fixtures ---------------------------------------------------------
 
 _TIME: Final = 1_764_000_000_000
@@ -1066,6 +1372,15 @@ def _queued(
 
 def _dequeued(turn: str, reason: str) -> dict[str, Json]:
     return _custom("chat-kit.turn_dequeued", {"turnId": turn, "reason": reason})
+
+
+def _sent_now(turn: str) -> dict[str, Json]:
+    return _custom("chat-kit.turn_sent_now", {"turnId": turn})
+
+
+def _steered(turn: str, message_id: str) -> dict[str, Json]:
+    value = {"turnId": turn, "reason": "steered", "messageId": message_id}
+    return _custom("chat-kit.turn_dequeued", value)
 
 
 @dataclass(frozen=True)
@@ -1716,6 +2031,92 @@ def _() -> Tolerance:
             10,
             [_user("u2", "Later", "t2")],
             {"t1": "succeeded", "t2": "succeeded"},
+        ),
+    )
+
+
+@_tolerance("steered-reader-rules")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_run_started("t1", _text_info("k1")))
+    s.add(_queued("t2", _text_info("k2"), "Later"))
+    s.add(_queued("t3", _text_info("k3"), "Also"))
+    s.add(_steered("t2", "u2"))
+    s.add(_start("u2", "user"))
+    s.add(_delta("u2", "Later"))
+    s.add(_end("u2"))
+    s.add(_steered("t2", "u9"), SKIPPED)
+    s.add(_run_finished("t1"))
+    s.add(_steered("t3", "u3"), Outcome("applied", reported=True))
+    s.add(_run_started("t2", _text_info("k2")), Outcome("applied", reported=True))
+    s.add(_run_finished("t2", "cancelled"))
+    return Tolerance(
+        "A steered turn's user message carries that turn's turnId, and the turn"
+        " takes the status of the run that took it when that run ends. A second"
+        " turn_dequeued for it is skipped, since it is no longer queued. A"
+        " steered notice while no run is open is applied as cancelled and"
+        " reported. A RUN_STARTED for a steered turn is applied and reported,"
+        " like one for any turn turn_dequeued removed (§5.7); the turn then"
+        " follows that run, here to cancelled.",
+        s.steps,
+        _timeline(
+            12,
+            [_user("u2", "Later", "t2")],
+            {"t1": "succeeded", "t2": "cancelled", "t3": "cancelled"},
+        ),
+    )
+
+
+@_tolerance("sent-now-reader-rules")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_run_started("t1", _text_info("k1")))
+    s.add(_queued("t2", _text_info("k2"), "First"))
+    s.add(_queued("t3", _text_info("k3"), "Second"))
+    s.add(_sent_now("t3"))
+    s.add(_sent_now("t9"), SKIPPED)
+    s.add(_run_finished("t1"))
+    s.add(_run_started("t2", _text_info("k2")))
+    s.add(_sent_now("t2"), SKIPPED)
+    return Tolerance(
+        "turn_sent_now leaves the pending turns in their order. A turn_sent_now for a"
+        " turn that is not queued, unknown or already running, is skipped"
+        " (§5.7).",
+        s.steps,
+        _timeline(
+            8,
+            [_pending_text("t3", "Second")],
+            {"t1": "succeeded", "t2": "running", "t3": "queued"},
+            open_run="t2",
+        ),
+    )
+
+
+@_tolerance("steered-message-missing")
+def _() -> Tolerance:
+    s = _Steps()
+    s.add(_run_started("t1", _text_info("k1")))
+    s.add(_queued("t2", _text_info("k2"), "Later"))
+    s.add(_steered("t2", "u2"))
+    s.add(_start("a1"))
+    s.add(_delta("a1", "Sure."))
+    s.add(_end("a1"))
+    s.add(_run_finished("t1"))
+    s.add(_run_started("t3", {"source": "server", "maxSeconds": 600}))
+    s.add(_start("u2"))
+    s.add(_delta("u2", "Done."))
+    s.add(_end("u2"))
+    s.add(_run_finished("t3"))
+    return Tolerance(
+        "Only the record right after a steered notice can be the steered turn's"
+        " message. Here the user message never follows: the message that does"
+        " follow, with another id, belongs to the open run, and a message with"
+        " the steered id that starts in a later run belongs to that run (§5.7).",
+        s.steps,
+        _timeline(
+            12,
+            [_bot("a1", "Sure.", "t1"), _bot("u2", "Done.", "t3")],
+            {"t1": "succeeded", "t2": "succeeded", "t3": "succeeded"},
         ),
     )
 

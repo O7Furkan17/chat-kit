@@ -77,6 +77,8 @@ class Conversation:
             self.records += plan.append
         self.state = plan.state
         self.turns.update({row.turn_id: row for row in plan.turns})
+        for turn_id in plan.forget:
+            del self.turns[turn_id]
         self.cards.update({row.card_id: row for row in plan.cards})
         if plan.last_active_at is not None:
             self.last_active_at = plan.last_active_at

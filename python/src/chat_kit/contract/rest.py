@@ -194,6 +194,18 @@ class CancelResult(WireModel):
     status: TurnStatus
 
 
+class SendNowResult(WireModel):
+    """Response of the send-now route (CONTRACT.md §7.5).
+
+    Attributes:
+        turn_id: The turn.
+        status: The turn's status after the request.
+    """
+
+    turn_id: Id
+    status: TurnStatus
+
+
 class EventsPage(WireModel):
     """One page of the event log.
 

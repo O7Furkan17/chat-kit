@@ -1,0 +1,126 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 11,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Send me the weekly digest.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "I will write it in a moment.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Only the security fixes, please."
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "s1": "running",
+          "t2": "queued"
+        },
+        "openRunId": "s1",
+        "archived": false,
+        "cursor": 11
+      }
+    },
+    {
+      "afterSeq": 15,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Send me the weekly digest.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "I will write it in a moment.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Only the security fixes, please.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "s1": "running",
+          "t2": "running"
+        },
+        "openRunId": "s1",
+        "archived": false,
+        "cursor": 15
+      }
+    },
+    {
+      "afterSeq": 19,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Send me the weekly digest.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "I will write it in a moment.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Only the security fixes, please.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Two security fixes shipped this week.",
+            "state": "done",
+            "turnId": "s1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "s1": "succeeded",
+          "t2": "succeeded"
+        },
+        "archived": false,
+        "cursor": 19
+      }
+    }
+  ]
+}

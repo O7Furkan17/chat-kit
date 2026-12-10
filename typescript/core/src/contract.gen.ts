@@ -415,6 +415,13 @@ export interface Limits {
   streamMaxSeconds: number;
 }
 /**
+ * Response of the send-now route (CONTRACT.md §7.5).
+ */
+export interface SendNowResult {
+  turnId: string;
+  status: TurnStatus;
+}
+/**
  * Request body of an intent turn.
  */
 export interface SubmitIntent {
@@ -452,7 +459,8 @@ export interface TurnAccepted {
  */
 export interface TurnDequeuedValue {
   turnId: string;
-  reason: 'cancelled' | 'archived';
+  reason: 'cancelled' | 'archived' | 'steered';
+  messageId?: string;
 }
 /**
  * The value of `chat-kit.turn_queued`.
@@ -461,4 +469,10 @@ export interface TurnQueuedValue {
   turnId: string;
   info: RunInfo;
   text?: string;
+}
+/**
+ * The value of `chat-kit.turn_sent_now`.
+ */
+export interface TurnSentNowValue {
+  turnId: string;
 }

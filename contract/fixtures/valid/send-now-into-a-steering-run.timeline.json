@@ -1,0 +1,101 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 9,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft a reply to the supplier.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Dear supplier, thank you for ",
+            "state": "streaming",
+            "turnId": "t1"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Mention the late delivery."
+          },
+          {
+            "kind": "pending",
+            "turnId": "t3",
+            "source": "text",
+            "text": "Keep it short."
+          }
+        ],
+        "turns": {
+          "t1": "running",
+          "t2": "queued",
+          "t3": "queued"
+        },
+        "openRunId": "t1",
+        "archived": false,
+        "cursor": 9
+      }
+    },
+    {
+      "afterSeq": 22,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u1",
+            "role": "user",
+            "text": "Draft a reply to the supplier.",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "a1",
+            "role": "assistant",
+            "text": "Dear supplier, thank you for ",
+            "state": "done",
+            "turnId": "t1"
+          },
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Mention the late delivery.",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u3",
+            "role": "user",
+            "text": "Keep it short.",
+            "state": "done",
+            "turnId": "t3"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Dear supplier, the order arrived late. Please confirm.",
+            "state": "done",
+            "turnId": "t1"
+          }
+        ],
+        "turns": {
+          "t1": "succeeded",
+          "t2": "succeeded",
+          "t3": "succeeded"
+        },
+        "archived": false,
+        "cursor": 22
+      }
+    }
+  ]
+}

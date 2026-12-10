@@ -19,6 +19,7 @@ from chat_kit.contract import (
     RESERVED_CUSTOM_PREFIX,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ActivitySnapshot,
     AnsweredCard,
     CardSource,
@@ -38,6 +39,7 @@ from chat_kit.contract import (
     ToolCallStart,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
 )
 from chat_kit.log.state import CardRow, ConversationState, OpenRun, QueueEntry
 
@@ -53,6 +55,12 @@ RULES: Final[Mapping[str, str]] = MappingProxyType(
         "queue_start": "the next queued turn starts in the terminal append (rule 6)",
         "queue": "a turn waits once, and only a waiting text or intent turn is "
         "cancelled (rule 12)",
+        "steered": "a run takes queued text turns from the head of the queue "
+        "while no message is open, each notice followed by its user message "
+        "(§5.2)",
+        "sent_now": "a send now names a queued text turn not yet sent, with "
+        "only text turns ahead of it, as the first record of its append; the "
+        "next run is the sent turns', the others joining it as it starts (§7.5)",
         "wrong_run": "RUN_FINISHED names the open run (rule 7)",
         "items_open": "every open item is closed before the run ends (rule 17)",
         "closing_order": "open tool calls close in the order they started, then "
@@ -138,6 +146,18 @@ class Applied:
     cards: Mapping[str, CardRow]
 
 
+def _steers(event: ChatEvent, turn_id: str) -> bool:
+    # Whether the event is the notice that steers `turn_id` (§5.2).
+    if not (isinstance(event, Custom) and event.name == TURN_DEQUEUED):
+        return False
+    value = event.value
+    return (
+        isinstance(value, dict)
+        and value.get("turnId") == turn_id
+        and value.get("reason") == "steered"
+    )
+
+
 def _is_closing(event: ChatEvent) -> bool:
     return isinstance(event, ToolCallEnd | TextMessageEnd)
 
@@ -172,6 +192,8 @@ class _Append:
         self._closed_here = False
         self._cancelled_here = False
         self._archive_dequeued = False
+        # Turns sent now that must join the run this append started (§7.5).
+        self._joining: list[str] = []
         # Rule 17 orders only the items that were open before the append.
         self._closed_tools: list[str] = []
         self._message_closed = False
@@ -245,8 +267,16 @@ class _Append:
         info = event.metadata.chat_kit
         if self._run is not None:
             raise LogViolationError("run_open")
-        if any(entry.turn_id == event.run_id for entry in self._queue):
-            if self._queue[0] != QueueEntry(event.run_id, info.source):
+        sent = [entry for entry in self._queue if entry.sent]
+        if sent:
+            # Sent turns start ahead of everything else, together (§7.5).
+            if (event.run_id, info.source) != (sent[0].turn_id, sent[0].source):
+                raise LogViolationError("sent_now")
+            self._queue.remove(sent[0])
+            self._joining = [entry.turn_id for entry in sent[1:]]
+        elif any(entry.turn_id == event.run_id for entry in self._queue):
+            head = self._queue[0]
+            if (head.turn_id, head.source) != (event.run_id, info.source):
                 raise LogViolationError("queue_order")
             del self._queue[0]
         elif self._queue:
@@ -317,8 +347,12 @@ class _Append:
             return
         if event.message_id == self._before.message:
             self._message_closed = True
+        joins = self._user_message and bool(self._joining)
         self._message = None
         self._user_message = False
+        if joins:
+            turn_id = self._joining[0]
+            self._owed = ("sent_now", lambda e: _steers(e, turn_id))
 
     def _tool_end(self, tool_call_id: str) -> None:
         if tool_call_id not in self._tools:
@@ -379,6 +413,8 @@ class _Append:
                 self._owe_answer(queued.info)
         elif event.name == TURN_DEQUEUED:
             self._dequeue(TurnDequeuedValue.model_validate(event.value))
+        elif event.name == TURN_SENT_NOW:
+            self._send_now(TurnSentNowValue.model_validate(event.value).turn_id)
         elif self._message is not None:
             raise LogViolationError("inside_message")
         elif event.name == CONVERSATION_ARCHIVED:
@@ -398,6 +434,9 @@ class _Append:
             self._owed = ("archive_form", lambda e: isinstance(e, RunFinished))
 
     def _dequeue(self, dequeued: TurnDequeuedValue) -> None:
+        if dequeued.reason == "steered":
+            self._steer(dequeued.turn_id, dequeued.message_id)
+            return
         if self._closed_here:
             raise LogViolationError("dequeue_order")
         users = [entry for entry in self._queue if entry.source != "server"]
@@ -411,6 +450,55 @@ class _Append:
         else:
             self._cancelled_here = True
         self._queue.remove(entry)
+
+    def _send_now(self, turn_id: str) -> None:
+        # §7.5: decided on the log as it stands, so the notice opens its
+        # append. Held server runs have no record and do not count.
+        users: list[QueueEntry] = []
+        for entry in self._queue:
+            if entry.source != "server":
+                users.append(entry)
+                if entry.turn_id == turn_id:
+                    break
+        else:
+            raise LogViolationError("sent_now")
+        if (
+            self._count != 1
+            or users[-1].sent
+            or any(entry.source != "text" for entry in users)
+        ):
+            raise LogViolationError("sent_now")
+        names = {entry.turn_id for entry in users}
+        self._queue = [
+            replace(entry, sent=True) if entry.turn_id in names else entry
+            for entry in self._queue
+        ]
+
+    def _steer(self, turn_id: str, message_id: str | None) -> None:
+        assert self._run is not None
+        # Taking the head only keeps the queue's order (§5.2): a held server
+        # run or a turn of another kind at the head stops the steering.
+        if self._message is not None:
+            raise LogViolationError("steered")
+        if self._joining:
+            # A sent turn joining the run that started for it (§7.5); the
+            # owed rule named it.
+            self._joining.pop(0)
+            entry = next(e for e in self._queue if e.turn_id == turn_id)
+        else:
+            entry = self._queue[0] if self._queue else None
+            if entry is None or (entry.turn_id, entry.source) != (turn_id, "text"):
+                raise LogViolationError("steered")
+        self._queue.remove(entry)
+        self._run = replace(self._run, steered=(*self._run.steered, turn_id))
+        self._owed = (
+            "steered",
+            lambda e: (
+                isinstance(e, TextMessageStart)
+                and e.role == "user"
+                and e.message_id == message_id
+            ),
+        )
 
 
 def apply(

@@ -1,0 +1,13 @@
+{
+  "description": "chat-kit.turn_sent_now leaves out the turnId of the last turn sent now.",
+  "rejectedBySchema": false,
+  "record": {
+    "seq": 1,
+    "event": {
+      "type": "CUSTOM",
+      "timestamp": 1764000000000,
+      "name": "chat-kit.turn_sent_now",
+      "value": {}
+    }
+  }
+}

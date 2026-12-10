@@ -170,6 +170,16 @@ export class TimelineBuilder {
   private openMessages = 0;
   private readonly turns = new Map<string, TurnStatus>();
   private readonly started = new Set<string>();
+  /** Turns `turn_dequeued` removed, steered ones included. */
+  private readonly dequeued = new Set<string>();
+  /** The turns steered into the open run (§5.2). */
+  private readonly runSteered = new Set<string>();
+  /**
+   * The user message the last record announced for a steered turn. Only the
+   * next record can start it (CONTRACT.md §5.7).
+   */
+  private announced:
+    { readonly messageId: string; readonly turnId: string } | undefined;
   private readonly clientTurns = new Map<string, string>();
   private readonly queue = new Map<string, PendingItem | undefined>();
   private openRunId: string | undefined;
@@ -225,6 +235,8 @@ export class TimelineBuilder {
     }
     this.cursor = seq;
     this.snapshotCache = undefined;
+    const announced = this.announced;
+    this.announced = undefined;
     switch (record.kind) {
       case 'invalid':
         return {
@@ -249,7 +261,7 @@ export class TimelineBuilder {
       case 'event': {
         const afterArchive =
           this.archived && !this.isArchiveRunEnd(record.event);
-        const effect = this.applyEvent(record.event, record.notice);
+        const effect = this.applyEvent(record.event, record.notice, announced);
         const app =
           record.event.type === 'CUSTOM' && record.notice === undefined;
         if (afterArchive && !effect.reported) {
@@ -316,6 +328,8 @@ export class TimelineBuilder {
   private applyEvent(
     event: DecodedEvent,
     notice: LibraryNotice | undefined,
+    announced:
+      { readonly messageId: string; readonly turnId: string } | undefined,
   ): Effect {
     switch (event.type) {
       case 'RUN_STARTED':
@@ -343,15 +357,19 @@ export class TimelineBuilder {
         const overlaps = this.openMessages > 0;
         this.messageIds.set(event.messageId, 'message');
         this.openMessages += 1;
+        const item: MessageItem = {
+          kind: 'message',
+          id: event.messageId,
+          role: event.role,
+          text: '',
+          state: 'streaming',
+        };
+        // A steered turn's message carries that turn's id (§5.8).
         this.add(
           `message:${event.messageId}`,
-          this.withTurn({
-            kind: 'message',
-            id: event.messageId,
-            role: event.role,
-            text: '',
-            state: 'streaming',
-          }),
+          announced?.messageId === event.messageId
+            ? { ...item, turnId: announced.turnId }
+            : this.withTurn(item),
           true,
         );
         return overlaps ? reportedApply('another message is open') : APPLIED;
@@ -420,7 +438,7 @@ export class TimelineBuilder {
   private runStarted(event: DecodedRunStarted): Effect {
     if (this.started.has(event.runId)) return skipped('turn already started');
     let effect = APPLIED;
-    if (this.turns.get(event.runId) === 'cancelled') {
+    if (this.dequeued.has(event.runId)) {
       effect = reportedApply('turn was dequeued');
     }
     if (this.openRunId !== undefined) {
@@ -530,11 +548,32 @@ export class TimelineBuilder {
         return APPLIED;
       }
       case 'chat-kit.turn_dequeued': {
+        const { turnId, reason, messageId } = notice.value;
+        if (this.turns.get(turnId) !== 'queued')
+          return skipped('turn is not queued');
+        this.dequeued.add(turnId);
+        this.dequeue(turnId);
+        if (reason !== 'steered' || messageId === undefined) {
+          this.setTurn(turnId, 'cancelled');
+          return APPLIED;
+        }
+        if (this.openRunId === undefined) {
+          // §5.7: the turn joined no run.
+          this.setTurn(turnId, 'cancelled');
+          return reportedApply('steered while no run is open');
+        }
+        // A steered turn has the status of the run it joined (§5.3).
+        this.setTurn(turnId, 'running');
+        this.runSteered.add(turnId);
+        this.announced = { messageId, turnId };
+        return APPLIED;
+      }
+      case 'chat-kit.turn_sent_now': {
         const { turnId } = notice.value;
         if (this.turns.get(turnId) !== 'queued')
           return skipped('turn is not queued');
-        this.setTurn(turnId, 'cancelled');
-        this.dequeue(turnId);
+        // The pending turns keep their positions until their run starts or
+        // they join one (§7.5).
         return APPLIED;
       }
       case 'chat-kit.conversation_archived':
@@ -564,9 +603,13 @@ export class TimelineBuilder {
     const runId = this.openRunId;
     if (runId === undefined) return false;
     const leftOpen = this.closeOpenItems(
-      (item) => 'turnId' in item && item.turnId === runId,
+      (item) =>
+        'turnId' in item &&
+        (item.turnId === runId || this.runSteered.has(item.turnId)),
     );
     this.setTurn(runId, status);
+    for (const turnId of this.runSteered) this.setTurn(turnId, status);
+    this.runSteered.clear();
     this.openRunId = undefined;
     return leftOpen;
   }

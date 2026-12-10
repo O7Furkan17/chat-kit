@@ -1,0 +1,71 @@
+{
+  "checkpoints": [
+    {
+      "afterSeq": 7,
+      "timeline": {
+        "items": [
+          {
+            "kind": "pending",
+            "turnId": "t2",
+            "source": "text",
+            "text": "Which invoices changed?"
+          },
+          {
+            "kind": "pending",
+            "turnId": "t4",
+            "source": "text",
+            "text": "And why?"
+          }
+        ],
+        "turns": {
+          "s1": "running",
+          "t2": "queued",
+          "t3": "cancelled",
+          "t4": "queued"
+        },
+        "openRunId": "s1",
+        "archived": false,
+        "cursor": 7
+      }
+    },
+    {
+      "afterSeq": 20,
+      "timeline": {
+        "items": [
+          {
+            "kind": "message",
+            "id": "u2",
+            "role": "user",
+            "text": "Which invoices changed?",
+            "state": "done",
+            "turnId": "t2"
+          },
+          {
+            "kind": "message",
+            "id": "u4",
+            "role": "user",
+            "text": "And why?",
+            "state": "done",
+            "turnId": "t4"
+          },
+          {
+            "kind": "message",
+            "id": "a2",
+            "role": "assistant",
+            "text": "Invoices 7 and 12 changed: both were paid.",
+            "state": "done",
+            "turnId": "t2"
+          }
+        ],
+        "turns": {
+          "s1": "succeeded",
+          "t2": "succeeded",
+          "t3": "cancelled",
+          "t4": "succeeded"
+        },
+        "archived": false,
+        "cursor": 20
+      }
+    }
+  ]
+}

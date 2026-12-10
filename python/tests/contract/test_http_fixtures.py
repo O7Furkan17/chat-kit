@@ -41,6 +41,7 @@ from chat_kit.contract import (
     RunError,
     RunFinished,
     RunStarted,
+    SendNowResult,
     SubmitIntent,
     SubmitTurn,
     TurnAccepted,
@@ -49,6 +50,7 @@ from chat_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     TurnQueuedValue,
 )
 from chat_kit.contract.events import Custom
@@ -109,6 +111,7 @@ ERROR_STATUS: dict[str, int] = {
     "card_answered": 409,
     "card_expired": 409,
     "turn_not_cancellable": 409,
+    "turn_not_sendable": 409,
     "cursor_ahead": 409,
     "body_too_large": 413,
     "unsupported_media_type": 415,
@@ -156,6 +159,12 @@ ROUTES = [
     _route(
         "POST", f"/conversations/{_ID}/turns/{_ID}/cancel", EmptyBody, "CancelResult"
     ),
+    _route(
+        "POST",
+        f"/conversations/{_ID}/turns/{_ID}/send-now",
+        EmptyBody,
+        "SendNowResult",
+    ),
     _route("GET", f"/conversations/{_ID}/events", None, "EventsPage"),
     _route("GET", f"/conversations/{_ID}/stream", None, None),
     _route("GET", "/capabilities", None, "CapabilityList"),
@@ -167,6 +176,7 @@ SUCCESS_MODELS: dict[str, type[BaseModel]] = {
     "ConversationList": ConversationList,
     "TurnAccepted": TurnAccepted,
     "CancelResult": CancelResult,
+    "SendNowResult": SendNowResult,
     "EventsPage": EventsPage,
     "CapabilityList": CapabilityList,
     "Health": Health,
@@ -888,16 +898,18 @@ def _steps(fixture: HttpFixture) -> Iterator[tuple[int, Exchange]]:
 
 
 def _status(records: list[EventRecord], turn: str) -> str | None:
-    # The derived status of §5.3, from the log alone.
+    # The derived status of §5.3, from the log alone. A steered turn has the
+    # status of the run it joined.
     status: str | None = None
     open_run: str | None = None
+    host = _host(records, turn)
     for record in records:
         event = record.event
         if isinstance(event, RunStarted):
             open_run = event.run_id
             status = "running" if event.run_id == turn else status
         elif isinstance(event, RunFinished | RunError):
-            if open_run == turn:
+            if open_run in (turn, host):
                 cancelled = (
                     isinstance(event, RunFinished) and event.outcome.type == "cancelled"
                 )
@@ -913,8 +925,29 @@ def _status(records: list[EventRecord], turn: str) -> str | None:
             if event.name == TURN_QUEUED:
                 status = "queued"
             elif event.name == TURN_DEQUEUED:
-                status = "cancelled"
+                steered = _steered_notice(record) is not None
+                status = "running" if steered else "cancelled"
     return status
+
+
+def _steered_notice(record: EventRecord) -> dict[str, Any] | None:
+    event = record.event
+    value = _object(event.value) if isinstance(event, Custom) else None
+    if isinstance(event, Custom) and event.name == TURN_DEQUEUED and value:
+        return value if value.get("reason") == "steered" else None
+    return None
+
+
+def _host(records: list[EventRecord], turn: str) -> str | None:
+    # The run a turn was steered into (§5.2), if any.
+    open_run: str | None = None
+    for record in records:
+        notice = _steered_notice(record)
+        if isinstance(record.event, RunStarted):
+            open_run = record.event.run_id
+        elif notice is not None and notice.get("turnId") == turn:
+            return open_run
+    return None
 
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
@@ -958,6 +991,12 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
         appended = _parsed(exchange)
         if conversation in logs:
             logs[conversation].records.extend(appended)
+        if response.error == "turn_not_sendable":
+            # §7.5 refuses a queued intent or card answer, or a text turn
+            # behind one, and writes nothing of its own.
+            turn = exchange.request.path.split("?", 1)[0].split("/")[4]
+            assert _not_sendable(before, turn), exchange.request.path
+            assert _writes_only_recovery(before, appended), exchange.request.path
         if response.error == "turn_not_cancellable":
             # Rule 12 refuses only these; rule 11 decides a cancel on the log
             # before recovery.
@@ -967,7 +1006,9 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
             continue
         turn = str(body["turnId"])
         after = before + appended
-        if "created" not in body:
+        if exchange.request.path.endswith("/send-now"):
+            _check_send_now(before, appended, turn, body["status"])
+        elif "created" not in body:
             assert body["status"] == _status(after, turn), exchange.request.path
             prior = _status(before, turn)
             if prior in _ENDED:
@@ -979,7 +1020,8 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
                 # and ahead of any recovery (rule 11), and §7.5 reads them.
                 assert not _not_cancellable(before, turn), exchange.request.path
                 assert body["status"] == "cancelled", exchange.request.path
-                own = _cancel_index(appended, turn)
+                # A steered turn's cancel ends the run it joined.
+                own = _cancel_index(appended, _host(before, turn) or turn)
                 assert own is not None, f"{exchange.request.path}: nothing written"
                 assert own <= _first_end(appended), (
                     f"{exchange.request.path}: another run ends first"
@@ -1000,6 +1042,108 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
                 f"{exchange.request.path}: a replay writes"
             )
             assert body["status"] == _status(after, turn), exchange.request.path
+
+
+def _check_send_now(
+    before: list[EventRecord], appended: list[EventRecord], turn: str, status: Any
+) -> None:
+    # §7.5: the request is decided on the log as it stands. It records the
+    # send now of every queued user turn through this one, unless they are
+    # sent already. Then it cancels the open run and starts them together,
+    # ahead of any recovery, or writes nothing more and leaves them to a
+    # steering handler, whose append may follow in the same exchange.
+    steering = next(
+        (
+            n
+            for n, record in enumerate(appended)
+            if _steered_notice(record) is not None
+            and not any(isinstance(r.event, RunStarted) for r in appended[:n])
+        ),
+        len(appended),
+    )
+    own, handler = appended[:steering], appended[steering:]
+    assert status == _status(before + own, turn), turn
+    prior, open_run = _status(before, turn), _open_run(before)
+    if prior != "queued":
+        # A running, steered or ended turn: nothing of its own is written.
+        assert _writes_only_recovery(before, appended), turn
+        return
+    assert open_run is not None, turn
+    queue = _queue(before)
+    sent = queue[: queue.index(turn) + 1]
+    if turn in _sent(before):
+        # Sent already: nothing of its own, so a repeat never cancels a run.
+        assert _writes_only_recovery(before, own), turn
+    else:
+        assert own, turn
+        assert _sent_now_turn(own[0]) == turn, turn
+        own = own[1:]
+    assert not any(_sent_now_turn(record) is not None for record in own), turn
+    if handler:
+        # §5.2: the handler took text turns from the head of the queue, the
+        # sent ones among them, and the request wrote nothing more.
+        assert _writes_only_recovery(before, own), turn
+        notices = [_steered_notice(record) for record in handler]
+        taken = [str(notice["turnId"]) for notice in notices if notice is not None]
+        assert taken[: len(sent)] == sent, turn
+    elif _cancel_index(own, open_run) is None:
+        # Nothing was cancelled: the open run is a server run, or the turns
+        # were sent already.
+        assert _writes_only_recovery(before, own), turn
+    else:
+        assert _source(before, open_run) != "server", turn
+        assert _cancel_index(own, open_run) == _first_end(own), turn
+        started = [r.event.run_id for r in own if isinstance(r.event, RunStarted)]
+        assert started[:1] == sent[:1], turn
+        notices = [_steered_notice(record) for record in own]
+        joined = [str(notice["turnId"]) for notice in notices if notice is not None]
+        assert joined == sent[1:], turn
+
+
+def _sent_now_turn(record: EventRecord) -> str | None:
+    event = record.event
+    if isinstance(event, Custom) and event.name == TURN_SENT_NOW:
+        return str((_object(event.value) or {}).get("turnId"))
+    return None
+
+
+def _queue(records: list[EventRecord]) -> list[str]:
+    # The user turns waiting behind the open run, in the order they start
+    # (§5.1 rule 6); a send now does not change it.
+    queue: list[str] = []
+    for record in records:
+        event = record.event
+        value = _object(event.value) if isinstance(event, Custom) else None
+        turn = str((value or {}).get("turnId"))
+        if isinstance(event, Custom) and event.name == TURN_QUEUED:
+            queue.append(turn)
+        elif isinstance(event, Custom) and event.name == TURN_DEQUEUED:
+            queue.remove(turn)
+        elif isinstance(event, RunStarted) and event.run_id in queue:
+            queue.remove(event.run_id)
+    return queue
+
+
+def _sent(records: list[EventRecord]) -> list[str]:
+    # The queued turns a send now named (§7.5): every user turn from the head
+    # of the queue through the turn its notice names.
+    sent: list[str] = []
+    for n, record in enumerate(records):
+        turn = _sent_now_turn(record)
+        if turn is not None:
+            queue = _queue(records[:n])
+            sent = queue[: queue.index(turn) + 1]
+    waiting = _queue(records)
+    return [turn for turn in sent if turn in waiting]
+
+
+def _not_sendable(records: list[EventRecord], turn: str) -> bool:
+    # §7.5: a queued intent or card answer, or a text turn behind one.
+    queue = _queue(records)
+    if turn not in queue:
+        return False
+    ahead = queue[: queue.index(turn) + 1]
+    return any(_source(records, other) != "text" for other in ahead)
 
 
 # The turn route a path names, by the source its turns get (§4.1).
@@ -1157,8 +1301,9 @@ def _source(records: list[EventRecord], turn: str) -> str | None:
 
 def _not_cancellable(records: list[EventRecord], turn: str) -> bool:
     # §5.4 rule 12: a queued card answer, or a server-initiated turn that has
-    # not ended.
-    status, source = _status(records, turn), _source(records, turn)
+    # not ended, or a turn steered into one.
+    status = _status(records, turn)
+    source = _source(records, _host(records, turn) or turn)
     if status is None or status in _ENDED:
         return False
     return source == "server" or (source == "card" and status == "queued")
@@ -1207,11 +1352,17 @@ def _writes_only_recovery(
     # was waiting, or a held server run.
     waiting = _waiting(before)
     open_run = _open_run(before)
+    started = False
     for record in appended:
         event = record.event
+        if started and _steered_notice(record) is not None:
+            # Sent turns join the run that recovery started (§7.5).
+            continue
+        started = started or isinstance(event, RunStarted)
         if isinstance(event, Custom) and event.name in (
             TURN_QUEUED,
             TURN_DEQUEUED,
+            TURN_SENT_NOW,
             CONVERSATION_ARCHIVED,
         ):
             return False
@@ -1251,6 +1402,7 @@ _LOOKED_UP = {
     "intent_unknown",
     "invalid_args",
     "turn_not_cancellable",
+    "turn_not_sendable",
     "turn_queue_full",
     "cursor_ahead",
 }

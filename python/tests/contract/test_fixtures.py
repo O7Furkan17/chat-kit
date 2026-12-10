@@ -15,6 +15,7 @@ from chat_kit.contract import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ActivitySnapshot,
     AnsweredCard,
     CardSource,
@@ -36,6 +37,7 @@ from chat_kit.contract import (
     ToolCallStart,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
 )
 from chat_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
 
@@ -229,7 +231,34 @@ def _drop_label(seq: int) -> Callable[[_Log], None]:
     return edit
 
 
+def _replace(seq: int, event: dict[str, Any]) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[seq - 1]["event"] = {
+            "timestamp": log[seq - 1]["event"]["timestamp"],
+            **event,
+        }
+
+    return edit
+
+
+def _notice(seq: int, **fields: Any) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[seq - 1]["event"]["value"].update(fields)
+
+    return edit
+
+
+def _queued_intent(seq: int) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        value = log[seq - 1]["event"]["value"]
+        del value["text"]
+        value["info"] = {**value["info"], "source": "intent", "intent": "refresh"}
+
+    return edit
+
+
 _RUN_STARTED_AT = 1_764_000_000_100
+_STEERED_AT = 1_764_000_000_700
 
 # Each breaks one walker rule in a valid log, so the rule is shown to fail.
 BROKEN_STREAMS = {
@@ -298,6 +327,94 @@ BROKEN_STREAMS = {
         _retryable(8, None),
         "a library RUN_ERROR code is always retryable",
     ),
+    "steered-out-of-queue-order": (
+        "steer-mid-run",
+        reorder(range(11, 19), [15, 16, 17, 18, 11, 12, 13, 14]),
+        "a steered turn is the text turn at the head of the queue",
+    ),
+    "steered-turn-is-not-text": (
+        "steer-mid-run",
+        _queued_intent(6),
+        "a steered turn is the text turn at the head of the queue",
+    ),
+    "steered-inside-a-message": (
+        "steered-run-cancelled",
+        _chain(
+            reorder(range(9, 14), [10, 11, 12, 13, 9]),
+            _stamp(range(9, 14), _STEERED_AT),
+        ),
+        "steered inside a message",
+    ),
+    "steered-message-is-another": (
+        "steer-mid-run",
+        _notice(11, messageId="u9"),
+        "user text is only the input of a text turn",
+    ),
+    "steered-message-in-its-own-append": (
+        "steer-mid-run",
+        _shift(range(12, 19), 50),
+        "a text turn's input is START, one CONTENT and END",
+    ),
+    "sent-now-of-a-running-turn": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t1"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-of-an-intent": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t4"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-behind-an-intent": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t5"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-twice": (
+        "send-now-into-a-steering-run",
+        _replace(
+            10,
+            {
+                "type": "CUSTOM",
+                "name": "chat-kit.turn_sent_now",
+                "value": {"turnId": "t3"},
+            },
+        ),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-turns-start-behind-a-server-run": (
+        "send-now-sends-the-queue-together",
+        _replace(
+            14,
+            {
+                "type": "RUN_STARTED",
+                "threadId": "c1",
+                "runId": "s9",
+                "metadata": {"chat-kit": {"source": "server", "maxSeconds": 600}},
+            },
+        ),
+        "the next run is the sent turns'",
+    ),
+    "sent-now-after-a-closing": (
+        "send-now-sends-the-queue-together",
+        reorder(range(11, 13), [12, 11]),
+        "a send now is the first record of its append",
+    ),
+    "sent-now-inside-an-append": (
+        "send-now-sends-the-queue-together",
+        _stamp(range(11, 12), 1_764_000_000_700),
+        "a send now is the first record of its append",
+    ),
+    "sent-turn-joins-late": (
+        "send-now-sends-the-queue-together",
+        _shift(range(18, 22), 50),
+        "the sent turns join the run in the append that starts it",
+    ),
+    "steered-text-differs": (
+        "steer-mid-run",
+        _notice(7, text="And keep it long."),
+        "the user message is not the queued text",
+    ),
 }
 
 
@@ -337,6 +454,13 @@ TERMINAL_APPENDS_WITH_WHOLE_ITEMS = {
             reorder(range(3, 8), [5, 6, 7, 3, 4]),
             _stamp(range(3, 9), _RUN_STARTED_AT + 200),
         ),
+    ),
+    # The handler closes a1, then steers t2 and answers it, in the append
+    # that ends its run: steering cancels nothing, so rule 11 does
+    # not order it before the closing.
+    "steered-after-a-closing": (
+        "steered-run-cancelled",
+        _stamp(range(9, 18), _STEERED_AT + 300),
     ),
 }
 
@@ -410,6 +534,8 @@ class _Stream:
     started: set[str] = field(default_factory=set[str])
     dequeued: set[str] = field(default_factory=set[str])
     queue: list[TurnQueuedValue] = field(default_factory=list[TurnQueuedValue])
+    # The queued turns a send now named, in queue order (§7.5).
+    sent: list[str] = field(default_factory=list[str])
     open_message: TextMessageStart | None = None
     open_tools: set[str] = field(default_factory=set[str])
     tool_ids: set[str] = field(default_factory=set[str])
@@ -590,11 +716,29 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     _require(event.thread_id == stream.thread_id, record, "another thread")
     queued = [value.turn_id for value in stream.queue]
     head: TurnQueuedValue | None = None
+    # §7.5: turns sent now start ahead of everything else, together.
+    _require(
+        not stream.sent or event.run_id == stream.sent[0],
+        record,
+        "the next run is the sent turns'",
+    )
     if event.run_id in queued:
         # Rule 6: queued turns start first in, first out, as announced.
         head = stream.queue.pop(0)
         _require(head.turn_id == event.run_id, record, "queue order broken")
         _require(head.info == info, record, "RunInfo differs from turn_queued")
+        joining = stream.sent[1:]
+        stream.sent = []
+        # Each other sent turn joins the run right after its input.
+        for n, turn_id in enumerate(joining):
+            notice = stream.at(index + 4 + 4 * n)
+            _require(
+                notice is not None
+                and _same_append(stream, record, notice)
+                and _steered_turn(notice) == turn_id,
+                record,
+                "the sent turns join the run in the append that starts it",
+            )
     else:
         # Rule 8: only server runs wait without a notice. A user turn accepted
         # while turns were queued would have been queued itself.
@@ -626,11 +770,21 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
 
 def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> None:
     # A user message is the input of a text turn: START, one CONTENT and END in
-    # the RUN_STARTED append, right after it.
+    # the RUN_STARTED append, right after it, or right after the notice that
+    # steers the turn into the open run (§5.2).
     run_started = stream.records[index - 1]
+    anchor = run_started.event
+    first = stream.at(index)
     _require(
-        isinstance(run_started.event, RunStarted)
-        and isinstance(run_started.event.metadata.chat_kit, TextSource),
+        (
+            isinstance(anchor, RunStarted)
+            and isinstance(anchor.metadata.chat_kit, TextSource)
+        )
+        or (
+            first is not None
+            and isinstance(first.event, TextMessageStart)
+            and _steered_id(run_started) == first.event.message_id
+        ),
         run_started,
         "user text is only the input of a text turn",
     )
@@ -659,6 +813,22 @@ def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> No
 
 def _is_dequeue(record: EventRecord) -> bool:
     return isinstance(record.event, Custom) and record.event.name == TURN_DEQUEUED
+
+
+def _steered_turn(record: EventRecord) -> str | None:
+    # The turn a steered turn's notice names; None for any other record.
+    if _steered_id(record) is None:
+        return None
+    assert isinstance(record.event, Custom)
+    return _dequeued(record.event).turn_id
+
+
+def _steered_id(record: EventRecord) -> str | None:
+    # The user message a steered turn's notice names; None for any other record.
+    if not (isinstance(record.event, Custom) and record.event.name == TURN_DEQUEUED):
+        return None
+    value = _dequeued(record.event)
+    return value.message_id if value.reason == "steered" else None
 
 
 def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) -> None:
@@ -726,7 +896,7 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
     dequeue_flags = [
         isinstance(earlier.event, Custom)
         for earlier in closing
-        if _is_dequeue(earlier)
+        if (_is_dequeue(earlier) and _steered_id(earlier) is None)
         or isinstance(earlier.event, ToolCallEnd | ToolCallResult | TextMessageEnd)
     ]
     _require(
@@ -860,6 +1030,20 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
         return
     if event.name == TURN_DEQUEUED:
         value = _dequeued(event)
+        if value.reason == "steered":
+            # §5.2: the open run takes the queue's head, a text turn, while no
+            # message is open; the turn's text follows as a user message.
+            head = stream.queue[0] if stream.queue else None
+            _require(stream.open_message is None, record, "steered inside a message")
+            _require(
+                head is not None
+                and head.turn_id == value.turn_id
+                and isinstance(head.info, TextSource),
+                record,
+                "a steered turn is the text turn at the head of the queue",
+            )
+            assert head is not None
+            _check_user_text(stream, index + 1, head.text)
         if value.reason == "archived":
             # Rule 13: an archive dequeues every queued turn, oldest first, in
             # the append that writes conversation_archived.
@@ -884,7 +1068,31 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
             f"turn {value.turn_id} is not queued",
         )
         stream.queue = remaining
+        stream.sent = [turn for turn in stream.sent if turn != value.turn_id]
         stream.dequeued.add(value.turn_id)
+        return
+    if event.name == TURN_SENT_NOW:
+        # §7.5: every queued user turn through the named one goes out
+        # together. Only text turns can, and the request decides on the log
+        # as it stands, so the notice opens its append.
+        turn_id = TurnSentNowValue.model_validate(event.value).turn_id
+        queued = [other.turn_id for other in stream.queue]
+        _require(
+            turn_id in queued
+            and turn_id not in stream.sent
+            and all(
+                isinstance(other.info, TextSource)
+                for other in stream.queue[: queued.index(turn_id) + 1]
+            ),
+            record,
+            "a send now names a queued text turn with only text turns ahead",
+        )
+        _require(
+            not _start_of_append(stream, index),
+            record,
+            "a send now is the first record of its append",
+        )
+        stream.sent = queued[: queued.index(turn_id) + 1]
         return
     # Rule 22: inside a text message only the queue notices may appear.
     _require(stream.open_message is None, record, "CUSTOM inside a message")
