@@ -15,7 +15,7 @@ function textTurnRecords(): unknown[] {
       type: 'RUN_STARTED',
       threadId: 'c1',
       runId: 't1',
-      metadata: { 'chat-kit': { source: 'text', clientTurnId: 'k1' } },
+      metadata: { 'tack-kit': { source: 'text', clientTurnId: 'k1' } },
     },
     { type: 'TEXT_MESSAGE_START', messageId: 'u1', role: 'user' },
     { type: 'TEXT_MESSAGE_CONTENT', messageId: 'u1', delta: 'Hi' },
@@ -143,7 +143,7 @@ describe('withOptimisticTurns', () => {
       event: {
         type: 'CUSTOM',
         timestamp: TIME,
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: {
           turnId: 't2',
           info: { source: 'text', clientTurnId: 'k2' },
@@ -180,7 +180,7 @@ describe('turn lookups', () => {
         threadId: 'c1',
         runId: 't1',
         metadata: {
-          'chat-kit': { source: 'intent', clientTurnId: 'k1', intent: 'go' },
+          'tack-kit': { source: 'intent', clientTurnId: 'k1', intent: 'go' },
         },
       },
       {
@@ -194,7 +194,7 @@ describe('turn lookups', () => {
         threadId: 'c1',
         runId: 't2',
         metadata: {
-          'chat-kit': {
+          'tack-kit': {
             source: 'card',
             clientTurnId: 'k2',
             cardId: 'card1',
@@ -204,7 +204,7 @@ describe('turn lookups', () => {
       },
       {
         type: 'CUSTOM',
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: {
           turnId: 't3',
           // An unknown source is read as a server turn, but its
@@ -234,5 +234,77 @@ describe('turn lookups', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('steered turns', () => {
+  it('end with the run they joined, and later runs leave them alone', () => {
+    const text = (clientTurnId: string): unknown => ({
+      source: 'text',
+      clientTurnId,
+      maxSeconds: 600,
+    });
+    const events = [
+      {
+        type: 'RUN_STARTED',
+        threadId: 'c1',
+        runId: 't1',
+        metadata: { 'tack-kit': text('k1') },
+      },
+      {
+        type: 'CUSTOM',
+        name: 'tack-kit.turn_queued',
+        value: { turnId: 't2', info: text('k2'), text: 'Shorter.' },
+      },
+      {
+        type: 'CUSTOM',
+        name: 'tack-kit.turn_queued',
+        value: { turnId: 't3', info: text('k3'), text: 'Next.' },
+      },
+      {
+        type: 'CUSTOM',
+        name: 'tack-kit.turn_dequeued',
+        value: { turnId: 't2', reason: 'steered', messageId: 'u2' },
+      },
+      { type: 'TEXT_MESSAGE_START', messageId: 'u2', role: 'user' },
+      {
+        type: 'RUN_ERROR',
+        code: 'turn_lost',
+        message: 'Lost.',
+        metadata: { 'tack-kit': { retryable: true } },
+      },
+      {
+        type: 'RUN_STARTED',
+        threadId: 'c1',
+        runId: 't3',
+        metadata: { 'tack-kit': text('k3') },
+      },
+      {
+        type: 'RUN_FINISHED',
+        threadId: 'c1',
+        runId: 't3',
+        outcome: { type: 'success' },
+      },
+    ];
+    const builder = new TimelineBuilder();
+    const apply = (event: object, index: number): string =>
+      builder.apply({ seq: index + 1, event: { ...event, timestamp: TIME } })
+        .result;
+    const results = events.slice(0, 6).map(apply);
+    // The run's end closes the steered turn's user message, still open.
+    expect(builder.snapshot().items[0]).toMatchObject({
+      kind: 'message',
+      id: 'u2',
+      turnId: 't2',
+      state: 'done',
+    });
+    results.push(...events.slice(6).map((event, n) => apply(event, n + 6)));
+
+    expect(results.every((result) => result === 'applied')).toBe(true);
+    expect(builder.snapshot().turns).toMatchObject({
+      t1: 'failed',
+      t2: 'failed',
+      t3: 'succeeded',
+    });
   });
 });

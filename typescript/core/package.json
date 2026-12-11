@@ -1,11 +1,11 @@
 {
-  "name": "@chat-kit/core",
+  "name": "@tack-kit/core",
   "version": "0.0.0",
   "description": "Event model and timeline reducer for streaming chat applications.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/O7Furkan17/chat-kit.git",
+    "url": "git+https://github.com/O7Furkan17/tack-kit.git",
     "directory": "typescript/core"
   },
   "type": "module",

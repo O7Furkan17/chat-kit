@@ -10,7 +10,7 @@
           "threadId": "c1",
           "runId": "t1",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "scheduled",
               "clientTurnId": "k1"
             }
@@ -127,7 +127,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_queued",
+          "name": "tack-kit.turn_queued",
           "value": {
             "turnId": "t2",
             "info": {
@@ -146,12 +146,13 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_queued",
+          "name": "tack-kit.turn_queued",
           "value": {
             "turnId": "t3",
             "info": {
               "source": "text",
-              "clientTurnId": "k3"
+              "clientTurnId": "k3",
+              "maxSeconds": 600
             },
             "text": "Later."
           }
@@ -167,7 +168,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_dequeued",
+          "name": "tack-kit.turn_dequeued",
           "value": {
             "turnId": "t3",
             "reason": "superseded"
@@ -204,7 +205,7 @@
           "threadId": "c1",
           "runId": "t2",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "scheduled"
             }
           }

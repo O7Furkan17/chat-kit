@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChatKitError, createChatClient } from '../../src/index.js';
+import { TackKitError, createChatClient } from '../../src/index.js';
 import { parseRetryAfter } from '../../src/transport.js';
 import { FakeServer, failure, json, settle } from '../support/fake-server.js';
 
 // The client's own contract version, so a test can play a later client.
 const own = vi.hoisted(() => ({ version: '0.1.0' }));
-vi.mock('@chat-kit/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@chat-kit/core')>()),
+vi.mock('@tack-kit/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tack-kit/core')>()),
   get CONTRACT_VERSION() {
     return own.version;
   },
@@ -22,7 +22,7 @@ const conversation = {
   lastActiveAt: 1,
 };
 
-// The §13 example: every limit at its default, the per-caller limits off.
+// The §13 example: every limit at its default, the optional limits off.
 const limits = {
   bodyMaxBytes: 65_536,
   textMaxChars: 4000,
@@ -31,7 +31,8 @@ const limits = {
   queuedTurnsMax: 5,
   eventsPageMax: 500,
   conversationsPageMax: 100,
-  turnMaxSeconds: 600,
+  turnMaxSeconds: 7200,
+  turnDefaultSeconds: 600,
   streamMaxSeconds: 300,
 };
 
@@ -39,13 +40,13 @@ function healthWith(body: Record<string, unknown>): Response {
   return json(200, { status: 'ok', contract: '0.1.0', limits, ...body });
 }
 
-async function rejection(promise: Promise<unknown>): Promise<ChatKitError> {
+async function rejection(promise: Promise<unknown>): Promise<TackKitError> {
   const error = await promise.then(
     () => undefined,
     (reason: unknown) => reason,
   );
-  expect(error).toBeInstanceOf(ChatKitError);
-  return error as ChatKitError;
+  expect(error).toBeInstanceOf(TackKitError);
+  return error as TackKitError;
 }
 
 let server: FakeServer;
@@ -73,7 +74,7 @@ describe('requests', () => {
     call.respond(json(202, { turnId: 't1', status: 'running', created: true }));
 
     expect(call.headers.get('Authorization')).toBe('Bearer secret');
-    expect(call.headers.get('Chat-Kit-Contract')).toBe('0.1.0');
+    expect(call.headers.get('Tack-Kit-Contract')).toBe('0.1.0');
     expect(call.headers.get('Content-Type')).toBe('application/json');
     expect(call.body).toStrictEqual({ clientTurnId: 'k1', text: 'Hi' });
     expect(await sent).toStrictEqual({
@@ -208,7 +209,7 @@ describe('errors', () => {
     server.take('GET', '/conversations/c3').respond(
       new Response('<html></html>', {
         status: 200,
-        headers: { 'Chat-Kit-Contract': '0.1.0' },
+        headers: { 'Tack-Kit-Contract': '0.1.0' },
       }),
     );
     server
@@ -340,7 +341,7 @@ describe('a 401 answer', () => {
     await settle();
     server
       .take('GET', '/conversations/c1')
-      .respond(json(200, conversation, { 'Chat-Kit-Contract': '0.2.0' }));
+      .respond(json(200, conversation, { 'Tack-Kit-Contract': '0.2.0' }));
     expect(await rejection(first)).toMatchObject({ code: 'contract_mismatch' });
     server
       .take('GET', '/conversations/c1')
@@ -382,7 +383,7 @@ describe('the contract version', () => {
     await settle();
     server
       .take('GET', '/conversations/c1')
-      .respond(json(200, conversation, { 'Chat-Kit-Contract': '0.2.0' }));
+      .respond(json(200, conversation, { 'Tack-Kit-Contract': '0.2.0' }));
     expect(await rejection(first)).toMatchObject({
       code: 'contract_mismatch',
       status: 0,
@@ -418,7 +419,7 @@ describe('the contract version', () => {
     await settle();
     server
       .take('GET', '/conversations/c1')
-      .respond(json(200, conversation, { 'Chat-Kit-Contract': '0.2.0' }));
+      .respond(json(200, conversation, { 'Tack-Kit-Contract': '0.2.0' }));
     expect(await rejection(first)).toMatchObject({ code: 'contract_mismatch' });
     release('second');
 
@@ -440,7 +441,7 @@ describe('the contract version', () => {
     await settle();
     server
       .take('GET', '/conversations/c1')
-      .respond(json(200, conversation, { 'Chat-Kit-Contract': '0.1.7' }));
+      .respond(json(200, conversation, { 'Tack-Kit-Contract': '0.1.7' }));
 
     expect(await read).toMatchObject({ id: 'c1' });
     expect(client.contractVersion).toBe('0.1.7');
@@ -457,7 +458,7 @@ describe('the contract version', () => {
     const bare = (version?: string): Response =>
       new Response(JSON.stringify(conversation), {
         status: 200,
-        headers: version === undefined ? {} : { 'Chat-Kit-Contract': version },
+        headers: version === undefined ? {} : { 'Tack-Kit-Contract': version },
       });
 
     const reads = [
@@ -497,7 +498,7 @@ describe('the contract version', () => {
           contracts: ['0.2.0', '0.1.3'],
           limits,
         },
-        { 'Chat-Kit-Contract': '0.2.0' },
+        { 'Tack-Kit-Contract': '0.2.0' },
       ),
     );
 
@@ -648,7 +649,7 @@ describe('/health', () => {
     await settle();
     server
       .take('GET', '/conversations/c1')
-      .respond(json(200, conversation, { 'Chat-Kit-Contract': '0.1.2' }));
+      .respond(json(200, conversation, { 'Tack-Kit-Contract': '0.1.2' }));
     await read;
 
     expect(client.contractVersion).toBe('0.1.2');
@@ -754,16 +755,21 @@ describe('/health', () => {
       );
       expect(await read(rest), key).toBeUndefined();
     }
-    // The per-caller limits are optional: an unusable one is read as absent.
+    // The limits that are off by default are optional: an unusable one is
+    // read as absent.
     expect(
       await read({
         ...limits,
         streamsMaxPerCaller: 20,
         activeTurnsMaxPerCaller: 0,
         conversationsCreatePerMinute: 'ten',
+        turnRequestMaxSeconds: 0,
         futureLimit: 7,
       }),
     ).toStrictEqual({ ...limits, streamsMaxPerCaller: 20, futureLimit: 7 });
+    expect(await read({ ...limits, turnRequestMaxSeconds: 900 })).toStrictEqual(
+      { ...limits, turnRequestMaxSeconds: 900 },
+    );
   });
 });
 
@@ -826,7 +832,7 @@ describe('openStream', () => {
     const answer = (contentType: string): Response =>
       new Response('', {
         status: 200,
-        headers: { 'Content-Type': contentType, 'Chat-Kit-Contract': '0.1.0' },
+        headers: { 'Content-Type': contentType, 'Tack-Kit-Contract': '0.1.0' },
       });
 
     const upper = client.openStream('c1', 0);
@@ -860,7 +866,7 @@ describe('openStream', () => {
     server.take('GET', '/conversations/c1/stream?after=0').respond(
       new Response(new ReadableStream(), {
         status: 200,
-        headers: { 'Chat-Kit-Contract': '0.1.0' },
+        headers: { 'Tack-Kit-Contract': '0.1.0' },
       }),
     );
 

@@ -1,8 +1,10 @@
 [project]
-name = "chat-kit"
-version = "0.0.0"
+name = "tack-kit"
+version = "0.0.1a1"
 description = "Server core for streaming chat applications."
+readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.14,<3",
@@ -17,20 +19,22 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/O7Furkan17/chat-kit"
+Repository = "https://github.com/O7Furkan17/tack-kit"
 
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/chat_kit"]
-# Repository tools: they write into a checkout's contract/ folder, so an
-# installed package must not carry them.
+packages = ["src/tack_kit"]
+# Repository tools and the data they write into a checkout's contract/
+# folder, so an installed package must not carry them.
 exclude = [
-    "src/chat_kit/contract/export.py",
-    "src/chat_kit/contract/fixtures.py",
-    "src/chat_kit/contract/http_fixtures.py",
+    "src/tack_kit/contract/export.py",
+    "src/tack_kit/contract/fixtures.py",
+    "src/tack_kit/contract/http_fixtures.py",
+    "src/tack_kit/contract/reader_fixtures.py",
+    "src/tack_kit/contract/stream_fixtures.py",
 ]
 
 [dependency-groups]

@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 from pydantic import ValidationError
 
-from chat_kit.contract import Health
+from tack_kit.contract import Health
 
 _SCHEMA = json.loads(
     (
@@ -23,7 +23,7 @@ HEALTH: Validator = Draft202012Validator(
     }
 )
 
-# The §13 example: every limit at its default, so the per-caller limits are off.
+# The §13 example: every limit at its default, so the optional limits are off.
 DEFAULT_LIMITS: dict[str, Any] = {
     "bodyMaxBytes": 65536,
     "textMaxChars": 4000,
@@ -32,14 +32,20 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "queuedTurnsMax": 5,
     "eventsPageMax": 500,
     "conversationsPageMax": 100,
-    "turnMaxSeconds": 600,
+    "turnMaxSeconds": 7200,
+    "turnDefaultSeconds": 600,
     "streamMaxSeconds": 300,
 }
-PER_CALLER = [
+# §7.8: the limits that are off by default and present only when on.
+OFF_BY_DEFAULT = [
     "activeTurnsMaxPerCaller",
     "conversationsCreatePerMinute",
     "streamsMaxPerCaller",
+    "turnRequestMaxSeconds",
 ]
+# §2.7: the limits that hold a run duration, at most a day.
+DURATIONS = ["turnMaxSeconds", "turnDefaultSeconds", "turnRequestMaxSeconds"]
+DAY = 86_400
 
 
 def _health(limits: dict[str, Any]) -> dict[str, Any]:
@@ -57,24 +63,37 @@ def _model_accepts(body: dict[str, Any]) -> bool:
 @pytest.mark.parametrize(
     ("limits", "accepted"),
     [
-        pytest.param(DEFAULT_LIMITS, True, id="per-caller-limits-off"),
+        pytest.param(DEFAULT_LIMITS, True, id="optional-limits-off"),
         pytest.param(
-            {**DEFAULT_LIMITS, **dict.fromkeys(PER_CALLER, 20)},
+            {**DEFAULT_LIMITS, **dict.fromkeys(OFF_BY_DEFAULT, 20)},
             True,
-            id="per-caller-limits-on",
+            id="optional-limits-on",
         ),
         *(
             pytest.param({**DEFAULT_LIMITS, key: None}, False, id=f"{key}-null")
-            for key in PER_CALLER
+            for key in OFF_BY_DEFAULT
         ),
         *(
             pytest.param({**DEFAULT_LIMITS, key: 0}, False, id=f"{key}-zero")
-            for key in PER_CALLER
+            for key in OFF_BY_DEFAULT
         ),
-        pytest.param(
-            {k: v for k, v in DEFAULT_LIMITS.items() if k != "eventsPageMax"},
-            False,
-            id="required-limit-missing",
+        *(
+            pytest.param(
+                {k: v for k, v in DEFAULT_LIMITS.items() if k != key},
+                False,
+                id=f"{key}-missing",
+            )
+            for key in ("eventsPageMax", "turnDefaultSeconds")
+        ),
+        # §2.7: no run lasts longer than a day, so no duration limit says more.
+        *(
+            pytest.param(
+                {**DEFAULT_LIMITS, key: seconds},
+                seconds == DAY,
+                id=f"{key}-{seconds}",
+            )
+            for key in DURATIONS
+            for seconds in (DAY, DAY + 1)
         ),
     ],
 )

@@ -59,9 +59,10 @@
             "threadId": "aa",
             "runId": "t1",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "text",
-                "clientTurnId": "k1"
+                "clientTurnId": "k1",
+                "maxSeconds": 600
               }
             }
           }
@@ -124,13 +125,13 @@
           "path": "/conversations/current?scope=s1",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "b1",
@@ -151,13 +152,13 @@
           "path": "/conversations/current?scope=s2",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "aa",
@@ -178,13 +179,13 @@
           "path": "/conversations?scope=s2",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "conversations": [
@@ -220,7 +221,7 @@
           "path": "/conversations",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -230,7 +231,7 @@
         "response": {
           "status": 201,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "a1",
@@ -251,13 +252,13 @@
           "path": "/conversations/current?scope=s1",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "a1",
@@ -281,7 +282,7 @@
           "path": "/conversations",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -291,7 +292,7 @@
         "response": {
           "status": 201,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "q9",
@@ -315,7 +316,7 @@
           "path": "/conversations",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -325,7 +326,7 @@
         "response": {
           "status": 201,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "q1",
@@ -346,13 +347,13 @@
           "path": "/conversations?scope=s3",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "conversations": [
@@ -385,13 +386,13 @@
           "path": "/conversations?cursor=x",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "invalid_request"
         },
@@ -405,13 +406,13 @@
           "path": "/conversations",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "conversations": [
@@ -476,13 +477,13 @@
           "path": "/conversations?scope=admin",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 404,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "scope_not_found"
         },
@@ -496,13 +497,13 @@
           "path": "/conversations",
           "headers": {
             "Authorization": "Bearer tok-bob",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "conversations": [
@@ -527,13 +528,13 @@
           "path": "/conversations?scope=s2",
           "headers": {
             "Authorization": "Bearer tok-bob",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "conversations": []

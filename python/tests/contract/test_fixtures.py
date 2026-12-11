@@ -11,10 +11,11 @@ from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 from pydantic import ValidationError
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     ActivitySnapshot,
     AnsweredCard,
     CardSource,
@@ -36,8 +37,9 @@ from chat_kit.contract import (
     ToolCallStart,
     TurnDequeuedValue,
     TurnQueuedValue,
+    TurnSentNowValue,
 )
-from chat_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
+from tack_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 VALID_FILES = sorted((FIXTURES_DIR / "valid").glob(f"*{VALID_SUFFIX}"))
@@ -48,11 +50,11 @@ def _load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _by_name(paths: list[Path]) -> list[Any]:
+def by_name(paths: list[Path]) -> list[Any]:
     return [pytest.param(path, id=path.name) for path in paths]
 
 
-def _lines(path: Path) -> list[str]:
+def fixture_lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8").splitlines()
 
 
@@ -64,30 +66,30 @@ AG_UI_EVENT: Validator = Draft202012Validator(
 CONTRACT_RECORD = schema_validator("EventRecord")
 
 
-@pytest.mark.parametrize("path", _by_name(VALID_FILES))
+@pytest.mark.parametrize("path", by_name(VALID_FILES))
 def test_valid_fixture_round_trips_byte_for_byte(path: Path) -> None:
-    lines = _lines(path)
+    lines = fixture_lines(path)
     records = [EventRecord.model_validate_json(line) for line in lines]
 
     assert [record.model_dump_json() for record in records] == lines
     assert [record.seq for record in records] == list(range(1, len(lines) + 1))
 
 
-@pytest.mark.parametrize("path", _by_name(VALID_FILES))
+@pytest.mark.parametrize("path", by_name(VALID_FILES))
 def test_valid_fixture_events_are_ag_ui_events(path: Path) -> None:
-    for line in _lines(path):
+    for line in fixture_lines(path):
         AG_UI_EVENT.validate(json.loads(line)["event"])
 
 
-@pytest.mark.parametrize("path", _by_name(VALID_FILES))
+@pytest.mark.parametrize("path", by_name(VALID_FILES))
 def test_valid_fixture_records_match_the_contract_schema(path: Path) -> None:
-    for line in _lines(path):
+    for line in fixture_lines(path):
         CONTRACT_RECORD.validate(json.loads(line))
 
 
-@pytest.mark.parametrize("path", _by_name(VALID_FILES))
+@pytest.mark.parametrize("path", by_name(VALID_FILES))
 def test_valid_fixture_is_one_well_ordered_stream(path: Path) -> None:
-    records = [EventRecord.model_validate_json(line) for line in _lines(path)]
+    records = [EventRecord.model_validate_json(line) for line in fixture_lines(path)]
 
     check_stream(records)
 
@@ -122,7 +124,7 @@ def _finish_with(outcome: str) -> Callable[[_Log], None]:
 
 # Each breaks one rule-13 check of the walker in a valid archive log, so the
 # check is shown to fail; the valid logs only show that it passes.
-_BROKEN_ARCHIVES = {
+BROKEN_ARCHIVES = {
     "dequeue-out-of-order": (
         "archive-while-busy",
         _swap_dequeues,
@@ -156,12 +158,12 @@ _BROKEN_ARCHIVES = {
 }
 
 
-@pytest.mark.parametrize("case", _BROKEN_ARCHIVES)
+@pytest.mark.parametrize("case", BROKEN_ARCHIVES)
 def test_stream_check_refuses_a_broken_archive(case: str) -> None:
-    name, edit, message = _BROKEN_ARCHIVES[case]
+    name, edit, message = BROKEN_ARCHIVES[case]
     log = [
         json.loads(line)
-        for line in _lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
+        for line in fixture_lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
     ]
     edit(log)
     records = [EventRecord.model_validate_json(json.dumps(record)) for record in log]
@@ -193,7 +195,7 @@ def _stamp(seqs: range, timestamp: int) -> Callable[[_Log], None]:
     return edit
 
 
-def _reorder(seqs: range, order: list[int]) -> Callable[[_Log], None]:
+def reorder(seqs: range, order: list[int]) -> Callable[[_Log], None]:
     # Puts the events of `seqs` in the given order of their seq numbers.
     def edit(log: _Log) -> None:
         events = {seq: log[seq - 1]["event"] for seq in seqs}
@@ -217,22 +219,49 @@ def _retryable(seq: int, value: bool | None) -> Callable[[_Log], None]:
         if value is None:
             del event["metadata"]
         else:
-            event["metadata"]["chat-kit"]["retryable"] = value
+            event["metadata"]["tack-kit"]["retryable"] = value
 
     return edit
 
 
 def _drop_label(seq: int) -> Callable[[_Log], None]:
     def edit(log: _Log) -> None:
-        del log[seq - 1]["event"]["metadata"]["chat-kit"]["label"]
+        del log[seq - 1]["event"]["metadata"]["tack-kit"]["label"]
+
+    return edit
+
+
+def _replace(seq: int, event: dict[str, Any]) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[seq - 1]["event"] = {
+            "timestamp": log[seq - 1]["event"]["timestamp"],
+            **event,
+        }
+
+    return edit
+
+
+def _notice(seq: int, **fields: Any) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        log[seq - 1]["event"]["value"].update(fields)
+
+    return edit
+
+
+def _queued_intent(seq: int) -> Callable[[_Log], None]:
+    def edit(log: _Log) -> None:
+        value = log[seq - 1]["event"]["value"]
+        del value["text"]
+        value["info"] = {**value["info"], "source": "intent", "intent": "refresh"}
 
     return edit
 
 
 _RUN_STARTED_AT = 1_764_000_000_100
+_STEERED_AT = 1_764_000_000_700
 
 # Each breaks one walker rule in a valid log, so the rule is shown to fail.
-_BROKEN_STREAMS = {
+BROKEN_STREAMS = {
     "parent-is-a-user-message": (
         "tool-call-overlap",
         _parent(7, "u1"),
@@ -255,12 +284,12 @@ _BROKEN_STREAMS = {
     ),
     "message-closed-before-tool": (
         "cancel-mid-message",
-        _reorder(range(9, 12), [11, 9, 10]),
+        reorder(range(9, 12), [11, 9, 10]),
         "a tool call is closed after the message",
     ),
     "dequeue-after-recovery-closes": (
         "cancel-queued-during-recovery",
-        _reorder(range(9, 11), [10, 9]),
+        reorder(range(9, 11), [10, 9]),
         "the terminal append closes an item before it dequeues a turn",
     ),
     "acceptance-before-recovery": (
@@ -270,18 +299,18 @@ _BROKEN_STREAMS = {
     ),
     "tools-closed-out-of-start-order": (
         "turn-timeout",
-        _reorder(range(7, 11), [9, 10, 7, 8]),
+        reorder(range(7, 11), [9, 10, 7, 8]),
         "tool calls are closed out of their start order",
     ),
     "timeout-at-the-limit": (
         "turn-timeout",
         _stamp(range(7, 12), _RUN_STARTED_AT + 600_000),
-        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+        "turn_timeout within maxSeconds of RUN_STARTED",
     ),
     "timeout-too-early": (
         "turn-timeout",
         _stamp(range(7, 12), _RUN_STARTED_AT + 300),
-        "turn_timeout within turnMaxSeconds of RUN_STARTED",
+        "turn_timeout within maxSeconds of RUN_STARTED",
     ),
     "run-info-differs-from-turn-queued": (
         "run-error-turn-lost",
@@ -298,22 +327,110 @@ _BROKEN_STREAMS = {
         _retryable(8, None),
         "a library RUN_ERROR code is always retryable",
     ),
+    "steered-out-of-queue-order": (
+        "steer-mid-run",
+        reorder(range(11, 19), [15, 16, 17, 18, 11, 12, 13, 14]),
+        "a steered turn is the text turn at the head of the queue",
+    ),
+    "steered-turn-is-not-text": (
+        "steer-mid-run",
+        _queued_intent(6),
+        "a steered turn is the text turn at the head of the queue",
+    ),
+    "steered-inside-a-message": (
+        "steered-run-cancelled",
+        _chain(
+            reorder(range(9, 14), [10, 11, 12, 13, 9]),
+            _stamp(range(9, 14), _STEERED_AT),
+        ),
+        "steered inside a message",
+    ),
+    "steered-message-is-another": (
+        "steer-mid-run",
+        _notice(11, messageId="u9"),
+        "user text is only the input of a text turn",
+    ),
+    "steered-message-in-its-own-append": (
+        "steer-mid-run",
+        _shift(range(12, 19), 50),
+        "a text turn's input is START, one CONTENT and END",
+    ),
+    "sent-now-of-a-running-turn": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t1"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-of-an-intent": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t4"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-behind-an-intent": (
+        "send-now-sends-the-queue-together",
+        _notice(11, turnId="t5"),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-now-twice": (
+        "send-now-into-a-steering-run",
+        _replace(
+            10,
+            {
+                "type": "CUSTOM",
+                "name": "tack-kit.turn_sent_now",
+                "value": {"turnId": "t3"},
+            },
+        ),
+        "a send now names a queued text turn with only text turns ahead",
+    ),
+    "sent-turns-start-behind-a-server-run": (
+        "send-now-sends-the-queue-together",
+        _replace(
+            14,
+            {
+                "type": "RUN_STARTED",
+                "threadId": "c1",
+                "runId": "s9",
+                "metadata": {"tack-kit": {"source": "server", "maxSeconds": 600}},
+            },
+        ),
+        "the next run is the sent turns'",
+    ),
+    "sent-now-after-a-closing": (
+        "send-now-sends-the-queue-together",
+        reorder(range(11, 13), [12, 11]),
+        "a send now is the first record of its append",
+    ),
+    "sent-now-inside-an-append": (
+        "send-now-sends-the-queue-together",
+        _stamp(range(11, 12), 1_764_000_000_700),
+        "a send now is the first record of its append",
+    ),
+    "sent-turn-joins-late": (
+        "send-now-sends-the-queue-together",
+        _shift(range(18, 22), 50),
+        "the sent turns join the run in the append that starts it",
+    ),
+    "steered-text-differs": (
+        "steer-mid-run",
+        _notice(7, text="And keep it long."),
+        "the user message is not the queued text",
+    ),
 }
 
 
-def _broken(name: str, edit: Callable[[_Log], None]) -> list[EventRecord]:
+def broken_log(name: str, edit: Callable[[_Log], None]) -> list[EventRecord]:
     log = [
         json.loads(line)
-        for line in _lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
+        for line in fixture_lines(FIXTURES_DIR / "valid" / f"{name}{VALID_SUFFIX}")
     ]
     edit(log)
     return [EventRecord.model_validate_json(json.dumps(record)) for record in log]
 
 
-@pytest.mark.parametrize("case", _BROKEN_STREAMS)
+@pytest.mark.parametrize("case", BROKEN_STREAMS)
 def test_stream_check_refuses_a_broken_log(case: str) -> None:
-    name, edit, message = _BROKEN_STREAMS[case]
-    records = _broken(name, edit)
+    name, edit, message = BROKEN_STREAMS[case]
+    records = broken_log(name, edit)
 
     with pytest.raises(pytest.fail.Exception, match=re.escape(message)):
         check_stream(records)
@@ -321,12 +438,12 @@ def test_stream_check_refuses_a_broken_log(case: str) -> None:
 
 # Each writes items together with the terminal event, closing them in an order
 # rule 17 forbids for items that were open when the append began.
-_TERMINAL_APPENDS_WITH_WHOLE_ITEMS = {
+TERMINAL_APPENDS_WITH_WHOLE_ITEMS = {
     # x2 closes before x1 and the message before x1; none was open before.
     "tools-and-message-opened-in-the-append": (
         "tool-call-overlap",
         _chain(
-            _reorder(range(9, 16), [12, 13, 11, 14, 15, 9, 10]),
+            reorder(range(9, 16), [12, 13, 11, 14, 15, 9, 10]),
             _stamp(range(5, 17), _RUN_STARTED_AT + 100),
         ),
     ),
@@ -334,31 +451,38 @@ _TERMINAL_APPENDS_WITH_WHOLE_ITEMS = {
     "message-opened-in-the-append": (
         "intent-chip",
         _chain(
-            _reorder(range(3, 8), [5, 6, 7, 3, 4]),
+            reorder(range(3, 8), [5, 6, 7, 3, 4]),
             _stamp(range(3, 9), _RUN_STARTED_AT + 200),
         ),
+    ),
+    # The handler closes a1, then steers t2 and answers it, in the append
+    # that ends its run: steering cancels nothing, so rule 11 does
+    # not order it before the closing.
+    "steered-after-a-closing": (
+        "steered-run-cancelled",
+        _stamp(range(9, 18), _STEERED_AT + 300),
     ),
 }
 
 
-@pytest.mark.parametrize("case", _TERMINAL_APPENDS_WITH_WHOLE_ITEMS)
+@pytest.mark.parametrize("case", TERMINAL_APPENDS_WITH_WHOLE_ITEMS)
 def test_stream_check_orders_only_the_items_open_before_the_terminal_append(
     case: str,
 ) -> None:
-    name, edit = _TERMINAL_APPENDS_WITH_WHOLE_ITEMS[case]
+    name, edit = TERMINAL_APPENDS_WITH_WHOLE_ITEMS[case]
 
-    check_stream(_broken(name, edit))
+    check_stream(broken_log(name, edit))
 
 
 def test_stream_check_parts_appends_that_share_a_timestamp() -> None:
     # The handler ends the message in its own append; the cancel append then
     # closes the tool call at the same clock reading (§2.4 allows it).
-    records = _broken("cancel-mid-message", _reorder(range(9, 12), [11, 9, 10]))
+    records = broken_log("cancel-mid-message", reorder(range(9, 12), [11, 9, 10]))
 
     check_stream(records, append_starts={10})
 
 
-@pytest.mark.parametrize("path", _by_name(INVALID_FILES))
+@pytest.mark.parametrize("path", by_name(INVALID_FILES))
 def test_invalid_fixture_is_rejected(path: Path) -> None:
     fixture = _load(path)
     record = fixture["record"]
@@ -391,9 +515,6 @@ def test_spec_example_is_the_text_turn_fixture() -> None:
 # give two appends one timestamp, so a caller that knows where its appends
 # start passes them to the walker.
 
-# The default turnMaxSeconds (§2.7), which the valid logs assume.
-_TURN_MAX_MS = 600_000
-
 _LIBRARY_ERRORS = frozenset({"turn_failed", "turn_lost", "turn_timeout"})
 
 
@@ -406,7 +527,6 @@ class _Card:
 @dataclass
 class _Stream:
     records: list[EventRecord]
-    turn_max_ms: int = _TURN_MAX_MS
     # The seqs where an append is known to start, besides timestamp changes.
     append_starts: frozenset[int] = frozenset()
     thread_id: str | None = None
@@ -414,12 +534,16 @@ class _Stream:
     started: set[str] = field(default_factory=set[str])
     dequeued: set[str] = field(default_factory=set[str])
     queue: list[TurnQueuedValue] = field(default_factory=list[TurnQueuedValue])
+    # The queued turns a send now named, in queue order (§7.5).
+    sent: list[str] = field(default_factory=list[str])
     open_message: TextMessageStart | None = None
     open_tools: set[str] = field(default_factory=set[str])
     tool_ids: set[str] = field(default_factory=set[str])
     # The index of each tool call's TOOL_CALL_START, for rule 17's order.
     tool_starts: dict[str, int] = field(default_factory=dict[str, int])
     run_started_at: int | None = None
+    # The open run's duration, from its RunInfo (§4.1), in ms.
+    run_max_ms: int = 0
     # Text messages, tool results and cards share one id space (§2.3).
     message_ids: set[str] = field(default_factory=set[str])
     cards: dict[str, _Card] = field(default_factory=dict[str, _Card])
@@ -474,7 +598,6 @@ def _rest_of_append(stream: _Stream, index: int) -> list[EventRecord]:
 
 def check_stream(
     records: list[EventRecord],
-    turn_max_ms: int = _TURN_MAX_MS,
     append_starts: Collection[int] = (),
 ) -> None:
     """Check one log against the grammar and the rules a log shows (§5).
@@ -484,15 +607,12 @@ def check_stream(
 
     Args:
         records: The log, in `seq` order.
-        turn_max_ms: The turnMaxSeconds the log was written under, in ms.
         append_starts: The seq of each record known to start an append.
 
     Raises:
         pytest.fail.Exception: When the log breaks the grammar or a rule of §5.
     """
-    stream = _Stream(
-        records, turn_max_ms=turn_max_ms, append_starts=frozenset(append_starts)
-    )
+    stream = _Stream(records, append_starts=frozenset(append_starts))
     for index, record in enumerate(records):
         previous = stream.at(index - 1)
         if previous is not None:
@@ -583,7 +703,7 @@ def _check_event(stream: _Stream, index: int) -> None:
 
 def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     record = stream.records[index]
-    info = event.metadata.chat_kit
+    info = event.metadata.tack_kit
     # Rule 5: runs never nest or overlap.
     _require(stream.open_run is None, record, "a run is already open")
     _require(
@@ -596,11 +716,29 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     _require(event.thread_id == stream.thread_id, record, "another thread")
     queued = [value.turn_id for value in stream.queue]
     head: TurnQueuedValue | None = None
+    # §7.5: turns sent now start ahead of everything else, together.
+    _require(
+        not stream.sent or event.run_id == stream.sent[0],
+        record,
+        "the next run is the sent turns'",
+    )
     if event.run_id in queued:
         # Rule 6: queued turns start first in, first out, as announced.
         head = stream.queue.pop(0)
         _require(head.turn_id == event.run_id, record, "queue order broken")
         _require(head.info == info, record, "RunInfo differs from turn_queued")
+        joining = stream.sent[1:]
+        stream.sent = []
+        # Each other sent turn joins the run right after its input.
+        for n, turn_id in enumerate(joining):
+            notice = stream.at(index + 4 + 4 * n)
+            _require(
+                notice is not None
+                and _same_append(stream, record, notice)
+                and _steered_turn(notice) == turn_id,
+                record,
+                "the sent turns join the run in the append that starts it",
+            )
     else:
         # Rule 8: only server runs wait without a notice. A user turn accepted
         # while turns were queued would have been queued itself.
@@ -627,15 +765,26 @@ def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     stream.started.add(event.run_id)
     stream.open_run = event.run_id
     stream.run_started_at = event.timestamp
+    stream.run_max_ms = info.max_seconds * 1000
 
 
 def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> None:
     # A user message is the input of a text turn: START, one CONTENT and END in
-    # the RUN_STARTED append, right after it.
+    # the RUN_STARTED append, right after it, or right after the notice that
+    # steers the turn into the open run (§5.2).
     run_started = stream.records[index - 1]
+    anchor = run_started.event
+    first = stream.at(index)
     _require(
-        isinstance(run_started.event, RunStarted)
-        and isinstance(run_started.event.metadata.chat_kit, TextSource),
+        (
+            isinstance(anchor, RunStarted)
+            and isinstance(anchor.metadata.tack_kit, TextSource)
+        )
+        or (
+            first is not None
+            and isinstance(first.event, TextMessageStart)
+            and _steered_id(run_started) == first.event.message_id
+        ),
         run_started,
         "user text is only the input of a text turn",
     )
@@ -664,6 +813,22 @@ def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> No
 
 def _is_dequeue(record: EventRecord) -> bool:
     return isinstance(record.event, Custom) and record.event.name == TURN_DEQUEUED
+
+
+def _steered_turn(record: EventRecord) -> str | None:
+    # The turn a steered turn's notice names; None for any other record.
+    if _steered_id(record) is None:
+        return None
+    assert isinstance(record.event, Custom)
+    return _dequeued(record.event).turn_id
+
+
+def _steered_id(record: EventRecord) -> str | None:
+    # The user message a steered turn's notice names; None for any other record.
+    if not (isinstance(record.event, Custom) and record.event.name == TURN_DEQUEUED):
+        return None
+    value = _dequeued(record.event)
+    return value.message_id if value.reason == "steered" else None
 
 
 def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) -> None:
@@ -731,7 +896,7 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
     dequeue_flags = [
         isinstance(earlier.event, Custom)
         for earlier in closing
-        if _is_dequeue(earlier)
+        if (_is_dequeue(earlier) and _steered_id(earlier) is None)
         or isinstance(earlier.event, ToolCallEnd | ToolCallResult | TextMessageEnd)
     ]
     _require(
@@ -753,18 +918,18 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
         if event.code in _LIBRARY_ERRORS:
             # §9.3: the library's codes are always written retryable.
             _require(
-                event.metadata is not None and event.metadata.chat_kit.retryable,
+                event.metadata is not None and event.metadata.tack_kit.retryable,
                 record,
                 "a library RUN_ERROR code is always retryable",
             )
         if event.code == "turn_timeout":
             # §2.4: the duration starts at RUN_STARTED and must exceed the
-            # limit.
+            # run's maxSeconds.
             assert stream.run_started_at is not None
             _require(
-                event.timestamp - stream.run_started_at > stream.turn_max_ms,
+                event.timestamp - stream.run_started_at > stream.run_max_ms,
                 record,
-                "turn_timeout within turnMaxSeconds of RUN_STARTED",
+                "turn_timeout within maxSeconds of RUN_STARTED",
             )
     # Rule 7: exactly one terminal event; the run is closed from here on.
     stream.open_run = None
@@ -829,7 +994,7 @@ def _check_card(stream: _Stream, index: int, event: ActivitySnapshot) -> None:
     previous = stream.records[index - 1]
     info: RunInfo | None = None
     if isinstance(previous.event, RunStarted):
-        info = previous.event.metadata.chat_kit
+        info = previous.event.metadata.tack_kit
     elif isinstance(previous.event, Custom) and previous.event.name == TURN_QUEUED:
         info = _queued(previous.event).info
     _require(
@@ -865,6 +1030,20 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
         return
     if event.name == TURN_DEQUEUED:
         value = _dequeued(event)
+        if value.reason == "steered":
+            # §5.2: the open run takes the queue's head, a text turn, while no
+            # message is open; the turn's text follows as a user message.
+            head = stream.queue[0] if stream.queue else None
+            _require(stream.open_message is None, record, "steered inside a message")
+            _require(
+                head is not None
+                and head.turn_id == value.turn_id
+                and isinstance(head.info, TextSource),
+                record,
+                "a steered turn is the text turn at the head of the queue",
+            )
+            assert head is not None
+            _check_user_text(stream, index + 1, head.text)
         if value.reason == "archived":
             # Rule 13: an archive dequeues every queued turn, oldest first, in
             # the append that writes conversation_archived.
@@ -889,7 +1068,31 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
             f"turn {value.turn_id} is not queued",
         )
         stream.queue = remaining
+        stream.sent = [turn for turn in stream.sent if turn != value.turn_id]
         stream.dequeued.add(value.turn_id)
+        return
+    if event.name == TURN_SENT_NOW:
+        # §7.5: every queued user turn through the named one goes out
+        # together. Only text turns can, and the request decides on the log
+        # as it stands, so the notice opens its append.
+        turn_id = TurnSentNowValue.model_validate(event.value).turn_id
+        queued = [other.turn_id for other in stream.queue]
+        _require(
+            turn_id in queued
+            and turn_id not in stream.sent
+            and all(
+                isinstance(other.info, TextSource)
+                for other in stream.queue[: queued.index(turn_id) + 1]
+            ),
+            record,
+            "a send now names a queued text turn with only text turns ahead",
+        )
+        _require(
+            not _start_of_append(stream, index),
+            record,
+            "a send now is the first record of its append",
+        )
+        stream.sent = queued[: queued.index(turn_id) + 1]
         return
     # Rule 22: inside a text message only the queue notices may appear.
     _require(stream.open_message is None, record, "CUSTOM inside a message")
@@ -934,7 +1137,7 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
             previous is not None
             and _same_append(stream, previous, record)
             and isinstance(previous.event, RunStarted)
-            and isinstance(previous.event.metadata.chat_kit, ServerSource)
+            and isinstance(previous.event.metadata.tack_kit, ServerSource)
         )
         assert following is not None
         assert isinstance(following.event, RunFinished)

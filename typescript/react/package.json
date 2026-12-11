@@ -1,11 +1,11 @@
 {
-  "name": "@chat-kit/react",
+  "name": "@tack-kit/react",
   "version": "0.0.0",
   "description": "Ready-made chat components and hooks for React.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/O7Furkan17/chat-kit.git",
+    "url": "git+https://github.com/O7Furkan17/tack-kit.git",
     "directory": "typescript/react"
   },
   "type": "module",
@@ -27,8 +27,8 @@
     "publint": "publint"
   },
   "dependencies": {
-    "@chat-kit/client": "workspace:*",
-    "@chat-kit/core": "workspace:*"
+    "@tack-kit/client": "workspace:*",
+    "@tack-kit/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -21,7 +21,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.conversation_archived",
+          "name": "tack-kit.conversation_archived",
           "value": {}
         }
       },

@@ -14,10 +14,10 @@ import {
   createTimelineStore,
   decodeEvent,
   decodeRecord,
-} from '@chat-kit/core';
+} from '@tack-kit/core';
 
 import type { ChatClient } from './client.js';
-import { ChatKitError, clientError } from './errors.js';
+import { TackKitError, clientError } from './errors.js';
 import {
   type SseFrame,
   createSseParser,
@@ -53,12 +53,12 @@ export interface SessionState {
   /** Where the session stands. */
   readonly connection: ConnectionStatus;
   /** The last connection failure, or the reason the session failed. */
-  readonly error?: ChatKitError;
+  readonly error?: TackKitError;
   /** True once the conversation is known to be archived: it is read-only. */
   readonly archived: boolean;
   /**
    * Turns to draw after the timeline until the log shows them; pass them to
-   * `withOptimisticTurns` from `@chat-kit/core`. A sent turn whose first
+   * `withOptimisticTurns` from `@tack-kit/core`. A sent turn whose first
    * record the reader skipped as invalid is dropped once a record names its
    * `turnId`, so it is not drawn forever.
    */
@@ -95,7 +95,7 @@ export interface SessionOptions {
    * records and stream frames without a usable id (`invalid_event`), the
    * reason the session failed, and an `idempotency_conflict`.
    */
-  readonly onError?: (error: ChatKitError) => void;
+  readonly onError?: (error: TackKitError) => void;
   /** When the timeline publishes; see `createTimelineStore`. */
   readonly schedule?: FlushScheduler;
   /** The polling interval while a turn runs or waits. Defaults to 1500 ms. */
@@ -166,7 +166,7 @@ export interface ConversationSession {
    * each time at least as long as a `Retry-After` asks. When `Retry-After`
    * asks for more than 10 s, it does not wait and rejects with that error. It
    * resolves when the server accepts the turn and rejects with a
-   * `ChatKitError` when the server refuses it, also after
+   * `TackKitError` when the server refuses it, also after
    * {@link ConversationSession.close}; a turn that settles after close
    * changes no state. A `pageContext` that cannot be encoded as JSON is a
    * caller error: the turn is not sent and it rejects at once with the
@@ -212,12 +212,12 @@ export interface ConversationSession {
    */
   retryTurn(turnId: string): Promise<TurnAccepted>;
   /**
-   * Cancels a turn. It rejects with a `ChatKitError` when the server refuses;
+   * Cancels a turn. It rejects with a `TackKitError` when the server refuses;
    * {@link ConversationSession.close} does not abort it.
    */
   cancelTurn(turnId: string): Promise<CancelResult>;
   /**
-   * Archives the conversation. It rejects with a `ChatKitError` when the
+   * Archives the conversation. It rejects with a `TackKitError` when the
    * server refuses; {@link ConversationSession.close} does not abort it, and
    * an answer that arrives after close changes no state.
    */
@@ -250,8 +250,8 @@ function randomId(): string {
   );
 }
 
-function asChatKitError(error: unknown): ChatKitError {
-  return error instanceof ChatKitError
+function asTackKitError(error: unknown): TackKitError {
+  return error instanceof TackKitError
     ? error
     : clientError('network', 'The connection failed.', error);
 }
@@ -260,7 +260,7 @@ function asChatKitError(error: unknown): ChatKitError {
  * Tells whether a failed connection attempt is worth repeating with the
  * backoff of CONTRACT.md §8.7.
  */
-function isTransient(error: ChatKitError): boolean {
+function isTransient(error: TackKitError): boolean {
   return (
     (error.code === 'network' && error.status === 0) ||
     error.status >= 500 ||
@@ -510,7 +510,7 @@ class Session implements ConversationSession {
     for (const listener of [...this.listeners]) guarded(listener);
   }
 
-  private report(error: ChatKitError): void {
+  private report(error: TackKitError): void {
     const { onError } = this.options;
     if (onError !== undefined && !this.isClosed()) {
       guarded(() => {
@@ -519,7 +519,7 @@ class Session implements ConversationSession {
     }
   }
 
-  private fail(error: ChatKitError): void {
+  private fail(error: TackKitError): void {
     if (this.isClosed()) return;
     this.loop?.abort();
     // No log will show an accepted answer now, so nothing else would free
@@ -662,7 +662,7 @@ class Session implements ConversationSession {
         const scheduled = POST_RETRY_DELAYS_MS[attempt];
         if (
           scheduled === undefined ||
-          !(error instanceof ChatKitError) ||
+          !(error instanceof TackKitError) ||
           !isTransient(error) ||
           !error.retryable
         ) {
@@ -679,7 +679,7 @@ class Session implements ConversationSession {
 
   /** Acts on a refused turn and returns the error to reject with. */
   private refused(error: unknown): unknown {
-    if (error instanceof ChatKitError) {
+    if (error instanceof TackKitError) {
       if (error.code === 'conversation_archived') {
         this.setState({ archived: true });
         this.nudge();
@@ -766,7 +766,7 @@ class Session implements ConversationSession {
         }
       } catch (error) {
         if (isAborted(signal)) return;
-        const problem = asChatKitError(error);
+        const problem = asTackKitError(error);
         if (problem.code === 'cursor_ahead') {
           this.reset();
           continue;
@@ -1083,7 +1083,7 @@ class Session implements ConversationSession {
       }
       if (
         record.kind === 'event' &&
-        record.notice?.name === 'chat-kit.conversation_archived' &&
+        record.notice?.name === 'tack-kit.conversation_archived' &&
         outcome.result === 'applied' &&
         !this.state.archived
       ) {
@@ -1109,7 +1109,7 @@ function namedTurn(event: unknown): string | undefined {
   if (
     event.type === 'CUSTOM' &&
     typeof name === 'string' &&
-    name.startsWith('chat-kit.') &&
+    name.startsWith('tack-kit.') &&
     isObject(value) &&
     typeof value.turnId === 'string'
   ) {
@@ -1151,7 +1151,7 @@ function isSettledForGood(timeline: Timeline, turnId: string): boolean {
  * @param signal - Ends the wait with its abort reason.
  * @param request - Sends the request with a signal that also aborts at the limit.
  * @returns The request's result.
- * @throws ChatKitError `network` when the limit passes first.
+ * @throws TackKitError `network` when the limit passes first.
  */
 async function bounded<T>(
   signal: AbortSignal,

@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from chat_kit.contract import EventRecord
-from chat_kit.contract.stream_fixtures import STREAM_SUFFIX
+from tack_kit.contract import EventRecord
+from tack_kit.contract.stream_fixtures import STREAM_SUFFIX
 
 STREAM_DIR = Path(__file__).resolve().parents[3] / "contract" / "fixtures" / "stream"
 STREAM_FILES = sorted(STREAM_DIR.glob(f"*{STREAM_SUFFIX}"))

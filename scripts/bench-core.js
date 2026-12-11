@@ -1,4 +1,4 @@
-// Measures @chat-kit/core against its performance budgets. Run it with
+// Measures @tack-kit/core against its performance budgets. Run it with
 // `pnpm bench`, which builds the package first. CI does not run it: absolute
 // times depend on the machine, so CI checks growth ratios instead
 // (typescript/core/tests/unit/performance.test.ts).
@@ -25,7 +25,7 @@ function conversation(prefix, turns, deltas, firstSeq = 1) {
       threadId: 'c1',
       runId: turn,
       metadata: {
-        'chat-kit': { source: 'text', clientTurnId: `${prefix}k${t}` },
+        'tack-kit': { source: 'text', clientTurnId: `${prefix}k${t}` },
       },
     });
     push({

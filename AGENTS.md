@@ -9,7 +9,7 @@ follow the same rules in [CONTRIBUTING.md](CONTRIBUTING.md).
   `schema/` and `fixtures/` are generated from the Python models and must not
   be edited by hand; both sides replay the fixtures in tests. `vendor/ag-ui/`
   is an unmodified copy of the AG-UI schema.
-- `python/`: the server core (`src/chat_kit/`).
+- `python/`: the server core (`src/tack_kit/`).
 - `typescript/core`, `typescript/client`, `typescript/react`: the npm
   packages. `client` depends on `core`; `react` depends on both.
 

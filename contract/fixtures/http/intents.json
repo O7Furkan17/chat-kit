@@ -85,13 +85,13 @@
           "path": "/capabilities?scope=help-panel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "capabilities": [
@@ -113,13 +113,13 @@
           "path": "/capabilities?scope=help-panel",
           "headers": {
             "Authorization": "Bearer tok-bob",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "capabilities": []
@@ -138,7 +138,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -149,7 +149,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -167,11 +167,12 @@
                 "threadId": "c1",
                 "runId": "t1",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
                     "intent": "summarize_page",
-                    "label": "Summarize this page"
+                    "label": "Summarize this page",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -204,7 +205,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -215,7 +216,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t2",
@@ -233,10 +234,11 @@
                 "threadId": "c1",
                 "runId": "t2",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k2",
-                    "intent": "ping"
+                    "intent": "ping",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -266,7 +268,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -277,7 +279,7 @@
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "intent_unknown"
         },
@@ -291,7 +293,7 @@
           "path": "/conversations/c2/intents",
           "headers": {
             "Authorization": "Bearer tok-bob",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -302,7 +304,7 @@
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "intent_unknown"
         },
@@ -319,7 +321,7 @@
           "path": "/conversations/c2/intents",
           "headers": {
             "Authorization": "Bearer tok-bob",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -330,7 +332,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t3",
@@ -348,10 +350,11 @@
                 "threadId": "c2",
                 "runId": "t3",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
-                    "intent": "ping"
+                    "intent": "ping",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -384,7 +387,7 @@
           "path": "/conversations/c3/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -395,7 +398,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t4",
@@ -413,10 +416,11 @@
                 "threadId": "c3",
                 "runId": "t4",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
-                    "intent": "admin_report"
+                    "intent": "admin_report",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -446,7 +450,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -457,7 +461,7 @@
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "intent_unknown"
         },

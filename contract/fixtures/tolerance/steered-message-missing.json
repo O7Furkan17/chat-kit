@@ -1,0 +1,229 @@
+{
+  "description": "Only the record right after a steered notice can be the steered turn's message. Here the user message never follows: the message that does follow, with another id, belongs to the open run, and a message with the steered id that starts in a later run belongs to that run (§5.7).",
+  "steps": [
+    {
+      "record": {
+        "seq": 1,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "metadata": {
+            "tack-kit": {
+              "source": "text",
+              "clientTurnId": "k1",
+              "maxSeconds": 600
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 2,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "tack-kit.turn_queued",
+          "value": {
+            "turnId": "t2",
+            "info": {
+              "source": "text",
+              "clientTurnId": "k2",
+              "maxSeconds": 600
+            },
+            "text": "Later"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 3,
+        "event": {
+          "type": "CUSTOM",
+          "timestamp": 1764000000000,
+          "name": "tack-kit.turn_dequeued",
+          "value": {
+            "turnId": "t2",
+            "reason": "steered",
+            "messageId": "u2"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 4,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 5,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "a1",
+          "delta": "Sure."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 6,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "a1"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 7,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t1",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 8,
+        "event": {
+          "type": "RUN_STARTED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t3",
+          "metadata": {
+            "tack-kit": {
+              "source": "server",
+              "maxSeconds": 600
+            }
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 9,
+        "event": {
+          "type": "TEXT_MESSAGE_START",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "role": "assistant"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 10,
+        "event": {
+          "type": "TEXT_MESSAGE_CONTENT",
+          "timestamp": 1764000000000,
+          "messageId": "u2",
+          "delta": "Done."
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 11,
+        "event": {
+          "type": "TEXT_MESSAGE_END",
+          "timestamp": 1764000000000,
+          "messageId": "u2"
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    },
+    {
+      "record": {
+        "seq": 12,
+        "event": {
+          "type": "RUN_FINISHED",
+          "timestamp": 1764000000000,
+          "threadId": "c1",
+          "runId": "t3",
+          "outcome": {
+            "type": "success"
+          }
+        }
+      },
+      "result": "applied",
+      "reported": false,
+      "app": false
+    }
+  ],
+  "timeline": {
+    "items": [
+      {
+        "kind": "message",
+        "id": "a1",
+        "role": "assistant",
+        "text": "Sure.",
+        "state": "done",
+        "turnId": "t1"
+      },
+      {
+        "kind": "message",
+        "id": "u2",
+        "role": "assistant",
+        "text": "Done.",
+        "state": "done",
+        "turnId": "t3"
+      }
+    ],
+    "turns": {
+      "t1": "succeeded",
+      "t2": "succeeded",
+      "t3": "succeeded"
+    },
+    "archived": false,
+    "cursor": 12
+  }
+}

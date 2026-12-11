@@ -28,6 +28,7 @@ export {
   type DecodedRunStarted,
   type DecodedToolCallResult,
   type DecodedTurnDequeued,
+  type DecodedTurnSentNow,
   type DecodedTurnQueued,
   type DecodedUnknownRecord,
   type LibraryNotice,

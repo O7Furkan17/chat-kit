@@ -4,7 +4,7 @@ import pytest
 from contract_schema import schema_validator
 from pydantic import ValidationError
 
-from chat_kit.contract import SubmitTurn
+from tack_kit.contract import SubmitTurn
 
 SUBMIT_TURN = schema_validator("SubmitTurn")
 

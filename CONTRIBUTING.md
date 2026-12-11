@@ -1,6 +1,6 @@
-# Contributing to chat-kit
+# Contributing to tack-kit
 
-Thank you for your interest in improving chat-kit. This guide covers the
+Thank you for your interest in improving tack-kit. This guide covers the
 setup, the workflow and the rules every change follows.
 
 ## Prerequisites

@@ -1,5 +1,5 @@
 {
-  "description": "GET /health ignores the request's Chat-Kit-Contract header, however it is sent, names the default version in its own, and takes no query parameters.",
+  "description": "GET /health ignores the request's Tack-Kit-Contract header, however it is sent, names the default version in its own, and takes no query parameters.",
   "rules": [
     "§1.5 point 3",
     "§7.0 header reading",
@@ -15,13 +15,13 @@
           "method": "GET",
           "path": "/health",
           "headers": {
-            "Chat-Kit-Contract": "9.9.9"
+            "Tack-Kit-Contract": "9.9.9"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "status": "ok",
@@ -34,7 +34,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -48,13 +49,13 @@
           "method": "GET",
           "path": "/health",
           "headers": {
-            "Chat-Kit-Contract": "abc"
+            "Tack-Kit-Contract": "abc"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "status": "ok",
@@ -67,7 +68,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -81,7 +83,7 @@
           "method": "GET",
           "path": "/health",
           "headers": {
-            "Chat-Kit-Contract": [
+            "Tack-Kit-Contract": [
               "0.1.0",
               "0.1.0"
             ]
@@ -90,7 +92,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "status": "ok",
@@ -103,7 +105,8 @@
               "queuedTurnsMax": 5,
               "eventsPageMax": 500,
               "conversationsPageMax": 100,
-              "turnMaxSeconds": 600,
+              "turnMaxSeconds": 7200,
+              "turnDefaultSeconds": 600,
               "streamMaxSeconds": 300
             }
           }
@@ -117,13 +120,13 @@
           "method": "GET",
           "path": "/health?x=1",
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "invalid_request"
         },

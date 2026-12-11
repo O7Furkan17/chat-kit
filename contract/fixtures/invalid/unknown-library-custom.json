@@ -1,12 +1,12 @@
 {
-  "description": "A CUSTOM name uses the reserved chat-kit. prefix but is not one this version defines.",
+  "description": "A CUSTOM name uses the reserved tack-kit. prefix but is not one this version defines.",
   "rejectedBySchema": true,
   "record": {
     "seq": 1,
     "event": {
       "type": "CUSTOM",
       "timestamp": 1764000000000,
-      "name": "chat-kit.conversation_restored",
+      "name": "tack-kit.conversation_restored",
       "value": {}
     }
   }

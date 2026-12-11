@@ -82,7 +82,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -97,7 +97,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -115,11 +115,12 @@
                 "threadId": "c1",
                 "runId": "t1",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k1",
                     "intent": "summarize_page",
-                    "label": "Summarize briefly"
+                    "label": "Summarize briefly",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -152,7 +153,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -164,7 +165,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t2",
@@ -182,11 +183,12 @@
                 "threadId": "c1",
                 "runId": "t2",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k2",
                     "intent": "summarize_page",
-                    "label": "Summarize"
+                    "label": "Summarize",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -219,7 +221,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -230,7 +232,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t3",
@@ -248,11 +250,12 @@
                 "threadId": "c1",
                 "runId": "t3",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k3",
                     "intent": "summarize_page",
-                    "label": "Summarize"
+                    "label": "Summarize",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -285,7 +288,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -299,7 +302,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t4",
@@ -317,11 +320,12 @@
                 "threadId": "c1",
                 "runId": "t4",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k4",
                     "intent": "summarize_page",
-                    "label": "Summarize briefly"
+                    "label": "Summarize briefly",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -354,7 +358,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -365,7 +369,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t5",
@@ -383,10 +387,11 @@
                 "threadId": "c1",
                 "runId": "t5",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k5",
-                    "intent": "refresh_context"
+                    "intent": "refresh_context",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -422,7 +427,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -433,7 +438,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t6",
@@ -451,11 +456,12 @@
                 "threadId": "c1",
                 "runId": "t6",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k6",
                     "intent": "summarize_page",
-                    "label": "Summarize"
+                    "label": "Summarize",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -471,7 +477,7 @@
           "path": "/conversations/c1/intents",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -486,7 +492,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t7",
@@ -501,14 +507,15 @@
               "event": {
                 "type": "CUSTOM",
                 "timestamp": 1764000001600,
-                "name": "chat-kit.turn_queued",
+                "name": "tack-kit.turn_queued",
                 "value": {
                   "turnId": "t7",
                   "info": {
                     "source": "intent",
                     "clientTurnId": "k7",
                     "intent": "summarize_page",
-                    "label": "Summarize briefly"
+                    "label": "Summarize briefly",
+                    "maxSeconds": 600
                   }
                 }
               }
@@ -530,7 +537,7 @@
           "path": "/conversations/c1/turns/t6/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -538,7 +545,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t6",
@@ -567,11 +574,12 @@
                 "threadId": "c1",
                 "runId": "t7",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "intent",
                     "clientTurnId": "k7",
                     "intent": "summarize_page",
-                    "label": "Summarize briefly"
+                    "label": "Summarize briefly",
+                    "maxSeconds": 600
                   }
                 }
               }

@@ -102,6 +102,7 @@ describe('defaultHttpErrorRetryable', () => {
     ['card_answered', false],
     ['card_expired', false],
     ['turn_not_cancellable', false],
+    ['turn_not_sendable', false],
     ['cursor_ahead', false],
     ['body_too_large', false],
     ['unsupported_media_type', false],

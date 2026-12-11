@@ -1,5 +1,5 @@
 {
-  "description": "RUN_STARTED metadata uses the Python field name chat_kit instead of the wire key chat-kit.",
+  "description": "RUN_STARTED metadata uses the Python field name tack_kit instead of the wire key tack-kit.",
   "rejectedBySchema": true,
   "record": {
     "seq": 1,
@@ -9,8 +9,9 @@
       "threadId": "c1",
       "runId": "t1",
       "metadata": {
-        "chat_kit": {
-          "source": "server"
+        "tack_kit": {
+          "source": "server",
+          "maxSeconds": 600
         }
       }
     }

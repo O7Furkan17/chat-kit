@@ -1,6 +1,6 @@
 // This file is generated from contract/schema/contract.schema.json by
 // scripts/generate-contract-types.js. Do not edit it by hand: change the models
-// in python/src/chat_kit/contract/ and run `pnpm contract:generate`.
+// in python/src/tack_kit/contract/ and run `pnpm contract:generate`.
 
 /**
  * The contract version these types describe. A server reports the version it
@@ -34,7 +34,7 @@ export type JsonValue =
 export type TurnStatus =
   'queued' | 'running' | 'succeeded' | 'cancelled' | 'failed';
 /**
- * Every event type chat-kit emits, tagged by `type`.
+ * Every event type tack-kit emits, tagged by `type`.
  */
 export type ChatEvent =
   | RunStarted
@@ -57,7 +57,7 @@ export type RunInfo = TextSource | IntentSource | CardSource | ServerSource;
  */
 export type MessageRole = 'user' | 'assistant';
 /**
- * The value of `chat-kit.conversation_archived`: always an empty object.
+ * The value of `tack-kit.conversation_archived`: always an empty object.
  */
 export type ConversationArchivedValue = Record<string, never>;
 /**
@@ -136,6 +136,7 @@ export interface AnswerCard {
   args?: {
     [k: string]: JsonValue;
   };
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };
@@ -174,6 +175,7 @@ export interface CardSource {
   clientTurnId: string;
   cardId: string;
   action: string;
+  maxSeconds: number;
 }
 /**
  * A turn starts. The first event of every turn.
@@ -189,7 +191,7 @@ export interface RunStarted {
  * The `metadata` of `RUN_STARTED`.
  */
 export interface RunStartedMeta {
-  'chat-kit': RunInfo;
+  'tack-kit': RunInfo;
 }
 /**
  * A run started by text the user typed.
@@ -197,6 +199,7 @@ export interface RunStartedMeta {
 export interface TextSource {
   source: 'text';
   clientTurnId: string;
+  maxSeconds: number;
 }
 /**
  * A run started by an intent, for example a menu item.
@@ -206,12 +209,14 @@ export interface IntentSource {
   clientTurnId: string;
   intent: string;
   label?: string;
+  maxSeconds: number;
 }
 /**
  * A run the server started on its own, without a request.
  */
 export interface ServerSource {
   source: 'server';
+  maxSeconds: number;
 }
 /**
  * A turn ends normally or after a cancel.
@@ -243,10 +248,10 @@ export interface RunError {
  * The `metadata` of `RUN_ERROR`.
  */
 export interface RunErrorMeta {
-  'chat-kit': RunErrorInfo;
+  'tack-kit': RunErrorInfo;
 }
 /**
- * The chat-kit part of a `RUN_ERROR`'s metadata.
+ * The tack-kit part of a `RUN_ERROR`'s metadata.
  */
 export interface RunErrorInfo {
   retryable: boolean;
@@ -306,7 +311,7 @@ export interface ToolCallResult {
   content: '';
 }
 /**
- * An app event, or a `chat-kit.*` library notice.
+ * An app event, or a `tack-kit.*` library notice.
  */
 export interface Custom {
   type: 'CUSTOM';
@@ -405,7 +410,16 @@ export interface Limits {
   eventsPageMax: number;
   conversationsPageMax: number;
   turnMaxSeconds: number;
+  turnDefaultSeconds: number;
+  turnRequestMaxSeconds?: number;
   streamMaxSeconds: number;
+}
+/**
+ * Response of the send-now route (CONTRACT.md §7.5).
+ */
+export interface SendNowResult {
+  turnId: string;
+  status: TurnStatus;
 }
 /**
  * Request body of an intent turn.
@@ -416,6 +430,7 @@ export interface SubmitIntent {
   args?: {
     [k: string]: JsonValue;
   };
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };
@@ -426,6 +441,7 @@ export interface SubmitIntent {
 export interface SubmitTurn {
   clientTurnId: string;
   text: string;
+  maxSeconds?: number;
   pageContext?: {
     [k: string]: JsonValue;
   };
@@ -439,17 +455,24 @@ export interface TurnAccepted {
   created: boolean;
 }
 /**
- * The value of `chat-kit.turn_dequeued`.
+ * The value of `tack-kit.turn_dequeued`.
  */
 export interface TurnDequeuedValue {
   turnId: string;
-  reason: 'cancelled' | 'archived';
+  reason: 'cancelled' | 'archived' | 'steered';
+  messageId?: string;
 }
 /**
- * The value of `chat-kit.turn_queued`.
+ * The value of `tack-kit.turn_queued`.
  */
 export interface TurnQueuedValue {
   turnId: string;
   info: RunInfo;
   text?: string;
+}
+/**
+ * The value of `tack-kit.turn_sent_now`.
+ */
+export interface TurnSentNowValue {
+  turnId: string;
 }

@@ -1,17 +1,18 @@
 {
-  "description": "chat-kit.turn_queued carries typed text that is only whitespace.",
+  "description": "tack-kit.turn_queued carries typed text that is only whitespace.",
   "rejectedBySchema": false,
   "record": {
     "seq": 1,
     "event": {
       "type": "CUSTOM",
       "timestamp": 1764000000000,
-      "name": "chat-kit.turn_queued",
+      "name": "tack-kit.turn_queued",
       "value": {
         "turnId": "t2",
         "info": {
           "source": "text",
-          "clientTurnId": "k2"
+          "clientTurnId": "k2",
+          "maxSeconds": 600
         },
         "text": "  \t"
       }

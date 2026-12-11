@@ -6,7 +6,7 @@ export default defineProject({
   resolve: {
     alias: {
       // The sources of the sibling package, so tests need no build first.
-      '@chat-kit/core': fileURLToPath(
+      '@tack-kit/core': fileURLToPath(
         new URL('../core/src/index.ts', import.meta.url),
       ),
     },

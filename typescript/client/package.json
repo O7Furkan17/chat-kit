@@ -1,11 +1,11 @@
 {
-  "name": "@chat-kit/client",
+  "name": "@tack-kit/client",
   "version": "0.0.0",
-  "description": "HTTP and streaming client for chat-kit servers.",
+  "description": "HTTP and streaming client for tack-kit servers.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/O7Furkan17/chat-kit.git",
+    "url": "git+https://github.com/O7Furkan17/tack-kit.git",
     "directory": "typescript/client"
   },
   "type": "module",
@@ -27,6 +27,6 @@
     "publint": "publint"
   },
   "dependencies": {
-    "@chat-kit/core": "workspace:*"
+    "@tack-kit/core": "workspace:*"
   }
 }

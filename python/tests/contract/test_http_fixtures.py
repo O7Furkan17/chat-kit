@@ -16,6 +16,7 @@ import math
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qsl
@@ -25,7 +26,7 @@ from contract_schema import CONTRACT_DIR, schema_validator
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from test_fixtures import AG_UI_EVENT, CONTRACT_RECORD, check_stream
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     AnswerCard,
     CancelResult,
     CapabilityList,
@@ -40,18 +41,20 @@ from chat_kit.contract import (
     RunError,
     RunFinished,
     RunStarted,
+    SendNowResult,
     SubmitIntent,
     SubmitTurn,
     TurnAccepted,
 )
-from chat_kit.contract.custom import (
+from tack_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
+    TURN_SENT_NOW,
     TurnQueuedValue,
 )
-from chat_kit.contract.events import Custom
-from chat_kit.contract.http_fixtures import (
+from tack_kit.contract.events import Custom
+from tack_kit.contract.http_fixtures import (
     ClockStep,
     Exchange,
     ExchangeStep,
@@ -60,8 +63,14 @@ from chat_kit.contract.http_fixtures import (
     Request,
     Response,
 )
-from chat_kit.contract.runs import CardSource, IntentSource, ServerSource, TextSource
-from chat_kit.contract.wire import CONTRACT_VERSION, Id
+from tack_kit.contract.runs import (
+    CardSource,
+    IntentSource,
+    RunInfo,
+    ServerSource,
+    TextSource,
+)
+from tack_kit.contract.wire import CONTRACT_VERSION, Id
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 HTTP_FILES = sorted((FIXTURES_DIR / "http").glob("*.json"))
@@ -77,9 +86,14 @@ DEFAULT_LIMITS: dict[str, int] = {
     "queuedTurnsMax": 5,
     "eventsPageMax": 500,
     "conversationsPageMax": 100,
-    "turnMaxSeconds": 600,
+    "turnMaxSeconds": 7200,
+    "turnDefaultSeconds": 600,
     "streamMaxSeconds": 300,
 }
+
+# §2.7: the run durations may be set up to 86 400 s, and none above
+# turnMaxSeconds.
+TURN_SECONDS_MAX = 86_400
 
 # CONTRACT.md §9.2, copied by hand: every HTTP error code and its status.
 ERROR_STATUS: dict[str, int] = {
@@ -97,6 +111,7 @@ ERROR_STATUS: dict[str, int] = {
     "card_answered": 409,
     "card_expired": 409,
     "turn_not_cancellable": 409,
+    "turn_not_sendable": 409,
     "cursor_ahead": 409,
     "body_too_large": 413,
     "unsupported_media_type": 415,
@@ -144,6 +159,12 @@ ROUTES = [
     _route(
         "POST", f"/conversations/{_ID}/turns/{_ID}/cancel", EmptyBody, "CancelResult"
     ),
+    _route(
+        "POST",
+        f"/conversations/{_ID}/turns/{_ID}/send-now",
+        EmptyBody,
+        "SendNowResult",
+    ),
     _route("GET", f"/conversations/{_ID}/events", None, "EventsPage"),
     _route("GET", f"/conversations/{_ID}/stream", None, None),
     _route("GET", "/capabilities", None, "CapabilityList"),
@@ -155,6 +176,7 @@ SUCCESS_MODELS: dict[str, type[BaseModel]] = {
     "ConversationList": ConversationList,
     "TurnAccepted": TurnAccepted,
     "CancelResult": CancelResult,
+    "SendNowResult": SendNowResult,
     "EventsPage": EventsPage,
     "CapabilityList": CapabilityList,
     "Health": Health,
@@ -203,8 +225,14 @@ def _header(headers: dict[str, Any], name: str) -> Any:
 
 
 def _limits(fixture: HttpFixture) -> dict[str, int]:
-    lowered = fixture.settings.limits if fixture.settings else None
-    return {**DEFAULT_LIMITS, **(lowered or {})}
+    lowered = (fixture.settings.limits if fixture.settings else None) or {}
+    limits = {**DEFAULT_LIMITS, **lowered}
+    if "turnDefaultSeconds" not in lowered:
+        # §2.7: the default duration follows a lowered turnMaxSeconds.
+        limits["turnDefaultSeconds"] = min(
+            DEFAULT_LIMITS["turnDefaultSeconds"], limits["turnMaxSeconds"]
+        )
+    return limits
 
 
 # Request bodies, read as CONTRACT.md §2.5 and §7.0 say ------------------------
@@ -346,6 +374,14 @@ def _breaks(raw: bytes, model: type[BaseModel], limits: dict[str, int]) -> str |
             return f"{key} size"
     if "text" in members and len(str(members["text"])) > limits["textMaxChars"]:
         return "text length"
+    # §7.3: a request names a duration only while turnRequestMaxSeconds is on,
+    # and at most that one.
+    if "maxSeconds" in members:
+        allowed = limits.get("turnRequestMaxSeconds")
+        if allowed is None:
+            return "maxSeconds while turnRequestMaxSeconds is off"
+        if members["maxSeconds"] > allowed:
+            return "maxSeconds above turnRequestMaxSeconds"
     return None
 
 
@@ -450,7 +486,7 @@ def _last_active_at(log: _Log) -> int:
         elif (
             isinstance(event, RunStarted)
             and event.run_id not in queued
-            and not isinstance(event.metadata.chat_kit, ServerSource)
+            and not isinstance(event.metadata.tack_kit, ServerSource)
         ):
             accepted.add(event.timestamp)
     return max(accepted)
@@ -566,8 +602,8 @@ def test_http_fixture_responses_match_the_contract(path: Path) -> None:
 
 
 def _check_response(request: Request, response: Response) -> None:
-    version = _header(response.headers, "Chat-Kit-Contract")
-    assert isinstance(version, str), "every response carries Chat-Kit-Contract (§1.5)"
+    version = _header(response.headers, "Tack-Kit-Contract")
+    assert isinstance(version, str), "every response carries Tack-Kit-Contract (§1.5)"
     assert VERSION.match(version)
     route = _match(request)
     if response.error is not None:
@@ -646,7 +682,7 @@ def _version_refused(request: Request) -> bool:
     # §1.5 point 3 and §7.0: the header is read without the spaces and tabs at
     # its ends, a header on more than one line is malformed, and a version is
     # served when it is compatible (§1.4) with the server's only version.
-    value = _header(request.headers, "Chat-Kit-Contract")
+    value = _header(request.headers, "Tack-Kit-Contract")
     if value is None:
         return False
     if not isinstance(value, str) or not VERSION.match(value.strip(" \t")):
@@ -662,13 +698,13 @@ def _version_refused(request: Request) -> bool:
 def test_http_fixture_version_header_decides_contract_unsupported(
     path: Path,
 ) -> None:
-    # §1.5: a malformed or incompatible Chat-Kit-Contract answers 400
+    # §1.5: a malformed or incompatible Tack-Kit-Contract answers 400
     # contract_unsupported at step 2, after the route check and never on
     # /health; every other request is answered in the server's version.
     fixture = _load(path)
     for exchange in _exchanges(fixture):
         request, response = exchange.request, exchange.response
-        assert _header(response.headers, "Chat-Kit-Contract") == CONTRACT_VERSION
+        assert _header(response.headers, "Tack-Kit-Contract") == CONTRACT_VERSION
         health = request.path.split("?", 1)[0] == "/health"
         if not _version_refused(request) or health:
             assert response.error != "contract_unsupported", request.path
@@ -705,7 +741,7 @@ def test_http_fixture_streams_carry_the_stream_headers(path: Path) -> None:
 
 # CONTRACT.md §7.10, copied by hand: the lists a preflight answers with.
 PREFLIGHT_METHODS = "GET, POST"
-PREFLIGHT_HEADERS = "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract"
+PREFLIGHT_HEADERS = "Authorization, Content-Type, Last-Event-ID, Tack-Kit-Contract"
 
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
@@ -733,7 +769,7 @@ def test_http_fixture_preflights_follow_the_contract(path: Path) -> None:
             "Access-Control-Allow-Methods": PREFLIGHT_METHODS,
             "Access-Control-Allow-Headers": PREFLIGHT_HEADERS,
             "Vary": "Origin",
-            "Chat-Kit-Contract": CONTRACT_VERSION,
+            "Tack-Kit-Contract": CONTRACT_VERSION,
         }
         if cors.credentials:
             expected["Access-Control-Allow-Credentials"] = "true"
@@ -778,14 +814,9 @@ def _frames(text: str) -> Iterator[EventRecord]:
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
 def test_http_fixture_logs_follow_the_contract(path: Path) -> None:
     fixture = _load(path)
-    limits = _limits(fixture)
     logs = _replay_logs(fixture)
     for log in logs.values():
-        check_stream(
-            log.records,
-            turn_max_ms=limits["turnMaxSeconds"] * 1000,
-            append_starts=log.append_starts,
-        )
+        check_stream(log.records, append_starts=log.append_starts)
         for record in log.records:
             raw = json.loads(record.model_dump_json())
             CONTRACT_RECORD.validate(raw)
@@ -867,16 +898,18 @@ def _steps(fixture: HttpFixture) -> Iterator[tuple[int, Exchange]]:
 
 
 def _status(records: list[EventRecord], turn: str) -> str | None:
-    # The derived status of §5.3, from the log alone.
+    # The derived status of §5.3, from the log alone. A steered turn has the
+    # status of the run it joined.
     status: str | None = None
     open_run: str | None = None
+    host = _host(records, turn)
     for record in records:
         event = record.event
         if isinstance(event, RunStarted):
             open_run = event.run_id
             status = "running" if event.run_id == turn else status
         elif isinstance(event, RunFinished | RunError):
-            if open_run == turn:
+            if open_run in (turn, host):
                 cancelled = (
                     isinstance(event, RunFinished) and event.outcome.type == "cancelled"
                 )
@@ -892,8 +925,29 @@ def _status(records: list[EventRecord], turn: str) -> str | None:
             if event.name == TURN_QUEUED:
                 status = "queued"
             elif event.name == TURN_DEQUEUED:
-                status = "cancelled"
+                steered = _steered_notice(record) is not None
+                status = "running" if steered else "cancelled"
     return status
+
+
+def _steered_notice(record: EventRecord) -> dict[str, Any] | None:
+    event = record.event
+    value = _object(event.value) if isinstance(event, Custom) else None
+    if isinstance(event, Custom) and event.name == TURN_DEQUEUED and value:
+        return value if value.get("reason") == "steered" else None
+    return None
+
+
+def _host(records: list[EventRecord], turn: str) -> str | None:
+    # The run a turn was steered into (§5.2), if any.
+    open_run: str | None = None
+    for record in records:
+        notice = _steered_notice(record)
+        if isinstance(record.event, RunStarted):
+            open_run = record.event.run_id
+        elif notice is not None and notice.get("turnId") == turn:
+            return open_run
+    return None
 
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
@@ -937,6 +991,12 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
         appended = _parsed(exchange)
         if conversation in logs:
             logs[conversation].records.extend(appended)
+        if response.error == "turn_not_sendable":
+            # §7.5 refuses a queued intent or card answer, or a text turn
+            # behind one, and writes nothing of its own.
+            turn = exchange.request.path.split("?", 1)[0].split("/")[4]
+            assert _not_sendable(before, turn), exchange.request.path
+            assert _writes_only_recovery(before, appended), exchange.request.path
         if response.error == "turn_not_cancellable":
             # Rule 12 refuses only these; rule 11 decides a cancel on the log
             # before recovery.
@@ -946,7 +1006,9 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
             continue
         turn = str(body["turnId"])
         after = before + appended
-        if "created" not in body:
+        if exchange.request.path.endswith("/send-now"):
+            _check_send_now(before, appended, turn, body["status"])
+        elif "created" not in body:
             assert body["status"] == _status(after, turn), exchange.request.path
             prior = _status(before, turn)
             if prior in _ENDED:
@@ -958,7 +1020,8 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
                 # and ahead of any recovery (rule 11), and §7.5 reads them.
                 assert not _not_cancellable(before, turn), exchange.request.path
                 assert body["status"] == "cancelled", exchange.request.path
-                own = _cancel_index(appended, turn)
+                # A steered turn's cancel ends the run it joined.
+                own = _cancel_index(appended, _host(before, turn) or turn)
                 assert own is not None, f"{exchange.request.path}: nothing written"
                 assert own <= _first_end(appended), (
                     f"{exchange.request.path}: another run ends first"
@@ -981,6 +1044,108 @@ def test_http_fixture_turn_statuses_follow_the_log(path: Path) -> None:
             assert body["status"] == _status(after, turn), exchange.request.path
 
 
+def _check_send_now(
+    before: list[EventRecord], appended: list[EventRecord], turn: str, status: Any
+) -> None:
+    # §7.5: the request is decided on the log as it stands. It records the
+    # send now of every queued user turn through this one, unless they are
+    # sent already. Then it cancels the open run and starts them together,
+    # ahead of any recovery, or writes nothing more and leaves them to a
+    # steering handler, whose append may follow in the same exchange.
+    steering = next(
+        (
+            n
+            for n, record in enumerate(appended)
+            if _steered_notice(record) is not None
+            and not any(isinstance(r.event, RunStarted) for r in appended[:n])
+        ),
+        len(appended),
+    )
+    own, handler = appended[:steering], appended[steering:]
+    assert status == _status(before + own, turn), turn
+    prior, open_run = _status(before, turn), _open_run(before)
+    if prior != "queued":
+        # A running, steered or ended turn: nothing of its own is written.
+        assert _writes_only_recovery(before, appended), turn
+        return
+    assert open_run is not None, turn
+    queue = _queue(before)
+    sent = queue[: queue.index(turn) + 1]
+    if turn in _sent(before):
+        # Sent already: nothing of its own, so a repeat never cancels a run.
+        assert _writes_only_recovery(before, own), turn
+    else:
+        assert own, turn
+        assert _sent_now_turn(own[0]) == turn, turn
+        own = own[1:]
+    assert not any(_sent_now_turn(record) is not None for record in own), turn
+    if handler:
+        # §5.2: the handler took text turns from the head of the queue, the
+        # sent ones among them, and the request wrote nothing more.
+        assert _writes_only_recovery(before, own), turn
+        notices = [_steered_notice(record) for record in handler]
+        taken = [str(notice["turnId"]) for notice in notices if notice is not None]
+        assert taken[: len(sent)] == sent, turn
+    elif _cancel_index(own, open_run) is None:
+        # Nothing was cancelled: the open run is a server run, or the turns
+        # were sent already.
+        assert _writes_only_recovery(before, own), turn
+    else:
+        assert _source(before, open_run) != "server", turn
+        assert _cancel_index(own, open_run) == _first_end(own), turn
+        started = [r.event.run_id for r in own if isinstance(r.event, RunStarted)]
+        assert started[:1] == sent[:1], turn
+        notices = [_steered_notice(record) for record in own]
+        joined = [str(notice["turnId"]) for notice in notices if notice is not None]
+        assert joined == sent[1:], turn
+
+
+def _sent_now_turn(record: EventRecord) -> str | None:
+    event = record.event
+    if isinstance(event, Custom) and event.name == TURN_SENT_NOW:
+        return str((_object(event.value) or {}).get("turnId"))
+    return None
+
+
+def _queue(records: list[EventRecord]) -> list[str]:
+    # The user turns waiting behind the open run, in the order they start
+    # (§5.1 rule 6); a send now does not change it.
+    queue: list[str] = []
+    for record in records:
+        event = record.event
+        value = _object(event.value) if isinstance(event, Custom) else None
+        turn = str((value or {}).get("turnId"))
+        if isinstance(event, Custom) and event.name == TURN_QUEUED:
+            queue.append(turn)
+        elif isinstance(event, Custom) and event.name == TURN_DEQUEUED:
+            queue.remove(turn)
+        elif isinstance(event, RunStarted) and event.run_id in queue:
+            queue.remove(event.run_id)
+    return queue
+
+
+def _sent(records: list[EventRecord]) -> list[str]:
+    # The queued turns a send now named (§7.5): every user turn from the head
+    # of the queue through the turn its notice names.
+    sent: list[str] = []
+    for n, record in enumerate(records):
+        turn = _sent_now_turn(record)
+        if turn is not None:
+            queue = _queue(records[:n])
+            sent = queue[: queue.index(turn) + 1]
+    waiting = _queue(records)
+    return [turn for turn in sent if turn in waiting]
+
+
+def _not_sendable(records: list[EventRecord], turn: str) -> bool:
+    # §7.5: a queued intent or card answer, or a text turn behind one.
+    queue = _queue(records)
+    if turn not in queue:
+        return False
+    ahead = queue[: queue.index(turn) + 1]
+    return any(_source(records, other) != "text" for other in ahead)
+
+
 # The turn route a path names, by the source its turns get (§4.1).
 _TURN_ROUTES = {"turns": "text", "intents": "intent", "answer": "card"}
 
@@ -993,17 +1158,69 @@ def _turn_route(request: Request) -> str | None:
 
 def _meaning(request: Request, route: str) -> str:
     # §7.4: the meaning fields as RFC 8785 canonical JSON, an absent args
-    # counting as {}. pageContext is not one of them.
+    # counting as {} and an absent maxSeconds as no duration at all.
+    # pageContext is not one of them.
     sent = _object(_parse(_raw(request)))
     assert sent is not None
+    fields: dict[str, Any] = {}
+    if "maxSeconds" in sent:
+        fields["maxSeconds"] = sent["maxSeconds"]
     if route == "text":
-        return _jcs(sent["text"])
+        return _jcs({**fields, "text": sent["text"]})
     if route == "intent":
-        fields = {"intent": sent["intent"]}
+        fields["intent"] = sent["intent"]
     else:
         card = request.path.split("?", 1)[0].split("/")[4]
-        fields = {"cardId": card, "action": sent["action"]}
+        fields.update(cardId=card, action=sent["action"])
     return _jcs({**fields, "args": sent.get("args", {})})
+
+
+@pytest.mark.parametrize("path", _by_name(HTTP_FILES))
+def test_http_fixture_turns_run_with_the_duration_they_get(path: Path) -> None:
+    # §2.7: a turn runs with the duration its request names, shortened by the
+    # app; with the app's duration when the request names none; otherwise
+    # with turnDefaultSeconds. Its RUN_STARTED or turn_queued carries it.
+    fixture = _load(path)
+    limits = _limits(fixture)
+    app = fixture.app.intents if fixture.app and fixture.app.intents else []
+    chosen = {intent.name: intent.max_seconds for intent in app}
+    longest = limits["turnMaxSeconds"]
+    assert all(seconds is None or seconds <= longest for seconds in chosen.values())
+    for exchange in _exchanges(fixture):
+        events = [record.event for record in _parsed(exchange)]
+        for event, after in pairwise([*events, None]):
+            if not isinstance(event, RunStarted):
+                continue
+            info = event.metadata.tack_kit
+            assert info.max_seconds <= longest, exchange.request.path
+            # §2.7: the archive run of an idle conversation, the one whose
+            # RUN_STARTED conversation_archived follows, has turnDefaultSeconds.
+            archive = isinstance(after, Custom) and after.name == CONVERSATION_ARCHIVED
+            if archive:
+                assert isinstance(info, ServerSource), exchange.request.path
+                assert info.max_seconds == limits["turnDefaultSeconds"]
+        route = _turn_route(exchange.request)
+        accepted = _object(exchange.response.body)
+        if route is None or exchange.response.status != 202 or accepted is None:
+            continue
+        sent = _object(_parse(_raw(exchange.request)))
+        assert sent is not None
+        named = sent.get("maxSeconds")
+        by_app = chosen.get(sent["intent"]) if route == "intent" else None
+        given = [seconds for seconds in (named, by_app) if seconds is not None]
+        expected = min(given) if given else limits["turnDefaultSeconds"]
+        infos: list[RunInfo] = []
+        for record in _parsed(exchange):
+            event = record.event
+            if isinstance(event, RunStarted) and event.run_id == accepted["turnId"]:
+                infos.append(event.metadata.tack_kit)
+            elif isinstance(event, Custom) and event.name == TURN_QUEUED:
+                value = TurnQueuedValue.model_validate_json(json.dumps(event.value))
+                if value.turn_id == accepted["turnId"]:
+                    infos.append(value.info)
+        assert [info.max_seconds for info in infos] == [expected], (
+            f"{exchange.request.path}: {sent}"
+        )
 
 
 def _seeded_keys(log: _Log) -> dict[str, tuple[str, str | None]]:
@@ -1013,7 +1230,7 @@ def _seeded_keys(log: _Log) -> dict[str, tuple[str, str | None]]:
     for record in log.records:
         event, info = record.event, None
         if isinstance(event, RunStarted):
-            info = event.metadata.chat_kit
+            info = event.metadata.tack_kit
         elif isinstance(event, Custom) and event.name == TURN_QUEUED:
             info = TurnQueuedValue.model_validate_json(json.dumps(event.value)).info
         if isinstance(info, TextSource | IntentSource | CardSource):
@@ -1070,7 +1287,7 @@ def _source(records: list[EventRecord], turn: str) -> str | None:
     for record in records:
         event = record.event
         if isinstance(event, RunStarted) and event.run_id == turn:
-            return event.metadata.chat_kit.source
+            return event.metadata.tack_kit.source
         value = _object(event.value) if isinstance(event, Custom) else None
         if (
             isinstance(event, Custom)
@@ -1084,8 +1301,9 @@ def _source(records: list[EventRecord], turn: str) -> str | None:
 
 def _not_cancellable(records: list[EventRecord], turn: str) -> bool:
     # §5.4 rule 12: a queued card answer, or a server-initiated turn that has
-    # not ended.
-    status, source = _status(records, turn), _source(records, turn)
+    # not ended, or a turn steered into one.
+    status = _status(records, turn)
+    source = _source(records, _host(records, turn) or turn)
     if status is None or status in _ENDED:
         return False
     return source == "server" or (source == "card" and status == "queued")
@@ -1134,16 +1352,22 @@ def _writes_only_recovery(
     # was waiting, or a held server run.
     waiting = _waiting(before)
     open_run = _open_run(before)
+    started = False
     for record in appended:
         event = record.event
+        if started and _steered_notice(record) is not None:
+            # Sent turns join the run that recovery started (§7.5).
+            continue
+        started = started or isinstance(event, RunStarted)
         if isinstance(event, Custom) and event.name in (
             TURN_QUEUED,
             TURN_DEQUEUED,
+            TURN_SENT_NOW,
             CONVERSATION_ARCHIVED,
         ):
             return False
         if isinstance(event, RunStarted) and not (
-            event.run_id in waiting or isinstance(event.metadata.chat_kit, ServerSource)
+            event.run_id in waiting or isinstance(event.metadata.tack_kit, ServerSource)
         ):
             return False
         if isinstance(event, RunFinished | RunError) and open_run is not None:
@@ -1178,6 +1402,7 @@ _LOOKED_UP = {
     "intent_unknown",
     "invalid_args",
     "turn_not_cancellable",
+    "turn_not_sendable",
     "turn_queue_full",
     "cursor_ahead",
 }
@@ -1195,6 +1420,11 @@ def _well_formed(segment: str) -> bool:
     except ValidationError:
         return False
     return True
+
+
+def _deadline(event: RunStarted) -> int:
+    # §5.3 rule 11: the RUN_STARTED timestamp plus the run's own maxSeconds.
+    return event.timestamp + event.metadata.tack_kit.max_seconds * 1000
 
 
 def _touches(exchange: Exchange) -> bool:
@@ -1254,12 +1484,8 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
     # deadline; an `idle` handler keeps its lease, a `dead` one never renews
     # the lease taken when its RUN_STARTED was written.
     fixture = _load(path)
-    turn_max_ms = _limits(fixture)["turnMaxSeconds"] * 1000
     ttl = fixture.settings.lease_ttl_ms if fixture.settings else None
     if ttl is None:
-        # A server that lowers turnMaxSeconds to 30 s or less also shortens
-        # the TTL, by an amount the fixture has to state.
-        assert turn_max_ms > DEFAULT_LEASE_TTL_MS, "leaseTtlMs is not set"
         ttl = DEFAULT_LEASE_TTL_MS
     # Per conversation, the open run's id, deadline and lease expiry; None
     # when no handler mode was set before it started.
@@ -1270,7 +1496,7 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
             last = record.event.timestamp
             if isinstance(record.event, RunStarted):
                 run = record.event.run_id
-                deadline = record.event.timestamp + turn_max_ms
+                deadline = _deadline(record.event)
             elif isinstance(record.event, RunFinished | RunError):
                 run = None
         if run is not None:
@@ -1303,7 +1529,7 @@ def test_http_fixture_recovery_names_the_first_cause(path: Path) -> None:
                     expiry = None if mode is None else math.inf
                     if mode == "dead":
                         expiry = now + ttl
-                    deadline = event.timestamp + turn_max_ms
+                    deadline = _deadline(event)
                     open_runs[conversation] = (event.run_id, deadline, expiry)
                     continue
                 if not isinstance(event, RunFinished | RunError):
@@ -1682,7 +1908,7 @@ def test_http_fixture_intent_labels_follow_the_capabilities(path: Path) -> None:
 def _run_info(event: Any, turn: str) -> Any:
     # The RunInfo a RUN_STARTED or a turn_queued gives the turn, if it names it.
     if isinstance(event, RunStarted) and event.run_id == turn:
-        return event.metadata.chat_kit
+        return event.metadata.tack_kit
     if isinstance(event, Custom) and event.name == TURN_QUEUED:
         value = TurnQueuedValue.model_validate_json(json.dumps(event.value))
         return value.info if value.turn_id == turn else None
@@ -1691,16 +1917,21 @@ def _run_info(event: Any, turn: str) -> Any:
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
 def test_http_fixture_settings_stay_within_the_contract(path: Path) -> None:
-    # §2.7: a limit may be lowered, never raised, and stays positive. §5.3
-    # rule 11: the lease TTL is always less than turnMaxSeconds.
+    # §2.7: a limit stays positive and is never raised, except the run
+    # durations: turnMaxSeconds up to 86 400 s, and the other two up to it.
     fixture = _load(path)
     settings = fixture.settings
+    limits = _limits(fixture)
+    durations = {"turnMaxSeconds", "turnDefaultSeconds", "turnRequestMaxSeconds"}
     for key, value in ((settings.limits if settings else None) or {}).items():
         assert value > 0, key
-        assert value <= DEFAULT_LIMITS.get(key, value), f"{key} is raised"
+        if key not in durations:
+            assert value <= DEFAULT_LIMITS.get(key, value), f"{key} is raised"
+    assert limits["turnMaxSeconds"] <= TURN_SECONDS_MAX
+    for key in ("turnDefaultSeconds", "turnRequestMaxSeconds"):
+        assert limits.get(key, 1) <= limits["turnMaxSeconds"], key
     if settings is not None and settings.lease_ttl_ms is not None:
-        turn_max_ms = _limits(fixture)["turnMaxSeconds"] * 1000
-        assert 0 < settings.lease_ttl_ms < turn_max_ms
+        assert settings.lease_ttl_ms > 0
 
 
 def test_stream_body_matches_without_retry_and_comments() -> None:

@@ -42,7 +42,7 @@ function randomEvent(random: () => number): Record<string, unknown> {
       type: 'RUN_STARTED',
       threadId: 'c1',
       runId: turn,
-      metadata: { 'chat-kit': info },
+      metadata: { 'tack-kit': info },
     },
     {
       type: 'RUN_FINISHED',
@@ -70,7 +70,7 @@ function randomEvent(random: () => number): Record<string, unknown> {
     },
     {
       type: 'CUSTOM',
-      name: 'chat-kit.turn_queued',
+      name: 'tack-kit.turn_queued',
       value: {
         turnId: turn,
         info: { source: 'text', clientTurnId: `k-${turn}` },
@@ -79,10 +79,10 @@ function randomEvent(random: () => number): Record<string, unknown> {
     },
     {
       type: 'CUSTOM',
-      name: 'chat-kit.turn_dequeued',
+      name: 'tack-kit.turn_dequeued',
       value: { turnId: turn, reason: 'cancelled' },
     },
-    { type: 'CUSTOM', name: 'chat-kit.conversation_archived', value: {} },
+    { type: 'CUSTOM', name: 'tack-kit.conversation_archived', value: {} },
     { type: 'CUSTOM', name: 'acme.tick', value: null },
   ]);
 }

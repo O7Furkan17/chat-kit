@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:chat-kit:contract:0.1.0",
-  "title": "ChatKitContract",
+  "$id": "urn:tack-kit:contract:0.1.0",
+  "title": "TackKitContract",
   "description": "A container for the contract's definitions; it describes no wire value itself. Validate a record or body against the definition of its type, for example #/$defs/EventRecord resolved against $id.",
   "type": "object",
   "additionalProperties": false,
@@ -25,7 +25,7 @@
         },
         "activityType": {
           "not": {
-            "pattern": "^chat-kit\\."
+            "pattern": "^tack-kit\\."
           },
           "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
           "type": "string"
@@ -61,6 +61,11 @@
             "$ref": "#/$defs/JsonValue"
           },
           "type": "object"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         },
         "pageContext": {
           "additionalProperties": {
@@ -280,19 +285,25 @@
         "action": {
           "pattern": "^[a-z][a-z0-9_-]{0,31}$",
           "type": "string"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
         "source",
         "clientTurnId",
         "cardId",
-        "action"
+        "action",
+        "maxSeconds"
       ],
       "title": "CardSource",
       "type": "object"
     },
     "ChatEvent": {
-      "description": "Every event type chat-kit emits, tagged by `type`.",
+      "description": "Every event type tack-kit emits, tagged by `type`.",
       "discriminator": {
         "propertyName": "type"
       },
@@ -393,7 +404,7 @@
     },
     "ConversationArchivedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.conversation_archived`: always an empty object.",
+      "description": "The value of `tack-kit.conversation_archived`: always an empty object.",
       "properties": {},
       "title": "ConversationArchivedValue",
       "type": "object"
@@ -443,7 +454,7 @@
     },
     "Custom": {
       "additionalProperties": false,
-      "description": "An app event, or a `chat-kit.*` library notice.",
+      "description": "An app event, or a `tack-kit.*` library notice.",
       "properties": {
         "type": {
           "const": "CUSTOM",
@@ -459,12 +470,13 @@
           "not": {
             "not": {
               "enum": [
-                "chat-kit.conversation_archived",
-                "chat-kit.turn_dequeued",
-                "chat-kit.turn_queued"
+                "tack-kit.conversation_archived",
+                "tack-kit.turn_dequeued",
+                "tack-kit.turn_queued",
+                "tack-kit.turn_sent_now"
               ]
             },
-            "pattern": "^chat-kit\\."
+            "pattern": "^tack-kit\\."
           },
           "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
           "type": "string"
@@ -662,12 +674,18 @@
           "maxLength": 80,
           "minLength": 1,
           "type": "string"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
         "source",
         "clientTurnId",
-        "intent"
+        "intent",
+        "maxSeconds"
       ],
       "title": "IntentSource",
       "type": "object"
@@ -766,7 +784,17 @@
           "type": "integer"
         },
         "turnMaxSeconds": {
-          "maximum": 9007199254740991,
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "turnDefaultSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "turnRequestMaxSeconds": {
+          "maximum": 86400,
           "minimum": 1,
           "type": "integer"
         },
@@ -785,6 +813,7 @@
         "eventsPageMax",
         "conversationsPageMax",
         "turnMaxSeconds",
+        "turnDefaultSeconds",
         "streamMaxSeconds"
       ],
       "title": "Limits",
@@ -878,7 +907,7 @@
     },
     "RunErrorInfo": {
       "additionalProperties": false,
-      "description": "The chat-kit part of a `RUN_ERROR`'s metadata.",
+      "description": "The tack-kit part of a `RUN_ERROR`'s metadata.",
       "properties": {
         "retryable": {
           "type": "boolean"
@@ -894,12 +923,12 @@
       "additionalProperties": false,
       "description": "The `metadata` of `RUN_ERROR`.",
       "properties": {
-        "chat-kit": {
+        "tack-kit": {
           "$ref": "#/$defs/RunErrorInfo"
         }
       },
       "required": [
-        "chat-kit"
+        "tack-kit"
       ],
       "title": "RunErrorMeta",
       "type": "object"
@@ -1017,14 +1046,33 @@
       "additionalProperties": false,
       "description": "The `metadata` of `RUN_STARTED`.",
       "properties": {
-        "chat-kit": {
+        "tack-kit": {
           "$ref": "#/$defs/RunInfo"
         }
       },
       "required": [
-        "chat-kit"
+        "tack-kit"
       ],
       "title": "RunStartedMeta",
+      "type": "object"
+    },
+    "SendNowResult": {
+      "additionalProperties": false,
+      "description": "Response of the send-now route (CONTRACT.md §7.5).",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TurnStatus"
+        }
+      },
+      "required": [
+        "turnId",
+        "status"
+      ],
+      "title": "SendNowResult",
       "type": "object"
     },
     "ServerInfo": {
@@ -1054,10 +1102,16 @@
         "source": {
           "const": "server",
           "type": "string"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
-        "source"
+        "source",
+        "maxSeconds"
       ],
       "title": "ServerSource",
       "type": "object"
@@ -1079,6 +1133,11 @@
             "$ref": "#/$defs/JsonValue"
           },
           "type": "object"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         },
         "pageContext": {
           "additionalProperties": {
@@ -1107,6 +1166,11 @@
           "minLength": 1,
           "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]",
           "type": "string"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         },
         "pageContext": {
           "additionalProperties": {
@@ -1220,11 +1284,17 @@
         "clientTurnId": {
           "pattern": "^[A-Za-z0-9_-]{1,100}$",
           "type": "string"
+        },
+        "maxSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
         "source",
-        "clientTurnId"
+        "clientTurnId",
+        "maxSeconds"
       ],
       "title": "TextSource",
       "type": "object"
@@ -1352,7 +1422,7 @@
     },
     "TurnDequeuedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.turn_dequeued`.",
+      "description": "The value of `tack-kit.turn_dequeued`.",
       "properties": {
         "turnId": {
           "pattern": "^[A-Za-z0-9_-]{1,128}$",
@@ -1361,8 +1431,13 @@
         "reason": {
           "enum": [
             "cancelled",
-            "archived"
+            "archived",
+            "steered"
           ],
+          "type": "string"
+        },
+        "messageId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
           "type": "string"
         }
       },
@@ -1375,7 +1450,7 @@
     },
     "TurnQueuedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.turn_queued`.",
+      "description": "The value of `tack-kit.turn_queued`.",
       "properties": {
         "turnId": {
           "pattern": "^[A-Za-z0-9_-]{1,128}$",
@@ -1396,6 +1471,21 @@
         "info"
       ],
       "title": "TurnQueuedValue",
+      "type": "object"
+    },
+    "TurnSentNowValue": {
+      "additionalProperties": false,
+      "description": "The value of `tack-kit.turn_sent_now`.",
+      "properties": {
+        "turnId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "turnId"
+      ],
+      "title": "TurnSentNowValue",
       "type": "object"
     },
     "TurnStatus": {

@@ -3,9 +3,9 @@ import {
   defaultHttpErrorRetryable,
   isCompatibleContract,
   parseContractVersion,
-} from '@chat-kit/core';
+} from '@tack-kit/core';
 
-import { ChatKitError, clientError } from './errors.js';
+import { TackKitError, clientError } from './errors.js';
 
 /** Why the client asks for a token. */
 export interface TokenRequest {
@@ -78,7 +78,7 @@ export type TransportRequest = TransportTarget & {
   readonly checkVersion?: boolean;
 };
 
-const VERSION_HEADER = 'Chat-Kit-Contract';
+const VERSION_HEADER = 'Tack-Kit-Contract';
 const DELTA_SECONDS = /^[0-9]+$/;
 const MONTHS = [
   'Jan',
@@ -187,12 +187,12 @@ export function parseRetryAfter(
 
 /**
  * Sends requests with the contract's headers, turns failures into
- * {@link ChatKitError} and watches the contract version of every response.
+ * {@link TackKitError} and watches the contract version of every response.
  */
 export class Transport {
   private readonly options: TransportOptions;
-  private readonly fatalListeners = new Set<(error: ChatKitError) => void>();
-  private fatalError: ChatKitError | undefined;
+  private readonly fatalListeners = new Set<(error: TackKitError) => void>();
+  private fatalError: TackKitError | undefined;
   private negotiatedVersion: string | undefined;
   private warned = false;
 
@@ -211,7 +211,7 @@ export class Transport {
   }
 
   /** The error that stopped this transport for good, if any. */
-  get fatal(): ChatKitError | undefined {
+  get fatal(): TackKitError | undefined {
     return this.fatalError;
   }
 
@@ -221,7 +221,7 @@ export class Transport {
    * @param listener - Receives the error that stopped the transport.
    * @returns The function that removes the listener.
    */
-  onFatal(listener: (error: ChatKitError) => void): () => void {
+  onFatal(listener: (error: TackKitError) => void): () => void {
     this.fatalListeners.add(listener);
     return () => {
       this.fatalListeners.delete(listener);
@@ -233,7 +233,7 @@ export class Transport {
    * incompatible (CONTRACT.md §1.5).
    *
    * @param version - The server's version, or null when the response has none.
-   * @throws ChatKitError `contract_mismatch` when the version is incompatible.
+   * @throws TackKitError `contract_mismatch` when the version is incompatible.
    */
   acceptVersion(version: string | null): void {
     if (version === null || parseContractVersion(version) === undefined) {
@@ -259,7 +259,7 @@ export class Transport {
    *
    * @param version - The version `/health` lists that the server answers
    *   this client in.
-   * @throws ChatKitError `contract_mismatch` when the version is incompatible.
+   * @throws TackKitError `contract_mismatch` when the version is incompatible.
    */
   negotiate(version: string): void {
     if (!isCompatibleContract(version, CONTRACT_VERSION)) {
@@ -284,7 +284,7 @@ export class Transport {
    * @param error - The reason.
    * @throws The same error, so a caller can stop in one statement.
    */
-  stop(error: ChatKitError): never {
+  stop(error: TackKitError): never {
     if (this.fatalError === undefined) {
       this.fatalError = error;
       for (const listener of [...this.fatalListeners]) listener(error);
@@ -297,7 +297,7 @@ export class Transport {
    *
    * @param request - The request.
    * @returns A response with a 2xx status.
-   * @throws ChatKitError for an error response, a network failure or a
+   * @throws TackKitError for an error response, a network failure or a
    *   contract mismatch. An aborted request rejects with the abort reason,
    *   and a body that `JSON.stringify` cannot encode with its `TypeError`,
    *   before anything is sent.
@@ -322,7 +322,7 @@ export class Transport {
    *
    * @param request - The request.
    * @returns The parsed body.
-   * @throws ChatKitError as {@link Transport.send}, and `network` when the
+   * @throws TackKitError as {@link Transport.send}, and `network` when the
    *   body is not a JSON object.
    */
   async json(request: TransportRequest): Promise<Record<string, unknown>> {
@@ -355,7 +355,7 @@ export class Transport {
     try {
       return await this.options.getToken?.({ refresh });
     } catch (error) {
-      throw new ChatKitError({
+      throw new TackKitError({
         code: 'unauthorized',
         message: 'The token provider failed.',
         status: 401,
@@ -419,7 +419,7 @@ export class Transport {
     if (this.fatalError !== undefined) throw this.fatalError;
   }
 
-  private async errorOf(response: Response): Promise<ChatKitError> {
+  private async errorOf(response: Response): Promise<TackKitError> {
     const retryAfterMs = parseRetryAfter(
       response.headers.get('Retry-After'),
       Date.now(),
@@ -438,7 +438,7 @@ export class Transport {
       // CONTRACT.md §9.4: an error without an error body is `network`, and
       // keeps its status so that a refusal is still told from an outage.
       const { status } = response;
-      return new ChatKitError({
+      return new TackKitError({
         code: 'network',
         message: `The server answered ${String(status)} without an error body.`,
         status,
@@ -446,7 +446,7 @@ export class Transport {
         ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
       });
     }
-    return new ChatKitError({
+    return new TackKitError({
       code: body.code,
       message: body.message,
       status: response.status,

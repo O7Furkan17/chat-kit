@@ -51,7 +51,7 @@ export function json(
     status,
     headers: {
       'Content-Type': 'application/json',
-      'Chat-Kit-Contract': VERSION,
+      'Tack-Kit-Contract': VERSION,
       ...headers,
     },
   });
@@ -197,7 +197,7 @@ function openStream(
       status: 200,
       headers: {
         'Content-Type': 'text/event-stream; charset=utf-8',
-        'Chat-Kit-Contract': VERSION,
+        'Tack-Kit-Contract': VERSION,
       },
     }),
   );

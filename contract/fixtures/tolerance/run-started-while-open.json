@@ -10,9 +10,10 @@
           "threadId": "c1",
           "runId": "t1",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "text",
-              "clientTurnId": "k1"
+              "clientTurnId": "k1",
+              "maxSeconds": 600
             }
           }
         }
@@ -72,7 +73,7 @@
           "threadId": "c1",
           "runId": "t2",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "intent",
               "clientTurnId": "k2",
               "intent": "summarize_page"
@@ -93,7 +94,7 @@
           "threadId": "c1",
           "runId": "t2",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "intent",
               "clientTurnId": "k2",
               "intent": "summarize_page"
