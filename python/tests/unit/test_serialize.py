@@ -1,7 +1,7 @@
 import pytest
 from pydantic import JsonValue
 
-from chat_kit.log.serialize import compact_size
+from tack_kit.log.serialize import compact_size
 
 
 @pytest.mark.parametrize(

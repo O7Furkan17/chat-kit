@@ -1,6 +1,6 @@
 // This file is generated from contract/schema/contract.schema.json by
 // scripts/generate-contract-types.js. Do not edit it by hand: change the models
-// in python/src/chat_kit/contract/ and run `pnpm contract:generate`.
+// in python/src/tack_kit/contract/ and run `pnpm contract:generate`.
 
 /**
  * The contract version these types describe. A server reports the version it
@@ -34,7 +34,7 @@ export type JsonValue =
 export type TurnStatus =
   'queued' | 'running' | 'succeeded' | 'cancelled' | 'failed';
 /**
- * Every event type chat-kit emits, tagged by `type`.
+ * Every event type tack-kit emits, tagged by `type`.
  */
 export type ChatEvent =
   | RunStarted
@@ -57,7 +57,7 @@ export type RunInfo = TextSource | IntentSource | CardSource | ServerSource;
  */
 export type MessageRole = 'user' | 'assistant';
 /**
- * The value of `chat-kit.conversation_archived`: always an empty object.
+ * The value of `tack-kit.conversation_archived`: always an empty object.
  */
 export type ConversationArchivedValue = Record<string, never>;
 /**
@@ -191,7 +191,7 @@ export interface RunStarted {
  * The `metadata` of `RUN_STARTED`.
  */
 export interface RunStartedMeta {
-  'chat-kit': RunInfo;
+  'tack-kit': RunInfo;
 }
 /**
  * A run started by text the user typed.
@@ -248,10 +248,10 @@ export interface RunError {
  * The `metadata` of `RUN_ERROR`.
  */
 export interface RunErrorMeta {
-  'chat-kit': RunErrorInfo;
+  'tack-kit': RunErrorInfo;
 }
 /**
- * The chat-kit part of a `RUN_ERROR`'s metadata.
+ * The tack-kit part of a `RUN_ERROR`'s metadata.
  */
 export interface RunErrorInfo {
   retryable: boolean;
@@ -311,7 +311,7 @@ export interface ToolCallResult {
   content: '';
 }
 /**
- * An app event, or a `chat-kit.*` library notice.
+ * An app event, or a `tack-kit.*` library notice.
  */
 export interface Custom {
   type: 'CUSTOM';
@@ -455,7 +455,7 @@ export interface TurnAccepted {
   created: boolean;
 }
 /**
- * The value of `chat-kit.turn_dequeued`.
+ * The value of `tack-kit.turn_dequeued`.
  */
 export interface TurnDequeuedValue {
   turnId: string;
@@ -463,7 +463,7 @@ export interface TurnDequeuedValue {
   messageId?: string;
 }
 /**
- * The value of `chat-kit.turn_queued`.
+ * The value of `tack-kit.turn_queued`.
  */
 export interface TurnQueuedValue {
   turnId: string;
@@ -471,7 +471,7 @@ export interface TurnQueuedValue {
   text?: string;
 }
 /**
- * The value of `chat-kit.turn_sent_now`.
+ * The value of `tack-kit.turn_sent_now`.
  */
 export interface TurnSentNowValue {
   turnId: string;

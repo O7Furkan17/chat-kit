@@ -18,7 +18,7 @@ function log(messages: number, deltas: number): unknown[] {
     type: 'RUN_STARTED',
     threadId: 'c1',
     runId: 't1',
-    metadata: { 'chat-kit': { source: 'server' } },
+    metadata: { 'tack-kit': { source: 'server' } },
   });
   for (let i = 0; i < messages; i += 1) {
     push({

@@ -1,5 +1,5 @@
 {
-  "description": "Unknown event types advance the cursor, draw nothing and reach the app; so do CUSTOM events with an unknown chat-kit name or an app name (§1.4).",
+  "description": "Unknown event types advance the cursor, draw nothing and reach the app; so do CUSTOM events with an unknown tack-kit name or an app name (§1.4).",
   "steps": [
     {
       "record": {
@@ -10,7 +10,7 @@
           "threadId": "c1",
           "runId": "t1",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "text",
               "clientTurnId": "k1",
               "maxSeconds": 600
@@ -60,7 +60,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.future",
+          "name": "tack-kit.future",
           "value": {
             "a": 1
           }

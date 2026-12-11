@@ -17,7 +17,7 @@ from test_fixtures import (
     reorder,
 )
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     TURN_QUEUED,
     TURN_SENT_NOW,
     ActivitySnapshot,
@@ -29,9 +29,9 @@ from chat_kit.contract import (
     RunStartedMeta,
     ServerSource,
 )
-from chat_kit.contract.fixtures import VALID_SUFFIX
-from chat_kit.log.guard import RULES, LogViolationError, apply, replay
-from chat_kit.log.state import (
+from tack_kit.contract.fixtures import VALID_SUFFIX
+from tack_kit.log.guard import RULES, LogViolationError, apply, replay
+from tack_kit.log.state import (
     CardRow,
     ConversationState,
     OpenRun,
@@ -204,7 +204,7 @@ def _insert(index: int, **event: Any) -> _Edit:
 
 def _info(index: int, **info: Any) -> _Edit:
     def edit(log: _Log) -> None:
-        _event(log, index)["metadata"]["chat-kit"] = info
+        _event(log, index)["metadata"]["tack-kit"] = info
 
     return edit
 
@@ -441,7 +441,7 @@ _BROKEN = {
     ),
     "the archive notice inside a message": (
         "text-turn",
-        _replace(5, type="CUSTOM", name="chat-kit.conversation_archived", value={}),
+        _replace(5, type="CUSTOM", name="tack-kit.conversation_archived", value={}),
         "inside_message",
     ),
     "an archive with a turn still waiting": (
@@ -717,7 +717,7 @@ def test_a_sent_turn_starts_as_the_text_turn_it_was_queued_as() -> None:
         thread_id="c1",
         run_id="t2",
         metadata=RunStartedMeta(
-            chat_kit=IntentSource(max_seconds=600, client_turn_id="k2", intent="go")
+            tack_kit=IntentSource(max_seconds=600, client_turn_id="k2", intent="go")
         ),
     )
 
@@ -739,7 +739,7 @@ def test_sent_turns_start_ahead_of_a_held_server_run() -> None:
             timestamp=ending[0].timestamp,
             thread_id="c1",
             run_id="s9",
-            metadata=RunStartedMeta(chat_kit=ServerSource(max_seconds=600)),
+            metadata=RunStartedMeta(tack_kit=ServerSource(max_seconds=600)),
         ),
     ]
 

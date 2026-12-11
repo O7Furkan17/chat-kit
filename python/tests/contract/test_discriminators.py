@@ -7,8 +7,8 @@ from contract_schema import CONTRACT_DIR, schema_validator
 from jsonschema.protocols import Validator
 from pydantic import BaseModel, ValidationError
 
-from chat_kit.contract import EventRecord, WireModel
-from chat_kit.contract.fixtures import VALID_SUFFIX
+from tack_kit.contract import EventRecord, WireModel
+from tack_kit.contract.fixtures import VALID_SUFFIX
 
 
 def _schema_of(model: type[WireModel]) -> Validator:

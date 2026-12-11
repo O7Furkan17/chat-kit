@@ -1,4 +1,4 @@
-from chat_kit.log.canonical import answer_meaning, intent_meaning, text_meaning
+from tack_kit.log.canonical import answer_meaning, intent_meaning, text_meaning
 
 
 def test_key_order_does_not_change_the_meaning() -> None:

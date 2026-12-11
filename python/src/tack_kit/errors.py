@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
-from chat_kit.contract import ErrorBody
+from tack_kit.contract import ErrorBody
 
 
 @dataclass(frozen=True)
@@ -70,7 +70,7 @@ RUN_ERRORS: Final[Mapping[str, str]] = MappingProxyType(
 """The library's `RUN_ERROR` codes with their messages (§9.3)."""
 
 
-class ChatKitError(Exception):
+class TackKitError(Exception):
     """An error the server answers with a §9.2 code.
 
     Attributes:
@@ -97,7 +97,7 @@ class ChatKitError(Exception):
         self.message = spec.message
 
 
-def error_body(error: ChatKitError) -> ErrorBody:
+def error_body(error: TackKitError) -> ErrorBody:
     """The body of the error response.
 
     `retryable` is left out, so the client applies the code's default from

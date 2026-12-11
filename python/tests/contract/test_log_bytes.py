@@ -13,10 +13,10 @@ import pytest
 from contract_schema import CONTRACT_DIR
 from pydantic import TypeAdapter
 
-from chat_kit.api.sse import KEEPALIVE, record_frame, retry_block
-from chat_kit.contract import ChatEvent, EventRecord, EventsPage
-from chat_kit.contract.fixtures import VALID_SUFFIX
-from chat_kit.log.serialize import event_json, events_page_json, record_json
+from tack_kit.api.sse import KEEPALIVE, record_frame, retry_block
+from tack_kit.contract import ChatEvent, EventRecord, EventsPage
+from tack_kit.contract.fixtures import VALID_SUFFIX
+from tack_kit.log.serialize import event_json, events_page_json, record_json
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 VALID_FILES = sorted((FIXTURES_DIR / "valid").glob(f"*{VALID_SUFFIX}"))

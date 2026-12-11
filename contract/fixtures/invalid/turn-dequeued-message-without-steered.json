@@ -1,12 +1,12 @@
 {
-  "description": "chat-kit.turn_dequeued names a messageId for a turn that was not steered.",
+  "description": "tack-kit.turn_dequeued names a messageId for a turn that was not steered.",
   "rejectedBySchema": false,
   "record": {
     "seq": 1,
     "event": {
       "type": "CUSTOM",
       "timestamp": 1764000000000,
-      "name": "chat-kit.turn_dequeued",
+      "name": "tack-kit.turn_dequeued",
       "value": {
         "turnId": "t2",
         "reason": "cancelled",

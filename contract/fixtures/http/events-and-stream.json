@@ -39,7 +39,7 @@
           "path": "/conversations/c2/archive",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -47,7 +47,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "id": "c2",
@@ -68,7 +68,7 @@
                 "threadId": "c2",
                 "runId": "s1",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "server",
                     "maxSeconds": 600
                   }
@@ -80,7 +80,7 @@
               "event": {
                 "type": "CUSTOM",
                 "timestamp": 1764000001000,
-                "name": "chat-kit.conversation_archived",
+                "name": "tack-kit.conversation_archived",
                 "value": {}
               }
             },
@@ -107,13 +107,13 @@
           "path": "/conversations/c1/events?after=0&limit=4",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [
@@ -125,7 +125,7 @@
                   "threadId": "c1",
                   "runId": "t1",
                   "metadata": {
-                    "chat-kit": {
+                    "tack-kit": {
                       "source": "text",
                       "clientTurnId": "k1",
                       "maxSeconds": 600
@@ -175,13 +175,13 @@
           "path": "/conversations/c1/events?after=6&limit=4",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [
@@ -239,13 +239,13 @@
           "path": "/conversations/c1/events?after=10",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [],
@@ -264,14 +264,14 @@
           "path": "/conversations/c1/events?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": "99"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [
@@ -283,7 +283,7 @@
                   "threadId": "c1",
                   "runId": "t1",
                   "metadata": {
-                    "chat-kit": {
+                    "tack-kit": {
                       "source": "text",
                       "clientTurnId": "k1",
                       "maxSeconds": 600
@@ -389,14 +389,14 @@
           "path": "/conversations/c1/events?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": "abc"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [
@@ -408,7 +408,7 @@
                   "threadId": "c1",
                   "runId": "t1",
                   "metadata": {
-                    "chat-kit": {
+                    "tack-kit": {
                       "source": "text",
                       "clientTurnId": "k1",
                       "maxSeconds": 600
@@ -514,13 +514,13 @@
           "path": "/conversations/c2/events?after=1&limit=1",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [
@@ -529,7 +529,7 @@
                 "event": {
                   "type": "CUSTOM",
                   "timestamp": 1764000001000,
-                  "name": "chat-kit.conversation_archived",
+                  "name": "tack-kit.conversation_archived",
                   "value": {}
                 }
               }
@@ -549,13 +549,13 @@
           "path": "/conversations/c2/events?after=3",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "events": [],
@@ -574,13 +574,13 @@
           "path": "/conversations/c1/events?after=99",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 409,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "cursor_ahead"
         },
@@ -594,14 +594,14 @@
           "path": "/conversations/c1/stream?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": "99"
           }
         },
         "response": {
           "status": 409,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "cursor_ahead"
         },
@@ -615,14 +615,14 @@
           "path": "/conversations/c1/stream?after=99",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": "3"
           }
         },
         "response": {
           "status": 409,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "cursor_ahead"
         },
@@ -636,7 +636,7 @@
           "path": "/conversations/c2/stream?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": [
               "1",
               "1"
@@ -646,7 +646,7 @@
         "response": {
           "status": 422,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "invalid_request"
         },
@@ -660,20 +660,20 @@
           "path": "/conversations/c2/stream?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
           "absentHeaders": [
             "Content-Encoding"
           ],
-          "bodyText": "id: 1\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"metadata\":{\"chat-kit\":{\"source\":\"server\",\"maxSeconds\":600}}}\n\nid: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+          "bodyText": "id: 1\ndata: {\"type\":\"RUN_STARTED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"metadata\":{\"tack-kit\":{\"source\":\"server\",\"maxSeconds\":600}}}\n\nid: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"tack-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
         },
         "appended": []
       }
@@ -685,20 +685,20 @@
           "path": "/conversations/c2/stream?after=1",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
           "absentHeaders": [
             "Content-Encoding"
           ],
-          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"tack-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
         },
         "appended": []
       }
@@ -710,13 +710,13 @@
           "path": "/conversations/c2/stream?after=3",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
@@ -735,14 +735,14 @@
           "path": "/conversations/c2/stream?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": "3"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
@@ -761,14 +761,14 @@
           "path": "/conversations/c2/stream?after=0",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Last-Event-ID": " 3 "
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
@@ -787,14 +787,14 @@
           "path": "/conversations/c2/stream?after=3",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Accept": "application/json"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
@@ -813,21 +813,21 @@
           "path": "/conversations/c2/stream?after=1",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Accept-Encoding": "gzip, br"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform"
           },
           "absentHeaders": [
             "Content-Encoding"
           ],
-          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"chat-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
+          "bodyText": "id: 2\ndata: {\"type\":\"CUSTOM\",\"timestamp\":1764000001000,\"name\":\"tack-kit.conversation_archived\",\"value\":{}}\n\nid: 3\ndata: {\"type\":\"RUN_FINISHED\",\"timestamp\":1764000001000,\"threadId\":\"c2\",\"runId\":\"s1\",\"outcome\":{\"type\":\"success\"}}\n\n"
         },
         "appended": []
       }

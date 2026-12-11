@@ -1,4 +1,4 @@
-"""The AG-UI events chat-kit emits, and the record that carries them."""
+"""The AG-UI events tack-kit emits, and the record that carries them."""
 
 # Subclasses narrow the base field that leads the JSON object to a literal
 # discriminator. Pyright treats model fields as mutable and so rejects the
@@ -11,10 +11,10 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, ValidationError, model_validator
 from typing_extensions import TypeAliasType
 
-from chat_kit.contract.cards import CardContent
-from chat_kit.contract.custom import LIBRARY_CUSTOM_VALUES, RESERVED_CUSTOM_PREFIX
-from chat_kit.contract.runs import RunInfo
-from chat_kit.contract.wire import (
+from tack_kit.contract.cards import CardContent
+from tack_kit.contract.custom import LIBRARY_CUSTOM_VALUES, RESERVED_CUSTOM_PREFIX
+from tack_kit.contract.runs import RunInfo
+from tack_kit.contract.wire import (
     MAX_SAFE_INTEGER,
     CardKind,
     Code,
@@ -45,16 +45,16 @@ class RunStartedMeta(WireModel):
     """The `metadata` of `RUN_STARTED`.
 
     Attributes:
-        chat_kit: What started the run, under the key `"chat-kit"`.
+        tack_kit: What started the run, under the key `"tack-kit"`.
     """
 
-    chat_kit: RunInfo = Field(
-        validation_alias="chat-kit", serialization_alias="chat-kit"
+    tack_kit: RunInfo = Field(
+        validation_alias="tack-kit", serialization_alias="tack-kit"
     )
 
 
 class RunErrorInfo(WireModel):
-    """The chat-kit part of a `RUN_ERROR`'s metadata.
+    """The tack-kit part of a `RUN_ERROR`'s metadata.
 
     Attributes:
         retryable: Whether a new turn with the same input may succeed.
@@ -67,11 +67,11 @@ class RunErrorMeta(WireModel):
     """The `metadata` of `RUN_ERROR`.
 
     Attributes:
-        chat_kit: The chat-kit error details, under the key `"chat-kit"`.
+        tack_kit: The tack-kit error details, under the key `"tack-kit"`.
     """
 
-    chat_kit: RunErrorInfo = Field(
-        validation_alias="chat-kit", serialization_alias="chat-kit"
+    tack_kit: RunErrorInfo = Field(
+        validation_alias="tack-kit", serialization_alias="tack-kit"
     )
 
 
@@ -247,16 +247,16 @@ class ActivitySnapshot(BaseEvent):
         # The schema's `not` keyword is not part of validation, so the model
         # checks the reserved prefix itself.
         if self.activity_type.startswith(RESERVED_CUSTOM_PREFIX):
-            raise ValueError("the chat-kit. card kind prefix is reserved")
+            raise ValueError("the tack-kit. card kind prefix is reserved")
         return self
 
 
 class Custom(BaseEvent):
-    """An app event, or a `chat-kit.*` library notice.
+    """An app event, or a `tack-kit.*` library notice.
 
     Attributes:
         type: Always `"CUSTOM"`.
-        name: A dotted, prefixed name. The `chat-kit.` prefix is reserved.
+        name: A dotted, prefixed name. The `tack-kit.` prefix is reserved.
         value: Any JSON value. Library notices carry their typed value.
     """
 
@@ -271,7 +271,7 @@ class Custom(BaseEvent):
             # not read these extra keywords.
             json_schema_extra={
                 "not": {
-                    "pattern": r"^chat-kit\.",
+                    "pattern": r"^tack-kit\.",
                     "not": {"enum": [*sorted(LIBRARY_CUSTOM_VALUES)]},
                 }
             },
@@ -287,7 +287,7 @@ class Custom(BaseEvent):
             return self
         value_model = LIBRARY_CUSTOM_VALUES.get(self.name)
         if value_model is None:
-            raise ValueError("unknown chat-kit CUSTOM name")
+            raise ValueError("unknown tack-kit CUSTOM name")
         try:
             # Validated as JSON so the value obeys the same rules as on the
             # wire: camelCase keys only and no null for optional fields.
@@ -313,11 +313,11 @@ ChatEvent = TypeAliasType(
         | Custom,
         Field(
             discriminator="type",
-            description="Every event type chat-kit emits, tagged by `type`.",
+            description="Every event type tack-kit emits, tagged by `type`.",
         ),
     ],
 )
-"""Every event type chat-kit emits, tagged by `type`."""
+"""Every event type tack-kit emits, tagged by `type`."""
 
 
 class EventRecord(WireModel):

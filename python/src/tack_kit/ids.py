@@ -4,7 +4,7 @@ import secrets
 import uuid
 from typing import Final
 
-from chat_kit.clock import Clock
+from tack_kit.clock import Clock
 
 _COUNTER_MAX: Final = 0xFFF
 

@@ -1,5 +1,5 @@
 /**
- * HTTP and streaming client for chat-kit servers.
+ * HTTP and streaming client for tack-kit servers.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ export {
   type ListConversationsQuery,
   createChatClient,
 } from './client.js';
-export { ChatKitError, type ChatKitErrorInit } from './errors.js';
+export { TackKitError, type TackKitErrorInit } from './errors.js';
 export {
   type AnswerCardOptions,
   type AppEvent,

@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from chat_kit.contract import EventRecord
-from chat_kit.contract.fixtures import VALID_SUFFIX
-from chat_kit.contract.reader_fixtures import TIMELINE_SUFFIX, TOLERANCE_SUFFIX
+from tack_kit.contract import EventRecord
+from tack_kit.contract.fixtures import VALID_SUFFIX
+from tack_kit.contract.reader_fixtures import TIMELINE_SUFFIX, TOLERANCE_SUFFIX
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "contract" / "fixtures"
 TOLERANCE_FILES = sorted((FIXTURES_DIR / "tolerance").glob(f"*{TOLERANCE_SUFFIX}"))

@@ -1,4 +1,4 @@
-// Generates the contract's TypeScript types for @chat-kit/core from the JSON
+// Generates the contract's TypeScript types for @tack-kit/core from the JSON
 // Schema that the Python models export.
 //
 // Usage: node scripts/generate-contract-types.js [--check]
@@ -23,12 +23,12 @@ const outputPath = fileURLToPath(
   new URL('../typescript/core/src/contract.gen.ts', import.meta.url),
 );
 
-const ROOT_NAME = 'ChatKitContract';
-const ID_PATTERN = /^urn:chat-kit:contract:(\d+\.\d+\.\d+)$/;
+const ROOT_NAME = 'TackKitContract';
+const ID_PATTERN = /^urn:tack-kit:contract:(\d+\.\d+\.\d+)$/;
 
 const HEADER = `// This file is generated from contract/schema/contract.schema.json by
 // scripts/generate-contract-types.js. Do not edit it by hand: change the models
-// in python/src/chat_kit/contract/ and run \`pnpm contract:generate\`.
+// in python/src/tack_kit/contract/ and run \`pnpm contract:generate\`.
 `;
 
 const { values: flags } = parseArgs({

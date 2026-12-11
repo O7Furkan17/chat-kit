@@ -21,7 +21,7 @@ wheels = [
 ]
 
 [[package]]
-name = "chat-kit"
+name = "tack-kit"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [

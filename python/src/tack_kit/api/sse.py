@@ -27,7 +27,7 @@ def record_frame(seq: int, event_json: bytes) -> bytes:
 
     Args:
         seq: The record's position in the log.
-        event_json: The event's stored bytes (`chat_kit.log.serialize`).
+        event_json: The event's stored bytes (`tack_kit.log.serialize`).
 
     Returns:
         The frame's bytes.

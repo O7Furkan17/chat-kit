@@ -4,7 +4,7 @@ from collections.abc import Awaitable
 
 import pytest
 
-from chat_kit.clock import ManualClock, SystemClock
+from tack_kit.clock import ManualClock, SystemClock
 
 
 async def _woken(task: Awaitable[object]) -> None:

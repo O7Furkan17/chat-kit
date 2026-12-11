@@ -26,7 +26,7 @@ from contract_schema import CONTRACT_DIR, schema_validator
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from test_fixtures import AG_UI_EVENT, CONTRACT_RECORD, check_stream
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     AnswerCard,
     CancelResult,
     CapabilityList,
@@ -46,15 +46,15 @@ from chat_kit.contract import (
     SubmitTurn,
     TurnAccepted,
 )
-from chat_kit.contract.custom import (
+from tack_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
     TURN_SENT_NOW,
     TurnQueuedValue,
 )
-from chat_kit.contract.events import Custom
-from chat_kit.contract.http_fixtures import (
+from tack_kit.contract.events import Custom
+from tack_kit.contract.http_fixtures import (
     ClockStep,
     Exchange,
     ExchangeStep,
@@ -63,14 +63,14 @@ from chat_kit.contract.http_fixtures import (
     Request,
     Response,
 )
-from chat_kit.contract.runs import (
+from tack_kit.contract.runs import (
     CardSource,
     IntentSource,
     RunInfo,
     ServerSource,
     TextSource,
 )
-from chat_kit.contract.wire import CONTRACT_VERSION, Id
+from tack_kit.contract.wire import CONTRACT_VERSION, Id
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 HTTP_FILES = sorted((FIXTURES_DIR / "http").glob("*.json"))
@@ -486,7 +486,7 @@ def _last_active_at(log: _Log) -> int:
         elif (
             isinstance(event, RunStarted)
             and event.run_id not in queued
-            and not isinstance(event.metadata.chat_kit, ServerSource)
+            and not isinstance(event.metadata.tack_kit, ServerSource)
         ):
             accepted.add(event.timestamp)
     return max(accepted)
@@ -602,8 +602,8 @@ def test_http_fixture_responses_match_the_contract(path: Path) -> None:
 
 
 def _check_response(request: Request, response: Response) -> None:
-    version = _header(response.headers, "Chat-Kit-Contract")
-    assert isinstance(version, str), "every response carries Chat-Kit-Contract (§1.5)"
+    version = _header(response.headers, "Tack-Kit-Contract")
+    assert isinstance(version, str), "every response carries Tack-Kit-Contract (§1.5)"
     assert VERSION.match(version)
     route = _match(request)
     if response.error is not None:
@@ -682,7 +682,7 @@ def _version_refused(request: Request) -> bool:
     # §1.5 point 3 and §7.0: the header is read without the spaces and tabs at
     # its ends, a header on more than one line is malformed, and a version is
     # served when it is compatible (§1.4) with the server's only version.
-    value = _header(request.headers, "Chat-Kit-Contract")
+    value = _header(request.headers, "Tack-Kit-Contract")
     if value is None:
         return False
     if not isinstance(value, str) or not VERSION.match(value.strip(" \t")):
@@ -698,13 +698,13 @@ def _version_refused(request: Request) -> bool:
 def test_http_fixture_version_header_decides_contract_unsupported(
     path: Path,
 ) -> None:
-    # §1.5: a malformed or incompatible Chat-Kit-Contract answers 400
+    # §1.5: a malformed or incompatible Tack-Kit-Contract answers 400
     # contract_unsupported at step 2, after the route check and never on
     # /health; every other request is answered in the server's version.
     fixture = _load(path)
     for exchange in _exchanges(fixture):
         request, response = exchange.request, exchange.response
-        assert _header(response.headers, "Chat-Kit-Contract") == CONTRACT_VERSION
+        assert _header(response.headers, "Tack-Kit-Contract") == CONTRACT_VERSION
         health = request.path.split("?", 1)[0] == "/health"
         if not _version_refused(request) or health:
             assert response.error != "contract_unsupported", request.path
@@ -741,7 +741,7 @@ def test_http_fixture_streams_carry_the_stream_headers(path: Path) -> None:
 
 # CONTRACT.md §7.10, copied by hand: the lists a preflight answers with.
 PREFLIGHT_METHODS = "GET, POST"
-PREFLIGHT_HEADERS = "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract"
+PREFLIGHT_HEADERS = "Authorization, Content-Type, Last-Event-ID, Tack-Kit-Contract"
 
 
 @pytest.mark.parametrize("path", _by_name(HTTP_FILES))
@@ -769,7 +769,7 @@ def test_http_fixture_preflights_follow_the_contract(path: Path) -> None:
             "Access-Control-Allow-Methods": PREFLIGHT_METHODS,
             "Access-Control-Allow-Headers": PREFLIGHT_HEADERS,
             "Vary": "Origin",
-            "Chat-Kit-Contract": CONTRACT_VERSION,
+            "Tack-Kit-Contract": CONTRACT_VERSION,
         }
         if cors.credentials:
             expected["Access-Control-Allow-Credentials"] = "true"
@@ -1191,7 +1191,7 @@ def test_http_fixture_turns_run_with_the_duration_they_get(path: Path) -> None:
         for event, after in pairwise([*events, None]):
             if not isinstance(event, RunStarted):
                 continue
-            info = event.metadata.chat_kit
+            info = event.metadata.tack_kit
             assert info.max_seconds <= longest, exchange.request.path
             # §2.7: the archive run of an idle conversation, the one whose
             # RUN_STARTED conversation_archived follows, has turnDefaultSeconds.
@@ -1213,7 +1213,7 @@ def test_http_fixture_turns_run_with_the_duration_they_get(path: Path) -> None:
         for record in _parsed(exchange):
             event = record.event
             if isinstance(event, RunStarted) and event.run_id == accepted["turnId"]:
-                infos.append(event.metadata.chat_kit)
+                infos.append(event.metadata.tack_kit)
             elif isinstance(event, Custom) and event.name == TURN_QUEUED:
                 value = TurnQueuedValue.model_validate_json(json.dumps(event.value))
                 if value.turn_id == accepted["turnId"]:
@@ -1230,7 +1230,7 @@ def _seeded_keys(log: _Log) -> dict[str, tuple[str, str | None]]:
     for record in log.records:
         event, info = record.event, None
         if isinstance(event, RunStarted):
-            info = event.metadata.chat_kit
+            info = event.metadata.tack_kit
         elif isinstance(event, Custom) and event.name == TURN_QUEUED:
             info = TurnQueuedValue.model_validate_json(json.dumps(event.value)).info
         if isinstance(info, TextSource | IntentSource | CardSource):
@@ -1287,7 +1287,7 @@ def _source(records: list[EventRecord], turn: str) -> str | None:
     for record in records:
         event = record.event
         if isinstance(event, RunStarted) and event.run_id == turn:
-            return event.metadata.chat_kit.source
+            return event.metadata.tack_kit.source
         value = _object(event.value) if isinstance(event, Custom) else None
         if (
             isinstance(event, Custom)
@@ -1367,7 +1367,7 @@ def _writes_only_recovery(
         ):
             return False
         if isinstance(event, RunStarted) and not (
-            event.run_id in waiting or isinstance(event.metadata.chat_kit, ServerSource)
+            event.run_id in waiting or isinstance(event.metadata.tack_kit, ServerSource)
         ):
             return False
         if isinstance(event, RunFinished | RunError) and open_run is not None:
@@ -1424,7 +1424,7 @@ def _well_formed(segment: str) -> bool:
 
 def _deadline(event: RunStarted) -> int:
     # §5.3 rule 11: the RUN_STARTED timestamp plus the run's own maxSeconds.
-    return event.timestamp + event.metadata.chat_kit.max_seconds * 1000
+    return event.timestamp + event.metadata.tack_kit.max_seconds * 1000
 
 
 def _touches(exchange: Exchange) -> bool:
@@ -1908,7 +1908,7 @@ def test_http_fixture_intent_labels_follow_the_capabilities(path: Path) -> None:
 def _run_info(event: Any, turn: str) -> Any:
     # The RunInfo a RUN_STARTED or a turn_queued gives the turn, if it names it.
     if isinstance(event, RunStarted) and event.run_id == turn:
-        return event.metadata.chat_kit
+        return event.metadata.tack_kit
     if isinstance(event, Custom) and event.name == TURN_QUEUED:
         value = TurnQueuedValue.model_validate_json(json.dumps(event.value))
         return value.info if value.turn_id == turn else None

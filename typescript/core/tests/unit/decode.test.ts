@@ -14,7 +14,7 @@ describe('decodeRecord', () => {
         threadId: 'c1',
         runId: 't1',
         metadata: {
-          'chat-kit': { source: 'text', clientTurnId: 'k1', extra: 1 },
+          'tack-kit': { source: 'text', clientTurnId: 'k1', extra: 1 },
           acme: { trace: 'abc' },
         },
       },
@@ -24,7 +24,7 @@ describe('decodeRecord', () => {
       kind: 'event',
       event: {
         metadata: {
-          'chat-kit': { source: 'text', clientTurnId: 'k1' },
+          'tack-kit': { source: 'text', clientTurnId: 'k1' },
           acme: { trace: 'abc' },
         },
       },
@@ -32,7 +32,7 @@ describe('decodeRecord', () => {
     expect(decoded).not.toHaveProperty([
       'event',
       'metadata',
-      'chat-kit',
+      'tack-kit',
       'extra',
     ]);
   });
@@ -49,7 +49,7 @@ describe('decodeRecord', () => {
           timestamp: TIME,
           threadId: 'c1',
           runId: 't1',
-          metadata: { 'chat-kit': { ...info, maxSeconds } },
+          metadata: { 'tack-kit': { ...info, maxSeconds } },
         },
       });
     const sources = [
@@ -64,7 +64,7 @@ describe('decodeRecord', () => {
     for (const info of sources) {
       expect(started(7200, info), JSON.stringify(info)).toMatchObject({
         kind: 'event',
-        event: { metadata: { 'chat-kit': { maxSeconds: 7200 } } },
+        event: { metadata: { 'tack-kit': { maxSeconds: 7200 } } },
       });
     }
     for (const broken of ['600', 1.5, null]) {
@@ -73,7 +73,7 @@ describe('decodeRecord', () => {
       expect(decoded).not.toHaveProperty([
         'event',
         'metadata',
-        'chat-kit',
+        'tack-kit',
         'maxSeconds',
       ]);
     }
@@ -87,13 +87,13 @@ describe('decodeRecord', () => {
         timestamp: TIME,
         threadId: 'c1',
         runId: 't1',
-        metadata: { 'chat-kit': { source: 'scheduled', clientTurnId: 'k1' } },
+        metadata: { 'tack-kit': { source: 'scheduled', clientTurnId: 'k1' } },
       },
     });
 
     expect(decoded).toMatchObject({
       event: {
-        metadata: { 'chat-kit': { source: 'server', clientTurnId: 'k1' } },
+        metadata: { 'tack-kit': { source: 'server', clientTurnId: 'k1' } },
       },
     });
   });
@@ -106,7 +106,7 @@ describe('decodeRecord', () => {
         timestamp: TIME,
         code: 'turn_failed',
         message: 'Failed.',
-        metadata: { 'chat-kit': 'yes', acme: 1 },
+        metadata: { 'tack-kit': 'yes', acme: 1 },
       },
     });
 
@@ -131,7 +131,7 @@ describe('turn_dequeued', () => {
       event: {
         type: 'CUSTOM',
         timestamp: TIME,
-        name: 'chat-kit.turn_dequeued',
+        name: 'tack-kit.turn_dequeued',
         value,
       },
     });
@@ -193,7 +193,7 @@ describe('turn_sent_now', () => {
       event: {
         type: 'CUSTOM',
         timestamp: TIME,
-        name: 'chat-kit.turn_sent_now',
+        name: 'tack-kit.turn_sent_now',
         value,
       },
     });
@@ -201,7 +201,7 @@ describe('turn_sent_now', () => {
   it('reads the turn it names', () => {
     expect(sentNow({ turnId: 't3' })).toMatchObject({
       kind: 'event',
-      notice: { name: 'chat-kit.turn_sent_now', value: { turnId: 't3' } },
+      notice: { name: 'tack-kit.turn_sent_now', value: { turnId: 't3' } },
     });
   });
 

@@ -1,4 +1,4 @@
-{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"tack-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
 {"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
 {"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Delete my old meeting note."}}
 {"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
@@ -7,7 +7,7 @@
 {"seq":7,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000400,"messageId":"a1"}}
 {"seq":8,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000500,"messageId":"card1","activityType":"confirm_delete","content":{"state":"open","actions":[{"id":"keep","label":"Keep it","role":"dismiss"},{"id":"delete","label":"Delete note","role":"danger"}],"data":{"note":"Meeting notes, 3 March"}}}}
 {"seq":9,"event":{"type":"RUN_FINISHED","timestamp":1764000000600,"threadId":"c1","runId":"t1","outcome":{"type":"success"}}}
-{"seq":10,"event":{"type":"RUN_STARTED","timestamp":1764000000700,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"card","clientTurnId":"k2","cardId":"card1","action":"delete","maxSeconds":600}}}}
+{"seq":10,"event":{"type":"RUN_STARTED","timestamp":1764000000700,"threadId":"c1","runId":"t2","metadata":{"tack-kit":{"source":"card","clientTurnId":"k2","cardId":"card1","action":"delete","maxSeconds":600}}}}
 {"seq":11,"event":{"type":"ACTIVITY_SNAPSHOT","timestamp":1764000000700,"messageId":"card1","activityType":"confirm_delete","content":{"state":"answered","actions":[{"id":"keep","label":"Keep it","role":"dismiss"},{"id":"delete","label":"Delete note","role":"danger"}],"data":{"note":"Meeting notes, 3 March"},"action":"delete"}}}
 {"seq":12,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"a2","role":"assistant"}}
 {"seq":13,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000900,"messageId":"a2","delta":"The note is deleted."}}

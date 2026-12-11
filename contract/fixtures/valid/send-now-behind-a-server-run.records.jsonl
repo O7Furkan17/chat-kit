@@ -1,16 +1,16 @@
-{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"s1","metadata":{"chat-kit":{"source":"server","maxSeconds":600}}}}
-{"seq":2,"event":{"type":"CUSTOM","timestamp":1764000000200,"name":"chat-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2","maxSeconds":600},"text":"Which invoices changed?"}}}
-{"seq":3,"event":{"type":"CUSTOM","timestamp":1764000000300,"name":"chat-kit.turn_queued","value":{"turnId":"t3","info":{"source":"text","clientTurnId":"k3","maxSeconds":600},"text":"When?"}}}
-{"seq":4,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"chat-kit.turn_queued","value":{"turnId":"t4","info":{"source":"text","clientTurnId":"k4","maxSeconds":600},"text":"And why?"}}}
-{"seq":5,"event":{"type":"CUSTOM","timestamp":1764000000500,"name":"chat-kit.turn_sent_now","value":{"turnId":"t4"}}}
-{"seq":6,"event":{"type":"CUSTOM","timestamp":1764000000600,"name":"chat-kit.turn_dequeued","value":{"turnId":"t3","reason":"cancelled"}}}
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"s1","metadata":{"tack-kit":{"source":"server","maxSeconds":600}}}}
+{"seq":2,"event":{"type":"CUSTOM","timestamp":1764000000200,"name":"tack-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2","maxSeconds":600},"text":"Which invoices changed?"}}}
+{"seq":3,"event":{"type":"CUSTOM","timestamp":1764000000300,"name":"tack-kit.turn_queued","value":{"turnId":"t3","info":{"source":"text","clientTurnId":"k3","maxSeconds":600},"text":"When?"}}}
+{"seq":4,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"tack-kit.turn_queued","value":{"turnId":"t4","info":{"source":"text","clientTurnId":"k4","maxSeconds":600},"text":"And why?"}}}
+{"seq":5,"event":{"type":"CUSTOM","timestamp":1764000000500,"name":"tack-kit.turn_sent_now","value":{"turnId":"t4"}}}
+{"seq":6,"event":{"type":"CUSTOM","timestamp":1764000000600,"name":"tack-kit.turn_dequeued","value":{"turnId":"t3","reason":"cancelled"}}}
 {"seq":7,"event":{"type":"CUSTOM","timestamp":1764000000700,"name":"acme.invoices_synced","value":{"count":12}}}
 {"seq":8,"event":{"type":"RUN_FINISHED","timestamp":1764000000800,"threadId":"c1","runId":"s1","outcome":{"type":"success"}}}
-{"seq":9,"event":{"type":"RUN_STARTED","timestamp":1764000000800,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"text","clientTurnId":"k2","maxSeconds":600}}}}
+{"seq":9,"event":{"type":"RUN_STARTED","timestamp":1764000000800,"threadId":"c1","runId":"t2","metadata":{"tack-kit":{"source":"text","clientTurnId":"k2","maxSeconds":600}}}}
 {"seq":10,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"u2","role":"user"}}
 {"seq":11,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000800,"messageId":"u2","delta":"Which invoices changed?"}}
 {"seq":12,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"u2"}}
-{"seq":13,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"chat-kit.turn_dequeued","value":{"turnId":"t4","reason":"steered","messageId":"u4"}}}
+{"seq":13,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"tack-kit.turn_dequeued","value":{"turnId":"t4","reason":"steered","messageId":"u4"}}}
 {"seq":14,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"u4","role":"user"}}
 {"seq":15,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000800,"messageId":"u4","delta":"And why?"}}
 {"seq":16,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"u4"}}

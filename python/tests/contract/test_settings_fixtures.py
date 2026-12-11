@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from contract_schema import CONTRACT_DIR
 
-from chat_kit.contract import Limits
-from chat_kit.settings import Cors, Settings
+from tack_kit.contract import Limits
+from tack_kit.settings import Cors, Settings
 
 HTTP_FILES = sorted((CONTRACT_DIR / "fixtures/http").glob("*.json"))
 

@@ -5,7 +5,7 @@ import re
 import pytest
 from contract_schema import CONTRACT_DIR
 
-from chat_kit.errors import ERRORS, RUN_ERRORS, ChatKitError, error_body
+from tack_kit.errors import ERRORS, RUN_ERRORS, TackKitError, error_body
 
 
 def _contract_table() -> dict[str, int]:
@@ -24,7 +24,7 @@ def test_the_table_has_every_contract_code_with_its_status() -> None:
 
 @pytest.mark.parametrize("code", sorted(ERRORS))
 def test_an_error_body_carries_the_code_and_a_fixed_message(code: str) -> None:
-    error = ChatKitError(code)
+    error = TackKitError(code)
     body = error_body(error)
 
     assert (error.code, error.status) == (code, ERRORS[code].status)
@@ -35,12 +35,12 @@ def test_an_error_body_carries_the_code_and_a_fixed_message(code: str) -> None:
 
 
 def test_an_internal_error_says_only_what_the_contract_says() -> None:
-    assert error_body(ChatKitError("internal")).message == "Something went wrong."
+    assert error_body(TackKitError("internal")).message == "Something went wrong."
 
 
 def test_an_unknown_code_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="unknown"):
-        ChatKitError("no_such_code")
+        TackKitError("no_such_code")
 
 
 def test_the_run_errors_are_the_librarys_codes() -> None:

@@ -1,5 +1,5 @@
 {
-  "description": "A card kind uses the reserved chat-kit. prefix.",
+  "description": "A card kind uses the reserved tack-kit. prefix.",
   "rejectedBySchema": true,
   "record": {
     "seq": 1,
@@ -7,7 +7,7 @@
       "type": "ACTIVITY_SNAPSHOT",
       "timestamp": 1764000000000,
       "messageId": "card1",
-      "activityType": "chat-kit.confirm",
+      "activityType": "tack-kit.confirm",
       "content": {
         "state": "open",
         "actions": [

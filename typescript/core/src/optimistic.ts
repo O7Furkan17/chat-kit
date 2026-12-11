@@ -20,7 +20,7 @@ export interface OptimisticItem extends OptimisticTurn {
 /**
  * Appends the turns the log does not show yet after the timeline's rows. A
  * turn disappears from the result as soon as a `RUN_STARTED` or
- * `chat-kit.turn_queued` with its `clientTurnId` is applied, so the real item
+ * `tack-kit.turn_queued` with its `clientTurnId` is applied, so the real item
  * replaces it even when the stream is faster than the `POST` response.
  *
  * The caller keeps `turns`. When the `POST` fails, it removes the turn. When

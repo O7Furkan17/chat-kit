@@ -4,7 +4,7 @@ import pytest
 from contract_schema import schema_validator
 from pydantic import ValidationError
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     Conversation,
     CreateConversation,
     EventRecord,

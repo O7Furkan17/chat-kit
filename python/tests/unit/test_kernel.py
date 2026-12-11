@@ -6,16 +6,17 @@ from typing import Any, Literal
 import pytest
 from pydantic import ValidationError
 
-from chat_kit.contract import (
+from kernel_harness import CALLER, EPOCH, Conversation
+from tack_kit.contract import (
     CardAction,
     CardSource,
     IntentSource,
     TextSource,
     TurnStatus,
 )
-from chat_kit.contract.wire import MAX_SAFE_INTEGER
-from chat_kit.log.guard import LogViolationError
-from chat_kit.log.kernel import (
+from tack_kit.contract.wire import MAX_SAFE_INTEGER
+from tack_kit.log.guard import LogViolationError
+from tack_kit.log.kernel import (
     Accept,
     Accepted,
     AppError,
@@ -48,10 +49,9 @@ from chat_kit.log.kernel import (
     ToolStart,
     WithdrawServerRun,
 )
-from chat_kit.log.serialize import record_json
-from chat_kit.log.state import OpenRun, QueueEntry, Source
-from chat_kit.settings import Settings
-from kernel_harness import CALLER, EPOCH, Conversation
+from tack_kit.log.serialize import record_json
+from tack_kit.log.state import OpenRun, QueueEntry, Source
+from tack_kit.settings import Settings
 
 _TTL = 30_000
 # The duration the helpers give a turn: the default `turn_default_seconds`.
@@ -139,7 +139,7 @@ def test_a_turn_waits_behind_the_open_run() -> None:
     assert (plan.dispatch, plan.stop) == (None, None)
     assert plan.state.queue == (QueueEntry("i3", "text"),)
     assert plan.last_active_at == EPOCH + 200
-    assert _wrote(conversation, plan) == ["CUSTOM chat-kit.turn_queued"]
+    assert _wrote(conversation, plan) == ["CUSTOM tack-kit.turn_queued"]
     # An acceptance does not renew the open run's lease.
     assert plan.state.run == OpenRun(
         "i1", "text", EPOCH + 100, EPOCH + 100 + _RUN_MS, EPOCH + 100 + _TTL
@@ -311,7 +311,7 @@ def test_recovery_makes_room_before_the_new_turn_is_counted() -> None:
         "TEXT_MESSAGE_START",
         "TEXT_MESSAGE_CONTENT",
         "TEXT_MESSAGE_END",
-        "CUSTOM chat-kit.turn_queued",
+        "CUSTOM tack-kit.turn_queued",
     ]
     assert (plan.dispatch, plan.stop) == ("i3", "i1")
     assert plan.state.run == OpenRun(
@@ -483,7 +483,7 @@ def test_a_lease_has_expired_at_its_expiry() -> None:
     assert _wrote(conversation, lost) == ["RUN_ERROR turn_lost"]
     assert (lost.stop, lost.dispatch, lost.state.run) == ("i1", None, None)
     assert conversation.turns["i1"].status == "failed"
-    assert _payload(lost, 0)["metadata"] == {"chat-kit": {"retryable": True}}
+    assert _payload(lost, 0)["metadata"] == {"tack-kit": {"retryable": True}}
 
 
 def test_a_deadline_has_passed_only_after_it() -> None:
@@ -550,7 +550,7 @@ def test_a_queued_turn_runs_with_the_duration_it_was_accepted_with() -> None:
 
     plan = conversation.do(Finish("i1"))
 
-    assert _payload(plan, 1)["metadata"]["chat-kit"]["maxSeconds"] == 60
+    assert _payload(plan, 1)["metadata"]["tack-kit"]["maxSeconds"] == 60
     assert plan.state.run is not None
     assert plan.state.run.deadline_ms == conversation.now + 60_000
 
@@ -566,7 +566,7 @@ def test_a_queued_run_keeps_its_duration_when_a_restart_lowers_the_longest() -> 
     for turn in ("i1", "i3"):
         plan = conversation.do(Finish(turn))
 
-        info = _payload(plan, 1)["metadata"]["chat-kit"]
+        info = _payload(plan, 1)["metadata"]["tack-kit"]
         assert info["maxSeconds"] == 600, info
         assert plan.state.run is not None
         assert plan.state.run.deadline_ms == conversation.now + 600_000
@@ -721,7 +721,7 @@ def test_a_waiting_intent_is_dequeued() -> None:
     plan = conversation.do(Cancel("i3"))
 
     assert plan.result == Cancelled("cancelled")
-    assert _wrote(conversation, plan) == ["CUSTOM chat-kit.turn_dequeued"]
+    assert _wrote(conversation, plan) == ["CUSTOM tack-kit.turn_dequeued"]
     assert _payload(plan, 0)["value"] == {"turnId": "i3", "reason": "cancelled"}
     assert (plan.state.queue, plan.stop, plan.dispatch) == ((), None, None)
     assert conversation.turns["i3"].status == "cancelled"
@@ -796,8 +796,8 @@ def test_an_archive_ends_a_run_that_recovery_would_have_ended() -> None:
 
     assert plan.result == Done()
     assert _wrote(conversation, plan) == [
-        "CUSTOM chat-kit.turn_dequeued",
-        "CUSTOM chat-kit.conversation_archived",
+        "CUSTOM tack-kit.turn_dequeued",
+        "CUSTOM tack-kit.conversation_archived",
         "RUN_FINISHED cancelled i1",
     ]
     assert (plan.stop, plan.dispatch) == ("i1", None)
@@ -817,7 +817,7 @@ def test_an_archive_of_an_idle_conversation_has_no_handler() -> None:
 
     assert _wrote(conversation, plan) == [
         "RUN_STARTED i1",
-        "CUSTOM chat-kit.conversation_archived",
+        "CUSTOM tack-kit.conversation_archived",
         "RUN_FINISHED success i1",
     ]
     assert (plan.dispatch, plan.stop, plan.last_active_at) == (None, None, None)
@@ -841,7 +841,7 @@ def test_an_idle_archive_run_has_the_default_duration(
 
     plan = conversation.do(Archive())
 
-    assert _payload(plan, 0)["metadata"]["chat-kit"] == {
+    assert _payload(plan, 0)["metadata"]["tack-kit"] == {
         "source": "server",
         "maxSeconds": seconds,
     }
@@ -893,8 +893,8 @@ def test_a_server_run_has_the_duration_the_app_names_or_the_default(
     conversation.do(StartServerRun("digest"))
     default = conversation.do(Finish("i1"))
 
-    assert _payload(named, 0)["metadata"]["chat-kit"]["maxSeconds"] == seconds - 1
-    assert _payload(default, 1)["metadata"]["chat-kit"]["maxSeconds"] == seconds
+    assert _payload(named, 0)["metadata"]["tack-kit"]["maxSeconds"] == seconds - 1
+    assert _payload(default, 1)["metadata"]["tack-kit"]["maxSeconds"] == seconds
 
 
 def test_a_request_with_the_key_of_a_held_server_run_joins_it() -> None:
@@ -912,7 +912,7 @@ def test_a_request_with_the_key_of_a_held_server_run_joins_it() -> None:
     assert (merged.append, merged.last_active_at) == ((), None)
     assert merged.state.queue == (QueueEntry("i3", "server"), QueueEntry("i4", "text"))
     started = conversation.do(Finish("i1"))
-    assert _payload(started, 1)["metadata"]["chat-kit"]["maxSeconds"] == 900
+    assert _payload(started, 1)["metadata"]["tack-kit"]["maxSeconds"] == 900
     assert conversation.turns["i3"].args == {"n": 2}
 
 
@@ -923,7 +923,7 @@ def test_a_merge_without_arguments_or_duration_takes_none_and_the_default() -> N
 
     started = conversation.do(Finish("i1"))
 
-    assert _payload(started, 1)["metadata"]["chat-kit"]["maxSeconds"] == 600
+    assert _payload(started, 1)["metadata"]["tack-kit"]["maxSeconds"] == 600
     assert conversation.turns["i3"].args is None
 
 
@@ -1187,7 +1187,7 @@ def test_a_crashed_handler_ends_its_turn_as_failed() -> None:
 
     assert _wrote(conversation, plan) == ["TEXT_MESSAGE_END", "RUN_ERROR turn_failed"]
     assert _payload(plan, 1)["message"] == "Something went wrong. Please try again."
-    assert _payload(plan, 1)["metadata"] == {"chat-kit": {"retryable": True}}
+    assert _payload(plan, 1)["metadata"] == {"tack-kit": {"retryable": True}}
     assert (plan.result, plan.stop) == (Done(), None)
     assert conversation.turns["i1"].status == "failed"
 
@@ -1195,8 +1195,8 @@ def test_a_crashed_handler_ends_its_turn_as_failed() -> None:
 @pytest.mark.parametrize(
     ("retryable", "metadata"),
     [
-        (False, {"chat-kit": {"retryable": False}}),
-        (True, {"chat-kit": {"retryable": True}}),
+        (False, {"tack-kit": {"retryable": False}}),
+        (True, {"tack-kit": {"retryable": True}}),
         (None, None),
     ],
 )
@@ -1234,7 +1234,7 @@ def test_an_app_error_the_contract_refuses_is_written_as_turn_failed(
 
     assert _wrote(conversation, plan) == ["RUN_ERROR turn_failed"]
     assert _payload(plan, 0)["message"] == "Something went wrong. Please try again."
-    assert _payload(plan, 0)["metadata"] == {"chat-kit": {"retryable": True}}
+    assert _payload(plan, 0)["metadata"] == {"tack-kit": {"retryable": True}}
 
 
 # Handler output ---------------------------------------------------------------
@@ -1303,7 +1303,7 @@ def test_a_second_card_of_a_kind_in_one_emit_expires_the_first() -> None:
         (
             (
                 AppEvent(
-                    "chat-kit.turn_dequeued", {"turnId": "i1", "reason": "cancelled"}
+                    "tack-kit.turn_dequeued", {"turnId": "i1", "reason": "cancelled"}
                 ),
             ),
             "reserved_name",
@@ -1338,7 +1338,7 @@ def test_a_value_the_wire_models_refuse_is_not_written() -> None:
     conversation = _running()
 
     with pytest.raises(ValidationError):
-        conversation.do(Emit("i1", (CardOpen("chat-kit.confirm", _ACTIONS, {}),)))
+        conversation.do(Emit("i1", (CardOpen("tack-kit.confirm", _ACTIONS, {}),)))
     with pytest.raises(ValidationError):
         conversation.do(Emit("i1", (ToolStart("x" * 121),)))
     not_json: Any = object()
@@ -1475,7 +1475,7 @@ def test_a_handler_takes_the_queued_text_turns_at_the_head() -> None:
         )
     )
     message = ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END"]
-    notice = "CUSTOM chat-kit.turn_dequeued"
+    notice = "CUSTOM tack-kit.turn_dequeued"
     assert conversation.events(plan) == [notice, *message, notice, *message]
     assert _payload(plan, 0)["value"] == {
         "turnId": "i3",
@@ -1605,9 +1605,9 @@ def test_a_turn_steered_into_a_server_run_cannot_be_cancelled() -> None:
     assert conversation.turns["i2"].status == "running"
 
 
-_SENT_NOW = "CUSTOM chat-kit.turn_sent_now"
+_SENT_NOW = "CUSTOM tack-kit.turn_sent_now"
 _USER_TEXT = ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END"]
-_JOIN = ["CUSTOM chat-kit.turn_dequeued", *_USER_TEXT]
+_JOIN = ["CUSTOM tack-kit.turn_dequeued", *_USER_TEXT]
 
 
 def _sent(*turns: tuple[str, Source]) -> tuple[QueueEntry, ...]:

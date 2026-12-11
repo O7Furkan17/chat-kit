@@ -58,7 +58,7 @@
             "threadId": "c2",
             "runId": "t0",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "text",
                 "clientTurnId": "k0",
                 "maxSeconds": 600
@@ -150,7 +150,7 @@
             "threadId": "c3",
             "runId": "t1",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "text",
                 "clientTurnId": "k1",
                 "maxSeconds": 600
@@ -204,7 +204,7 @@
             "threadId": "c3",
             "runId": "s1",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "server",
                 "maxSeconds": 600
               }
@@ -216,7 +216,7 @@
           "event": {
             "type": "CUSTOM",
             "timestamp": 1764000000300,
-            "name": "chat-kit.conversation_archived",
+            "name": "tack-kit.conversation_archived",
             "value": {}
           }
         },
@@ -250,7 +250,7 @@
             "threadId": "c4",
             "runId": "t1",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "text",
                 "clientTurnId": "k1",
                 "maxSeconds": 600
@@ -304,7 +304,7 @@
             "threadId": "c4",
             "runId": "s1",
             "metadata": {
-              "chat-kit": {
+              "tack-kit": {
                 "source": "server",
                 "maxSeconds": 600
               }
@@ -325,7 +325,7 @@
           "path": "/conversations/c1/turns/t4/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -333,7 +333,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t4",
@@ -350,7 +350,7 @@
           "path": "/conversations/c3/turns/s1/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -358,7 +358,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "s1",
@@ -375,7 +375,7 @@
           "path": "/conversations/c4/turns/s1/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -383,7 +383,7 @@
         "response": {
           "status": 409,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "turn_not_cancellable"
         },
@@ -397,7 +397,7 @@
                 "code": "turn_lost",
                 "message": "The reply stopped unexpectedly. Please try again.",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "retryable": true
                   }
                 }
@@ -414,7 +414,7 @@
           "path": "/conversations/c2/turns",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -425,7 +425,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -443,7 +443,7 @@
                 "threadId": "c2",
                 "runId": "t1",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "text",
                     "clientTurnId": "k1",
                     "maxSeconds": 600
@@ -488,7 +488,7 @@
           "path": "/conversations/c2/turns",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -499,7 +499,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t2",
@@ -514,7 +514,7 @@
               "event": {
                 "type": "CUSTOM",
                 "timestamp": 1764000060000,
-                "name": "chat-kit.turn_queued",
+                "name": "tack-kit.turn_queued",
                 "value": {
                   "turnId": "t2",
                   "info": {
@@ -537,7 +537,7 @@
           "path": "/conversations/c2/cards/card1/answer",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -548,7 +548,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t3",
@@ -563,7 +563,7 @@
               "event": {
                 "type": "CUSTOM",
                 "timestamp": 1764000060000,
-                "name": "chat-kit.turn_queued",
+                "name": "tack-kit.turn_queued",
                 "value": {
                   "turnId": "t3",
                   "info": {
@@ -619,7 +619,7 @@
           "path": "/conversations/c2/turns/t2/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -627,7 +627,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t2",
@@ -641,7 +641,7 @@
               "event": {
                 "type": "CUSTOM",
                 "timestamp": 1764000060100,
-                "name": "chat-kit.turn_dequeued",
+                "name": "tack-kit.turn_dequeued",
                 "value": {
                   "turnId": "t2",
                   "reason": "cancelled"
@@ -659,7 +659,7 @@
           "path": "/conversations/c2/turns/t3/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -667,7 +667,7 @@
         "response": {
           "status": 409,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "turn_not_cancellable"
         },
@@ -684,7 +684,7 @@
           "path": "/conversations/c2/turns/t1/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -692,7 +692,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -721,7 +721,7 @@
                 "threadId": "c2",
                 "runId": "t3",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "card",
                     "clientTurnId": "k3",
                     "cardId": "card1",
@@ -742,7 +742,7 @@
           "path": "/conversations/c2/turns/t1/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -750,7 +750,7 @@
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -767,7 +767,7 @@
           "path": "/conversations/c2/turns/t99/cancel",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {}
@@ -775,7 +775,7 @@
         "response": {
           "status": 404,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "error": "turn_not_found"
         },

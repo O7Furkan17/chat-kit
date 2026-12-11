@@ -4,7 +4,7 @@ from importlib.util import resolve_name
 from pathlib import Path
 
 PYTHON_DIR = Path(__file__).resolve().parents[2]
-PACKAGE_DIR = PYTHON_DIR / "src" / "chat_kit"
+PACKAGE_DIR = PYTHON_DIR / "src" / "tack_kit"
 
 
 def _excluded() -> set[Path]:

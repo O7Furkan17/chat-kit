@@ -4,9 +4,10 @@ from typing import Any
 import pytest
 from test_fixtures import FIXTURES_DIR
 
-from chat_kit.contract import CardAction, CardSource, IntentSource, TextSource
-from chat_kit.contract.fixtures import VALID_SUFFIX
-from chat_kit.log.kernel import (
+from kernel_harness import CALLER, Conversation
+from tack_kit.contract import CardAction, CardSource, IntentSource, TextSource
+from tack_kit.contract.fixtures import VALID_SUFFIX
+from tack_kit.log.kernel import (
     Accept,
     AppEvent,
     Archive,
@@ -27,8 +28,7 @@ from chat_kit.log.kernel import (
     ToolEnd,
     ToolStart,
 )
-from chat_kit.settings import Settings
-from kernel_harness import CALLER, Conversation
+from tack_kit.settings import Settings
 
 # Each scenario is the commands a server receives, written by hand from the
 # scenario's description, and the ids it mints in the order it mints them. A

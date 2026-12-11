@@ -4,8 +4,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from chat_kit.contract.wire import MAX_SAFE_INTEGER
-from chat_kit.settings import Cors, Settings
+from tack_kit.contract.wire import MAX_SAFE_INTEGER
+from tack_kit.settings import Cors, Settings
 
 # CONTRACT.md §2.7, copied by hand: every limit that has a default.
 DEFAULTS = {

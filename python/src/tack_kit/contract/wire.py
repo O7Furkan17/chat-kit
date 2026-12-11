@@ -85,10 +85,10 @@ CardKind = Annotated[
     str,
     Field(
         pattern=_NAME_PATTERN,
-        json_schema_extra={"not": {"pattern": r"^chat-kit\."}},
+        json_schema_extra={"not": {"pattern": r"^tack-kit\."}},
     ),
 ]
-"""An app-defined card kind. The `chat-kit.` prefix is reserved.
+"""An app-defined card kind. The `tack-kit.` prefix is reserved.
 
 Validation does not read the schema's extra keywords, so a model that uses this
 type also rejects the reserved prefix in a validator.

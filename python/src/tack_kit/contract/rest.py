@@ -5,8 +5,8 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 from typing_extensions import TypeAliasType
 
-from chat_kit.contract.events import EventRecord
-from chat_kit.contract.wire import (
+from tack_kit.contract.events import EventRecord
+from tack_kit.contract.wire import (
     MAX_SAFE_INTEGER,
     ActionId,
     ClientTurnId,

@@ -31,13 +31,13 @@
           "method": "GET",
           "path": "/health",
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           }
         },
         "response": {
           "status": 200,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "status": "ok",
@@ -69,7 +69,7 @@
           "path": "/conversations/c1/turns",
           "headers": {
             "Authorization": "Bearer tok-alice",
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Content-Type": "application/json"
           },
           "body": {
@@ -80,7 +80,7 @@
         "response": {
           "status": 202,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0"
+            "Tack-Kit-Contract": "0.1.0"
           },
           "body": {
             "turnId": "t1",
@@ -98,7 +98,7 @@
                 "threadId": "c1",
                 "runId": "t1",
                 "metadata": {
-                  "chat-kit": {
+                  "tack-kit": {
                     "source": "text",
                     "clientTurnId": "k1",
                     "maxSeconds": 300

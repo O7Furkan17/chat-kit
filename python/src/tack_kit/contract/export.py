@@ -1,6 +1,6 @@
 """Generate `contract/schema/contract.schema.json` from the wire models.
 
-Run `python -m chat_kit.contract.export` to write the schema, or add `--check`
+Run `python -m tack_kit.contract.export` to write the schema, or add `--check`
 to fail when the committed file is out of date.
 """
 
@@ -15,7 +15,7 @@ from pydantic import TypeAdapter
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
 from pydantic_core import core_schema
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     CONTRACT_VERSION,
     ActivitySnapshot,
     AnswerCard,
@@ -69,7 +69,7 @@ from chat_kit.contract import (
     TurnSentNowValue,
     TurnStatus,
 )
-from chat_kit.contract.wire import MAX_SAFE_INTEGER
+from tack_kit.contract.wire import MAX_SAFE_INTEGER
 
 # Listed explicitly, not discovered, so a type that nothing references (a
 # request body, a CUSTOM value) still gets its own definition and TS name.
@@ -317,8 +317,8 @@ def build_schema() -> dict[str, Any]:
         raise RuntimeError(f"definitions differ between modes: {split}")
     return {
         "$schema": ContractJsonSchema.schema_dialect,
-        "$id": f"urn:chat-kit:contract:{CONTRACT_VERSION}",
-        "title": "ChatKitContract",
+        "$id": f"urn:tack-kit:contract:{CONTRACT_VERSION}",
+        "title": "TackKitContract",
         "description": (
             "A container for the contract's definitions; it describes no wire "
             "value itself. Validate a record or body against the definition of "
@@ -351,8 +351,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         or missing file.
     """
     parser = argparse.ArgumentParser(
-        prog="python -m chat_kit.contract.export",
-        description="Generate the chat-kit contract JSON Schema.",
+        prog="python -m tack_kit.contract.export",
+        description="Generate the tack-kit contract JSON Schema.",
     )
     parser.add_argument(
         "--output",
@@ -375,7 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             current = None
         if current != rendered:
             print(
-                f"{output} is out of date; run python -m chat_kit.contract.export",
+                f"{output} is out of date; run python -m tack_kit.contract.export",
                 file=sys.stderr,
             )
             return 1

@@ -2,13 +2,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { Conversation, Timeline } from '@chat-kit/core';
+import type { Conversation, Timeline } from '@tack-kit/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type AppEvent,
   type ChatClient,
-  ChatKitError,
+  TackKitError,
   type ConversationSession,
   type SessionOptions,
   createChatClient,
@@ -89,7 +89,7 @@ const accepted = (turnId: string, created = true): Response =>
   json(created ? 202 : 200, { turnId, status: 'running', created });
 
 let server: FakeServer;
-let errors: ChatKitError[];
+let errors: TackKitError[];
 let events: AppEvent[];
 let client: ChatClient;
 
@@ -323,7 +323,7 @@ describe('reconnecting', () => {
     await settle();
 
     expect(session.getState().connection).toBe('connecting');
-    expect(session.getState().error).toBeInstanceOf(ChatKitError);
+    expect(session.getState().error).toBeInstanceOf(TackKitError);
     await advance(1000);
     server.take('GET', `${STREAM}?after=0`).stream();
     await settle();
@@ -478,7 +478,7 @@ describe('records for the app', () => {
           timestamp: 1,
           threadId: 'c1',
           runId: 't1',
-          metadata: { 'chat-kit': { source: 'server' } },
+          metadata: { 'tack-kit': { source: 'server' } },
         },
       },
       custom(2, 'acme.a'),
@@ -615,7 +615,7 @@ describe('an incompatible contract version', () => {
         400,
         { code: 'contract_unsupported', message: 'No.' },
         {
-          'Chat-Kit-Contract': '0.2.0',
+          'Tack-Kit-Contract': '0.2.0',
         },
       ),
     );
@@ -1087,7 +1087,7 @@ describe('retrying a failed turn', () => {
         threadId: 'c1',
         runId: 't1',
         metadata: {
-          'chat-kit': {
+          'tack-kit': {
             source: 'intent',
             clientTurnId: 'new1',
             intent: 'summarize_page',
@@ -1533,7 +1533,7 @@ describe('a session closed while requests are in flight', () => {
     const call = server.take('GET', '/conversations/c2');
 
     call.respond(
-      json(200, conversation({ id: 'c2' }), { 'Chat-Kit-Contract': '0.2.0' }),
+      json(200, conversation({ id: 'c2' }), { 'Tack-Kit-Contract': '0.2.0' }),
     );
     session.close();
 
@@ -1556,7 +1556,7 @@ describe('a session closed while requests are in flight', () => {
     server.take('POST', TURNS).respond(failure(422, 'invalid_request'));
 
     expect(await sent).toMatchObject({ code: 'invalid_request' });
-    expect(await sent).toBeInstanceOf(ChatKitError);
+    expect(await sent).toBeInstanceOf(TackKitError);
     expect(session.getState()).toBe(before);
     await advance(60_000);
     expect(server.pending).toStrictEqual([]);
@@ -1665,7 +1665,7 @@ describe('a loop that was stopped', () => {
     server
       .take('GET', '/conversations/c2')
       .respond(
-        json(200, conversation({ id: 'c2' }), { 'Chat-Kit-Contract': '0.2.0' }),
+        json(200, conversation({ id: 'c2' }), { 'Tack-Kit-Contract': '0.2.0' }),
       );
     await read;
     await settle();
@@ -1903,7 +1903,7 @@ describe('after close', () => {
 
     expect(server.pending).toStrictEqual([]);
     expect(await sent).toBeInstanceOf(Error);
-    expect(await sent).not.toBeInstanceOf(ChatKitError);
+    expect(await sent).not.toBeInstanceOf(TackKitError);
     expect(session.getState()).toBe(closed);
   });
 
@@ -1918,7 +1918,7 @@ describe('after close', () => {
     call.respond(failure(409, 'idempotency_conflict'));
 
     expect(await sent).toMatchObject({ code: 'idempotency_conflict' });
-    expect(await sent).toBeInstanceOf(ChatKitError);
+    expect(await sent).toBeInstanceOf(TackKitError);
     expect(errors).toStrictEqual([]);
     expect(session.getState()).toBe(closed);
   });

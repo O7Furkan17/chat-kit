@@ -1,6 +1,6 @@
 """Record the golden fixtures in `contract/fixtures/` from the wire models.
 
-Run `python -m chat_kit.contract.fixtures` to write them, or add `--check` to
+Run `python -m tack_kit.contract.fixtures` to write them, or add `--check` to
 fail when a committed fixture differs from what the models produce.
 
 Valid fixtures are whole conversation logs built from model instances, so they
@@ -18,14 +18,14 @@ from typing import Any, Final, Literal
 
 from pydantic import JsonValue
 
-from chat_kit.contract.cards import (
+from tack_kit.contract.cards import (
     AnsweredCard,
     CardAction,
     CardContent,
     ExpiredCard,
     OpenCard,
 )
-from chat_kit.contract.custom import (
+from tack_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
@@ -35,7 +35,7 @@ from chat_kit.contract.custom import (
     TurnQueuedValue,
     TurnSentNowValue,
 )
-from chat_kit.contract.events import (
+from tack_kit.contract.events import (
     ActivitySnapshot,
     ChatEvent,
     Custom,
@@ -54,13 +54,13 @@ from chat_kit.contract.events import (
     ToolCallResult,
     ToolCallStart,
 )
-from chat_kit.contract.http_fixtures import (
+from tack_kit.contract.http_fixtures import (
     HTTP,
     HTTP_SUFFIX,
     describe_http,
     render_http,
 )
-from chat_kit.contract.reader_fixtures import (
+from tack_kit.contract.reader_fixtures import (
     TIMELINE_SUFFIX,
     TIMELINES,
     TOLERANCE,
@@ -69,15 +69,15 @@ from chat_kit.contract.reader_fixtures import (
     render_timeline,
     render_tolerance,
 )
-from chat_kit.contract.runs import (
+from tack_kit.contract.runs import (
     CardSource,
     IntentSource,
     RunInfo,
     ServerSource,
     TextSource,
 )
-from chat_kit.contract.stream_fixtures import STREAM_SUFFIX, STREAMS, render_stream
-from chat_kit.contract.wire import TURN_TEXT_MAX_CHARS
+from tack_kit.contract.stream_fixtures import STREAM_SUFFIX, STREAMS, render_stream
+from tack_kit.contract.wire import TURN_TEXT_MAX_CHARS
 
 DEFAULT_DIR: Final = Path(__file__).resolve().parents[4] / "contract" / "fixtures"
 """Where the fixtures live in a repository checkout."""
@@ -130,7 +130,7 @@ def _run_started(turn_id: str, info: RunInfo) -> RunStarted:
         timestamp=_UNSTAMPED,
         thread_id=_CONVERSATION,
         run_id=turn_id,
-        metadata=RunStartedMeta(chat_kit=info),
+        metadata=RunStartedMeta(tack_kit=info),
     )
 
 
@@ -150,7 +150,7 @@ def _run_error(code: str, message: str) -> RunError:
         timestamp=_UNSTAMPED,
         code=code,
         message=message,
-        metadata=RunErrorMeta(chat_kit=RunErrorInfo(retryable=True)),
+        metadata=RunErrorMeta(tack_kit=RunErrorInfo(retryable=True)),
     )
 
 
@@ -1213,7 +1213,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-queued-text-without-text-source",
-    "chat-kit.turn_queued carries text for a turn whose source is not text.",
+    "tack-kit.turn_queued carries text for a turn whose source is not text.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1224,7 +1224,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-queued-text-missing",
-    "chat-kit.turn_queued leaves out the text of a typed turn.",
+    "tack-kit.turn_queued leaves out the text of a typed turn.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1239,7 +1239,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-queued-text-whitespace",
-    "chat-kit.turn_queued carries typed text that is only whitespace.",
+    "tack-kit.turn_queued carries typed text that is only whitespace.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1254,7 +1254,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-queued-text-too-long",
-    "chat-kit.turn_queued carries typed text longer than a turn allows.",
+    "tack-kit.turn_queued carries typed text longer than a turn allows.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1269,7 +1269,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-queued-server-source",
-    "chat-kit.turn_queued announces a server-initiated turn.",
+    "tack-kit.turn_queued announces a server-initiated turn.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1280,7 +1280,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-dequeued-steered-without-message",
-    "chat-kit.turn_dequeued with reason steered leaves out the messageId of the "
+    "tack-kit.turn_dequeued with reason steered leaves out the messageId of the "
     "user message.",
     rejected_by_schema=False,
 )
@@ -1292,7 +1292,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-dequeued-message-without-steered",
-    "chat-kit.turn_dequeued names a messageId for a turn that was not steered.",
+    "tack-kit.turn_dequeued names a messageId for a turn that was not steered.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1303,7 +1303,7 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "turn-sent-now-without-turn",
-    "chat-kit.turn_sent_now leaves out the turnId of the last turn sent now.",
+    "tack-kit.turn_sent_now leaves out the turnId of the last turn sent now.",
     rejected_by_schema=False,
 )
 def _() -> dict[str, Any]:
@@ -1327,14 +1327,14 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "snake-case-metadata-key",
-    "RUN_STARTED metadata uses the Python field name chat_kit instead of the "
-    "wire key chat-kit.",
+    "RUN_STARTED metadata uses the Python field name tack_kit instead of the "
+    "wire key tack-kit.",
     rejected_by_schema=True,
 )
 def _() -> dict[str, Any]:
     record = _record(_run_started("t1", ServerSource(max_seconds=_RUN_SECONDS)))
     metadata = record["event"]["metadata"]
-    metadata["chat_kit"] = metadata.pop("chat-kit")
+    metadata["tack_kit"] = metadata.pop("tack-kit")
     return record
 
 
@@ -1380,24 +1380,24 @@ def _() -> dict[str, Any]:
 
 @_invalid(
     "reserved-card-kind",
-    "A card kind uses the reserved chat-kit. prefix.",
+    "A card kind uses the reserved tack-kit. prefix.",
     rejected_by_schema=True,
 )
 def _() -> dict[str, Any]:
     record = _open_card_record()
-    record["event"]["activityType"] = "chat-kit.confirm"
+    record["event"]["activityType"] = "tack-kit.confirm"
     return record
 
 
 @_invalid(
     "unknown-library-custom",
-    "A CUSTOM name uses the reserved chat-kit. prefix but is not one this "
+    "A CUSTOM name uses the reserved tack-kit. prefix but is not one this "
     "version defines.",
     rejected_by_schema=True,
 )
 def _() -> dict[str, Any]:
     record = _record(_archived())
-    record["event"]["name"] = "chat-kit.conversation_restored"
+    record["event"]["name"] = "tack-kit.conversation_restored"
     return record
 
 
@@ -1450,8 +1450,8 @@ def _render_readme() -> str:
     lines = [
         "# Golden fixtures",
         "",
-        "Generated by `python -m chat_kit.contract.fixtures` from the models in",
-        "`python/src/chat_kit/contract/`. Do not edit these files by hand: change",
+        "Generated by `python -m tack_kit.contract.fixtures` from the models in",
+        "`python/src/tack_kit/contract/`. Do not edit these files by hand: change",
         "the recorder and run `pnpm contract:generate`. The rules they pin down are",
         "in [CONTRACT.md](../CONTRACT.md).",
         "",
@@ -1623,8 +1623,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         missing or extra fixture.
     """
     parser = argparse.ArgumentParser(
-        prog="python -m chat_kit.contract.fixtures",
-        description="Record the chat-kit contract's golden fixtures.",
+        prog="python -m tack_kit.contract.fixtures",
+        description="Record the tack-kit contract's golden fixtures.",
     )
     parser.add_argument(
         "--output",
@@ -1651,7 +1651,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path in [*stale, *extra]:
             print(
                 f"{directory / path} is out of date; "
-                "run python -m chat_kit.contract.fixtures",
+                "run python -m tack_kit.contract.fixtures",
                 file=sys.stderr,
             )
         return 1 if stale or extra else 0

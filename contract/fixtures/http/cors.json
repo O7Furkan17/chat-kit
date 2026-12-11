@@ -34,16 +34,16 @@
           "headers": {
             "Origin": "https://app.example",
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "authorization, content-type, chat-kit-contract"
+            "Access-Control-Request-Headers": "authorization, content-type, tack-kit-contract"
           }
         },
         "response": {
           "status": 204,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Access-Control-Allow-Origin": "https://app.example",
             "Access-Control-Allow-Methods": "GET, POST",
-            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Tack-Kit-Contract",
             "Access-Control-Allow-Credentials": "true",
             "Vary": "Origin"
           }
@@ -64,10 +64,10 @@
         "response": {
           "status": 204,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Access-Control-Allow-Origin": "https://app.example",
             "Access-Control-Allow-Methods": "GET, POST",
-            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Last-Event-ID, Tack-Kit-Contract",
             "Access-Control-Allow-Credentials": "true",
             "Vary": "Origin"
           }
@@ -88,7 +88,7 @@
         "response": {
           "status": 405,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Allow": "GET"
           },
           "absentHeaders": [
@@ -112,7 +112,7 @@
         "response": {
           "status": 405,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Allow": "POST"
           },
           "absentHeaders": [
@@ -135,7 +135,7 @@
         "response": {
           "status": 405,
           "headers": {
-            "Chat-Kit-Contract": "0.1.0",
+            "Tack-Kit-Contract": "0.1.0",
             "Allow": "POST"
           },
           "absentHeaders": [

@@ -3,12 +3,12 @@
 from collections.abc import Iterable
 from dataclasses import replace
 
-from chat_kit.contract import EventRecord
-from chat_kit.log.guard import replay
-from chat_kit.log.kernel import Accept, Command, Plan, StoredRecord, View, step
-from chat_kit.log.serialize import record_json
-from chat_kit.log.state import CardRow, ConversationState, TurnRow
-from chat_kit.settings import Settings
+from tack_kit.contract import EventRecord
+from tack_kit.log.guard import replay
+from tack_kit.log.kernel import Accept, Command, Plan, StoredRecord, View, step
+from tack_kit.log.serialize import record_json
+from tack_kit.log.state import CardRow, ConversationState, TurnRow
+from tack_kit.settings import Settings
 
 EPOCH = 1_764_000_000_000
 """The clock reading every conversation here is created at."""

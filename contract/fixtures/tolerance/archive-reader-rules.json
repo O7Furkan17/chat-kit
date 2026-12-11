@@ -10,7 +10,7 @@
           "threadId": "c1",
           "runId": "t1",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "text",
               "clientTurnId": "k1",
               "maxSeconds": 600
@@ -56,7 +56,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.conversation_archived",
+          "name": "tack-kit.conversation_archived",
           "value": {}
         }
       },
@@ -70,7 +70,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.conversation_archived",
+          "name": "tack-kit.conversation_archived",
           "value": {}
         }
       },
@@ -117,7 +117,7 @@
           "threadId": "c1",
           "runId": "t9",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "server"
             }
           }
@@ -133,7 +133,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.conversation_archived",
+          "name": "tack-kit.conversation_archived",
           "value": {}
         }
       },

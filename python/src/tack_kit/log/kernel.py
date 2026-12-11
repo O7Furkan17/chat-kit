@@ -12,7 +12,7 @@ from typing import Final, Literal
 
 from pydantic import JsonValue, ValidationError
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
@@ -48,13 +48,13 @@ from chat_kit.contract import (
     TurnSentNowValue,
     TurnStatus,
 )
-from chat_kit.contract.wire import MAX_SAFE_INTEGER, JsonObject, WireModel
-from chat_kit.errors import RUN_ERRORS
-from chat_kit.log import guard
-from chat_kit.log.guard import LogViolationError
-from chat_kit.log.serialize import compact_size, event_json, record_json
-from chat_kit.log.state import CardRow, ConversationState, QueueEntry, TurnRow
-from chat_kit.settings import Settings
+from tack_kit.contract.wire import MAX_SAFE_INTEGER, JsonObject, WireModel
+from tack_kit.errors import RUN_ERRORS
+from tack_kit.log import guard
+from tack_kit.log.guard import LogViolationError
+from tack_kit.log.serialize import compact_size, event_json, record_json
+from tack_kit.log.state import CardRow, ConversationState, QueueEntry, TurnRow
+from tack_kit.settings import Settings
 
 MAX_RECORD_BYTES: Final = 65_536
 """The most bytes one serialized record may take (§2.7)."""
@@ -665,7 +665,7 @@ class _Step:
             timestamp=self._ts,
             code=code,
             message=RUN_ERRORS[code],
-            metadata=RunErrorMeta(chat_kit=RunErrorInfo(retryable=True)),
+            metadata=RunErrorMeta(tack_kit=RunErrorInfo(retryable=True)),
         )
 
     def _run_started(self, row: TurnRow) -> RunStarted:
@@ -673,7 +673,7 @@ class _Step:
             timestamp=self._ts,
             thread_id=self._view.conversation_id,
             run_id=row.turn_id,
-            metadata=RunStartedMeta(chat_kit=row.info),
+            metadata=RunStartedMeta(tack_kit=row.info),
         )
 
     def _begin(self, row: TurnRow) -> list[ChatEvent]:
@@ -1003,7 +1003,7 @@ class _Step:
             meta = (
                 None
                 if error.retryable is None
-                else RunErrorMeta(chat_kit=RunErrorInfo(retryable=error.retryable))
+                else RunErrorMeta(tack_kit=RunErrorInfo(retryable=error.retryable))
             )
             try:
                 failure = RunError(

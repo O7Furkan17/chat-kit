@@ -1,4 +1,4 @@
-"""Library notices: the `chat-kit.*` CUSTOM names and their typed values."""
+"""Library notices: the `tack-kit.*` CUSTOM names and their typed values."""
 
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -6,27 +6,27 @@ from typing import Final, Literal, Self
 
 from pydantic import model_validator
 
-from chat_kit.contract.runs import RunInfo
-from chat_kit.contract.wire import Id, Opt, TurnText, WireModel
+from tack_kit.contract.runs import RunInfo
+from tack_kit.contract.wire import Id, Opt, TurnText, WireModel
 
-RESERVED_CUSTOM_PREFIX: Final = "chat-kit."
+RESERVED_CUSTOM_PREFIX: Final = "tack-kit."
 """The CUSTOM name and card kind prefix reserved for this contract."""
 
-TURN_QUEUED: Final = "chat-kit.turn_queued"
+TURN_QUEUED: Final = "tack-kit.turn_queued"
 """A user turn was accepted while another run was open."""
 
-TURN_DEQUEUED: Final = "chat-kit.turn_dequeued"
+TURN_DEQUEUED: Final = "tack-kit.turn_dequeued"
 """A queued turn was removed before it started."""
 
-TURN_SENT_NOW: Final = "chat-kit.turn_sent_now"
+TURN_SENT_NOW: Final = "tack-kit.turn_sent_now"
 """A send now named the queued text turns that go out now, together."""
 
-CONVERSATION_ARCHIVED: Final = "chat-kit.conversation_archived"
+CONVERSATION_ARCHIVED: Final = "tack-kit.conversation_archived"
 """The conversation was archived; only its run's terminal event follows."""
 
 
 class TurnQueuedValue(WireModel):
-    """The value of `chat-kit.turn_queued`.
+    """The value of `tack-kit.turn_queued`.
 
     Attributes:
         turn_id: The queued turn.
@@ -53,7 +53,7 @@ class TurnQueuedValue(WireModel):
 
 
 class TurnDequeuedValue(WireModel):
-    """The value of `chat-kit.turn_dequeued`.
+    """The value of `tack-kit.turn_dequeued`.
 
     Attributes:
         turn_id: The removed turn. It never gets a `RUN_STARTED`.
@@ -77,7 +77,7 @@ class TurnDequeuedValue(WireModel):
 
 
 class TurnSentNowValue(WireModel):
-    """The value of `chat-kit.turn_sent_now`.
+    """The value of `tack-kit.turn_sent_now`.
 
     Attributes:
         turn_id: The last of the queued turns sent now: it and every queued
@@ -88,7 +88,7 @@ class TurnSentNowValue(WireModel):
 
 
 class ConversationArchivedValue(WireModel):
-    """The value of `chat-kit.conversation_archived`: always an empty object."""
+    """The value of `tack-kit.conversation_archived`: always an empty object."""
 
 
 LIBRARY_CUSTOM_VALUES: Final[Mapping[str, type[WireModel]]] = MappingProxyType(
@@ -99,4 +99,4 @@ LIBRARY_CUSTOM_VALUES: Final[Mapping[str, type[WireModel]]] = MappingProxyType(
         CONVERSATION_ARCHIVED: ConversationArchivedValue,
     }
 )
-"""Every `chat-kit.*` CUSTOM name this contract version defines, with its value."""
+"""Every `tack-kit.*` CUSTOM name this contract version defines, with its value."""

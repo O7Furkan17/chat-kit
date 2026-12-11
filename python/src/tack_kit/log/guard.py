@@ -14,7 +14,7 @@ from typing import Final, Literal
 
 from pydantic_core import to_json
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     CONVERSATION_ARCHIVED,
     RESERVED_CUSTOM_PREFIX,
     TURN_DEQUEUED,
@@ -41,7 +41,7 @@ from chat_kit.contract import (
     TurnQueuedValue,
     TurnSentNowValue,
 )
-from chat_kit.log.state import CardRow, ConversationState, OpenRun, QueueEntry
+from tack_kit.log.state import CardRow, ConversationState, OpenRun, QueueEntry
 
 RULES: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -93,7 +93,7 @@ RULES: Final[Mapping[str, str]] = MappingProxyType(
         "acceptance (§5.2)",
         "inside_message": "an app event, or an open or expired card snapshot, is "
         "never written inside a text message (rule 22)",
-        "reserved_name": "an app CUSTOM name never starts with chat-kit. (rule 23)",
+        "reserved_name": "an app CUSTOM name never starts with tack-kit. (rule 23)",
         "archive_dequeue_order": "an archive dequeues the waiting turns oldest "
         "first (rule 13)",
         "archive_form": "an archive is one append: dequeues, closing records, "
@@ -109,7 +109,7 @@ RULES: Final[Mapping[str, str]] = MappingProxyType(
 """Every rule a refused append names, with the sentence it stands for.
 
 The size rules are checked where a record is serialized
-(`chat_kit.log.kernel`), not here.
+(`tack_kit.log.kernel`), not here.
 """
 
 _LIBRARY_ERRORS: Final = frozenset({"turn_failed", "turn_lost", "turn_timeout"})
@@ -264,7 +264,7 @@ class _Append:
         self._owed = ("answered_card", answers)
 
     def _run_started(self, event: RunStarted) -> None:
-        info = event.metadata.chat_kit
+        info = event.metadata.tack_kit
         if self._run is not None:
             raise LogViolationError("run_open")
         sent = [entry for entry in self._queue if entry.sent]
@@ -311,7 +311,7 @@ class _Append:
         if (
             isinstance(event, RunError)
             and event.code in _LIBRARY_ERRORS
-            and not (event.metadata and event.metadata.chat_kit.retryable)
+            and not (event.metadata and event.metadata.tack_kit.retryable)
         ):
             raise LogViolationError("retryable")
         if (
@@ -517,7 +517,7 @@ def apply(
             card's first, by id.
         events: The events of the append, in order, stamped alike.
         writer: Who the events come from. An app's handler may not write a
-            `chat-kit.` notice.
+            `tack-kit.` notice.
         rebuilt: Whether the state was rebuilt from the log and so cannot
             list the server runs that wait. A rebuilt state accepts a server
             run that starts ahead of a waiting turn; a state the server kept

@@ -7,10 +7,10 @@ body:
     attributes:
       label: Package
       options:
-        - '@chat-kit/core'
-        - '@chat-kit/client'
-        - '@chat-kit/react'
-        - chat-kit (Python)
+        - '@tack-kit/core'
+        - '@tack-kit/client'
+        - '@tack-kit/react'
+        - tack-kit (Python)
     validations:
       required: true
   - type: input

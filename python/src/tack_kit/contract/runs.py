@@ -1,11 +1,11 @@
-"""What started a run: the chat-kit metadata on `RUN_STARTED`."""
+"""What started a run: the tack-kit metadata on `RUN_STARTED`."""
 
 from typing import Annotated, Literal
 
 from pydantic import Field
 from typing_extensions import TypeAliasType
 
-from chat_kit.contract.wire import (
+from tack_kit.contract.wire import (
     ActionId,
     ClientTurnId,
     Id,

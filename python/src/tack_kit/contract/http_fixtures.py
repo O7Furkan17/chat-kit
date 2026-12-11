@@ -17,13 +17,13 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from pydantic.alias_generators import to_camel
 
-from chat_kit.contract.cards import (
+from tack_kit.contract.cards import (
     AnsweredCard,
     CardAction,
     CardContent,
     OpenCard,
 )
-from chat_kit.contract.custom import (
+from tack_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
@@ -33,7 +33,7 @@ from chat_kit.contract.custom import (
     TurnQueuedValue,
     TurnSentNowValue,
 )
-from chat_kit.contract.events import (
+from tack_kit.contract.events import (
     ActivitySnapshot,
     ChatEvent,
     Custom,
@@ -49,15 +49,15 @@ from chat_kit.contract.events import (
     TextMessageEnd,
     TextMessageStart,
 )
-from chat_kit.contract.rest import Capability
-from chat_kit.contract.runs import (
+from tack_kit.contract.rest import Capability
+from tack_kit.contract.runs import (
     CardSource,
     IntentSource,
     RunInfo,
     ServerSource,
     TextSource,
 )
-from chat_kit.contract.wire import CONTRACT_VERSION, TurnSeconds
+from tack_kit.contract.wire import CONTRACT_VERSION, TurnSeconds
 
 HTTP_SUFFIX: Final = ".json"
 """The file suffix of an HTTP fixture."""
@@ -396,7 +396,7 @@ _SAVE_KIND: Final[dict[str, Json]] = {
 
 def _started(conv: str, turn: str, info: RunInfo) -> RunStarted:
     return RunStarted(
-        timestamp=0, thread_id=conv, run_id=turn, metadata=RunStartedMeta(chat_kit=info)
+        timestamp=0, thread_id=conv, run_id=turn, metadata=RunStartedMeta(tack_kit=info)
     )
 
 
@@ -413,7 +413,7 @@ def _error(code: str, message: str) -> RunError:
         timestamp=0,
         code=code,
         message=message,
-        metadata=RunErrorMeta(chat_kit=RunErrorInfo(retryable=True)),
+        metadata=RunErrorMeta(tack_kit=RunErrorInfo(retryable=True)),
     )
 
 
@@ -574,7 +574,7 @@ def _headers(
     if token is not None:
         headers["Authorization"] = f"Bearer {token}"
     if contract is not None:
-        headers["Chat-Kit-Contract"] = contract
+        headers["Tack-Kit-Contract"] = contract
     headers.update(extra or {})
     return headers
 
@@ -638,7 +638,7 @@ def _ok(
 ) -> dict[str, Json]:
     response: dict[str, Json] = {
         "status": status,
-        "headers": {"Chat-Kit-Contract": _V, **(headers or {})},
+        "headers": {"Tack-Kit-Contract": _V, **(headers or {})},
     }
     if absent is not None:
         response["absentHeaders"] = absent
@@ -808,7 +808,7 @@ def _http(
 def _(logs: ValidLog) -> dict[str, Json]:
     f = _Builder(
         logs,
-        "GET /health ignores the request's Chat-Kit-Contract header, however it is "
+        "GET /health ignores the request's Tack-Kit-Contract header, however it is "
         "sent, names the default version in its own, and takes no query "
         "parameters.",
         ["§1.5 point 3", "§7.0 header reading", "§7.8"],
@@ -819,7 +819,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
                 "/health",
                 token=None,
                 contract=None,
-                headers={"Chat-Kit-Contract": value},
+                headers={"Tack-Kit-Contract": value},
             ),
             _ok(200, _health()),
         )
@@ -844,7 +844,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
 def _(logs: ValidLog) -> dict[str, Json]:
     f = _Builder(
         logs,
-        "A malformed, incompatible or repeated Chat-Kit-Contract header answers "
+        "A malformed, incompatible or repeated Tack-Kit-Contract header answers "
         "400 contract_unsupported naming the server's default version; a "
         "compatible one, one with spaces around it or none is answered in the "
         "version the server serves, named in the response header. A request "
@@ -853,11 +853,11 @@ def _(logs: ValidLog) -> dict[str, Json]:
     )
     for value in ("0.1", "0.2.0", [_V, _V], "0.1.0, 0.1.0"):
         f.exchange(
-            _get("/conversations", headers={"Chat-Kit-Contract": value}),
+            _get("/conversations", headers={"Tack-Kit-Contract": value}),
             _err(400, "contract_unsupported"),
         )
     for value in ("0.1.7", None, _V, " 0.1.0\t"):
-        headers = None if value is None else {"Chat-Kit-Contract": value}
+        headers = None if value is None else {"Tack-Kit-Contract": value}
         f.exchange(
             _get("/conversations", contract=None, headers=headers),
             _ok(200, _list()),
@@ -872,7 +872,7 @@ _PREFLIGHT_HEADERS: Final = {
     "Access-Control-Allow-Origin": _ORIGIN,
     "Access-Control-Allow-Methods": "GET, POST",
     "Access-Control-Allow-Headers": (
-        "Authorization, Content-Type, Last-Event-ID, Chat-Kit-Contract"
+        "Authorization, Content-Type, Last-Event-ID, Tack-Kit-Contract"
     ),
     "Access-Control-Allow-Credentials": "true",
     "Vary": "Origin",
@@ -959,7 +959,7 @@ def _(logs: ValidLog) -> dict[str, Json]:
     f.seed("c1", "help-panel", _T)
     preflight = _options("/conversations/c1/turns", _ORIGIN, "POST")
     preflight["headers"]["Access-Control-Request-Headers"] = (
-        "authorization, content-type, chat-kit-contract"
+        "authorization, content-type, tack-kit-contract"
     )
     f.exchange(preflight, _ok(204, headers=_PREFLIGHT_HEADERS))
     f.exchange(

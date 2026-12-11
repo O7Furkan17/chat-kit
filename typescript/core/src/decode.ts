@@ -40,7 +40,7 @@ export interface DecodedRunStarted {
   readonly threadId: string;
   readonly runId: string;
   readonly metadata: {
-    readonly 'chat-kit': DecodedRunInfo;
+    readonly 'tack-kit': DecodedRunInfo;
     readonly [key: string]: unknown;
   };
 }
@@ -52,7 +52,7 @@ export interface DecodedRunError {
   readonly code: string;
   readonly message: string;
   readonly metadata?: {
-    readonly 'chat-kit'?: RunErrorInfo;
+    readonly 'tack-kit'?: RunErrorInfo;
     readonly [key: string]: unknown;
   };
 }
@@ -142,14 +142,14 @@ export interface UnknownEvent {
   readonly [key: string]: unknown;
 }
 
-/** The value of `chat-kit.turn_queued` after decoding. */
+/** The value of `tack-kit.turn_queued` after decoding. */
 export interface DecodedTurnQueued {
   readonly turnId: string;
   readonly info: DecodedRunInfo;
   readonly text?: string;
 }
 
-/** The value of `chat-kit.turn_dequeued`; an unknown reason means `cancelled`. */
+/** The value of `tack-kit.turn_dequeued`; an unknown reason means `cancelled`. */
 export interface DecodedTurnDequeued {
   readonly turnId: string;
   readonly reason: 'cancelled' | 'archived' | 'steered';
@@ -157,23 +157,23 @@ export interface DecodedTurnDequeued {
   readonly messageId?: string;
 }
 
-/** The value of `chat-kit.turn_sent_now`: the last of the queued turns sent now. */
+/** The value of `tack-kit.turn_sent_now`: the last of the queued turns sent now. */
 export interface DecodedTurnSentNow {
   readonly turnId: string;
 }
 
-/** A library CUSTOM event (`chat-kit.*`) with its typed value. */
+/** A library CUSTOM event (`tack-kit.*`) with its typed value. */
 export type LibraryNotice =
-  | { readonly name: 'chat-kit.turn_queued'; readonly value: DecodedTurnQueued }
+  | { readonly name: 'tack-kit.turn_queued'; readonly value: DecodedTurnQueued }
   | {
-      readonly name: 'chat-kit.turn_dequeued';
+      readonly name: 'tack-kit.turn_dequeued';
       readonly value: DecodedTurnDequeued;
     }
   | {
-      readonly name: 'chat-kit.turn_sent_now';
+      readonly name: 'tack-kit.turn_sent_now';
       readonly value: DecodedTurnSentNow;
     }
-  | { readonly name: 'chat-kit.conversation_archived' };
+  | { readonly name: 'tack-kit.conversation_archived' };
 
 /** A known event. `notice` is set when the event is a library notice. */
 export interface DecodedKnownRecord {
@@ -341,8 +341,8 @@ function knownMetadata(
   key: string,
   library: unknown,
 ): Record<string, unknown> {
-  // AG-UI never strips metadata keys, so only the chat-kit key is replaced.
-  return { ...obj(source, key), 'chat-kit': library };
+  // AG-UI never strips metadata keys, so only the tack-kit key is replaced.
+  return { ...obj(source, key), 'tack-kit': library };
 }
 
 function runError(event: JsonObject, timestamp: number): DecodedRunError {
@@ -352,15 +352,15 @@ function runError(event: JsonObject, timestamp: number): DecodedRunError {
     code: str(event, 'code'),
     message: str(event, 'message'),
   } as const;
-  // `metadata` and its `chat-kit` key are optional, so a wrong type there
-  // reads as absent; a `chat-kit` object that is present must be well formed.
+  // `metadata` and its `tack-kit` key are optional, so a wrong type there
+  // reads as absent; a `tack-kit` object that is present must be well formed.
   const { metadata } = event;
   if (!isObject(metadata)) return base;
-  const { 'chat-kit': info, ...others } = metadata;
+  const { 'tack-kit': info, ...others } = metadata;
   if (!isObject(info)) return { ...base, metadata: others };
   return {
     ...base,
-    metadata: { ...others, 'chat-kit': { retryable: bool(info, 'retryable') } },
+    metadata: { ...others, 'tack-kit': { retryable: bool(info, 'retryable') } },
   };
 }
 
@@ -369,7 +369,7 @@ function knownEvent(event: JsonObject): DecodedEvent | undefined {
   switch (type) {
     case 'RUN_STARTED': {
       const timestamp = int(event, 'timestamp');
-      const info = runInfo(obj(obj(event, 'metadata'), 'chat-kit'));
+      const info = runInfo(obj(obj(event, 'metadata'), 'tack-kit'));
       return {
         type,
         timestamp,
@@ -509,13 +509,13 @@ function turnSentNow(value: unknown): DecodedTurnSentNow {
 
 function libraryNotice(event: Custom): LibraryNotice | undefined {
   switch (event.name) {
-    case 'chat-kit.turn_queued':
+    case 'tack-kit.turn_queued':
       return { name: event.name, value: turnQueued(event.value) };
-    case 'chat-kit.turn_dequeued':
+    case 'tack-kit.turn_dequeued':
       return { name: event.name, value: turnDequeued(event.value) };
-    case 'chat-kit.turn_sent_now':
+    case 'tack-kit.turn_sent_now':
       return { name: event.name, value: turnSentNow(event.value) };
-    case 'chat-kit.conversation_archived':
+    case 'tack-kit.conversation_archived':
       if (!isObject(event.value))
         fail('conversation_archived value is not an object');
       return { name: event.name };

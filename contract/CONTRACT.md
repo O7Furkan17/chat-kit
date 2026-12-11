@@ -1,15 +1,15 @@
-# chat-kit wire contract 0.1.0
+# tack-kit wire contract 0.1.0
 
-This specification defines the wire between a chat-kit server and a chat-kit
+This specification defines the wire between a tack-kit server and a tack-kit
 client: the event log, the HTTP routes, the stream and the error model.
 
-**Source of truth.** The Pydantic models in `python/src/chat_kit/contract/`
+**Source of truth.** The Pydantic models in `python/src/tack_kit/contract/`
 define the structure. Two files are generated from them and committed:
 
 - `contract/schema/contract.schema.json`: a closed JSON Schema 2020-12 bundle,
   used by producers and CI. Its root only holds the definitions: validate a
   record or body against the definition of its type, resolved against the
-  schema's `$id`, for example `urn:chat-kit:contract:0.1.0#/$defs/EventRecord`;
+  schema's `$id`, for example `urn:tack-kit:contract:0.1.0#/$defs/EventRecord`;
 - `typescript/core/src/contract.gen.ts`: the TypeScript types, generated from
   that schema.
 
@@ -22,10 +22,10 @@ specification wins.
 **Keywords.** MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in
 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
-**Roles.** "Server" means a chat-kit server; the reference server is the Python
-package `chat-kit`. "Client" means any consumer of the wire; the reference
-client is `@chat-kit/client` together with `@chat-kit/core`. "App" means the
-host application that uses chat-kit and registers its own card kinds, intents
+**Roles.** "Server" means a tack-kit server; the reference server is the Python
+package `tack-kit`. "Client" means any consumer of the wire; the reference
+client is `@tack-kit/client` together with `@tack-kit/core`. "App" means the
+host application that uses tack-kit and registers its own card kinds, intents
 and handlers.
 
 ## Contents
@@ -63,7 +63,7 @@ The contract does **not** cover authentication schemes, storage, model calls,
 the meaning of app-defined card kinds, intents or `CUSTOM` names, or visual
 design.
 
-**Relation to AG-UI.** Every chat-kit event is a valid AG-UI 1.0 event: it
+**Relation to AG-UI.** Every tack-kit event is a valid AG-UI 1.0 event: it
 validates against the AG-UI schema vendored at
 [`contract/vendor/ag-ui/schema.json`](vendor/ag-ui/schema.json) and carries no
 extra top-level field. The whole log, read in `seq` order, is also a valid
@@ -92,10 +92,10 @@ AG-UI.
 
 ### 1.3 Name and version
 
-- **Contract name:** `chat-kit`. **Contract version:** `0.1.0`, exported as
-  `CONTRACT_VERSION` from the Python package `chat_kit` and from
-  `@chat-kit/core`.
-- **Schema `$id`:** `urn:chat-kit:contract:0.1.0`.
+- **Contract name:** `tack-kit`. **Contract version:** `0.1.0`, exported as
+  `CONTRACT_VERSION` from the Python package `tack_kit` and from
+  `@tack-kit/core`.
+- **Schema `$id`:** `urn:tack-kit:contract:0.1.0`.
 - The contract version is **separate from package versions**. A package bug
   fix does not change the contract version. A package that implements the
   contract states which contract version it implements.
@@ -112,15 +112,15 @@ While the contract is 0.x, two sides are **compatible** when they share
 | Change                                                                                                                 | 0.x bump  |
 | ---------------------------------------------------------------------------------------------------------------------- | --------- |
 | A new optional field on a **response body** or on `EventRecord`                                                        | patch     |
-| A new optional key under `metadata["chat-kit"]` of an event, or a new optional field in card `content`                 | patch     |
-| A new route, a new error code, a new `chat-kit.*` CUSTOM name, a new AG-UI event type that chat-kit starts to emit     | patch     |
+| A new optional key under `metadata["tack-kit"]` of an event, or a new optional field in card `content`                 | patch     |
+| A new route, a new error code, a new `tack-kit.*` CUSTOM name, a new AG-UI event type that tack-kit starts to emit     | patch     |
 | A new value in an **open set** (table below)                                                                           | patch     |
 | A removed or renamed field; a field made required; a changed meaning or type; a changed ordering rule; a tighter limit | **minor** |
 | **Any new request field**, even an optional one, because servers reject unknown request fields (§2.6)                  | **minor** |
 | A new value in a **closed set**                                                                                        | **minor** |
 
 A new **top-level** field on an event is impossible: AG-UI events are closed.
-New per-event data goes only into `metadata["chat-kit"]`, card `content` or a
+New per-event data goes only into `metadata["tack-kit"]`, card `content` or a
 CUSTOM `value`.
 
 **Open sets.** Readers MUST accept values they do not know and apply the
@@ -134,7 +134,7 @@ value.
 | Card kind        | `ACTIVITY_SNAPSHOT.activityType`                                               | The app's fallback renderer, or nothing. The summary line is still drawn (§6.5).               |
 | Card action role | `content.actions[].role`                                                       | Treat as `secondary`.                                                                          |
 | Card state       | `content.state`                                                                | Keep the item at its position with view `hidden` and only its `state`; it cannot be answered.  |
-| Run source       | `metadata["chat-kit"].source` on `RUN_STARTED`, `info.source` in `turn_queued` | Treat as `server`: no chip, no pending item. Use `clientTurnId` if it is present and a string. |
+| Run source       | `metadata["tack-kit"].source` on `RUN_STARTED`, `info.source` in `turn_queued` | Treat as `server`: no chip, no pending item. Use `clientTurnId` if it is present and a string. |
 | Run outcome      | `RUN_FINISHED.outcome.type`                                                    | The run ended; the turn status is `succeeded`.                                                 |
 | Dequeue reason   | `turn_dequeued.reason`                                                         | Treat as `cancelled`.                                                                          |
 | Turn status      | `TurnAccepted.status`, `CancelResult.status`, `SendNowResult.status`           | Treat as `running`.                                                                            |
@@ -150,11 +150,11 @@ intent and card `args`, `pageContext` and conversation `context`.
 ### 1.5 Version negotiation
 
 1. **Every HTTP response**, including errors and the SSE response, carries
-   `Chat-Kit-Contract: <version>`.
+   `Tack-Kit-Contract: <version>`.
 2. **`GET /health`** returns `contract` (the version the server speaks by
    default) and MAY return `contracts: string[]`, every version it serves
    (§7.8). The client calls it once at startup.
-3. **Every client request** carries `Chat-Kit-Contract: <client version>`.
+3. **Every client request** carries `Tack-Kit-Contract: <client version>`.
    - A malformed value (§7.0 says how the header is read) answers
      `400 contract_unsupported`.
    - When the server serves a version compatible with the requested one
@@ -165,7 +165,7 @@ intent and card `args`, `pageContext` and conversation `context`.
    - When the header is absent, the server serves its default version. This
      keeps curl and native `EventSource` working.
    - A `400 contract_unsupported` names the server's default version in its
-     `Chat-Kit-Contract` response header.
+     `Tack-Kit-Contract` response header.
    - **`GET /health`** ignores the request header: it never answers
      `400 contract_unsupported`, and every `/health` response names the
      server's default version.
@@ -210,7 +210,7 @@ intent and card `args`, `pageContext` and conversation `context`.
   preflight (§7.10); any other `OPTIONS` on a known path answers `405`, and on
   a path that is not known `404` (§7.0).
 - Field names are **camelCase** (snake_case in the Python models). The one
-  exception is the metadata key `"chat-kit"`.
+  exception is the metadata key `"tack-kit"`.
 - Event `type` values are **SCREAMING_SNAKE**, as in AG-UI. Enum values and
   error codes are **lowercase snake_case**. CUSTOM names are lowercase and
   dotted; card kinds are lowercase and may use dots (§2.3).
@@ -229,10 +229,10 @@ intent and card `args`, `pageContext` and conversation `context`.
 | `conversationId`, `turnId`, `messageId`, `toolCallId`, card id (= the card's `messageId`) | **server only** (§2.9) | Opaque, `^[A-Za-z0-9_-]{1,128}$`. UUIDv7 is recommended. Clients MUST NOT parse ids. Ids are never authorization tokens.                                                                                                    |
 | `clientTurnId`                                                                            | client                 | `^[A-Za-z0-9_-]{1,100}$`. SHOULD be random (UUIDv4/v7 or ULID). Unique per conversation (§7.4).                                                                                                                             |
 | `scope`                                                                                   | app                    | `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`, for example `help-panel`, `page:42`.                                                                                                                                                 |
-| Card kind (`activityType`)                                                                | app                    | `^[a-z][a-z0-9_.-]{0,63}$`. The prefix `chat-kit.` is reserved.                                                                                                                                                             |
+| Card kind (`activityType`)                                                                | app                    | `^[a-z][a-z0-9_.-]{0,63}$`. The prefix `tack-kit.` is reserved.                                                                                                                                                             |
 | Intent name, capability `id`                                                              | app                    | `^[a-z][a-z0-9_.-]{0,63}$`                                                                                                                                                                                                  |
 | Card action `id`                                                                          | app                    | `^[a-z][a-z0-9_-]{0,31}$`, unique within a card.                                                                                                                                                                            |
-| `CUSTOM` name                                                                             | app or contract        | `^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$`, at most 128 characters, with at least one dot (a vendor or app prefix). Names without a prefix are reserved by AG-UI. The prefix `chat-kit.` is reserved for this contract. |
+| `CUSTOM` name                                                                             | app or contract        | `^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$`, at most 128 characters, with at least one dot (a vendor or app prefix). Names without a prefix are reserved by AG-UI. The prefix `tack-kit.` is reserved for this contract. |
 | Error `code`                                                                              | server or app          | `^[a-z][a-z0-9_]{0,63}$`                                                                                                                                                                                                    |
 
 Text messages, tool results and cards share **one `messageId` space** per
@@ -317,7 +317,7 @@ to an item kind, stays bound to it. A server never mints the conversation id
 
 **The server as a writer is strict.** It validates its own output against the
 closed models before appending. It never emits a field, event type or
-`chat-kit.*` CUSTOM name this version does not define.
+`tack-kit.*` CUSTOM name this version does not define.
 
 **The server as a reader of requests is strict.** An unknown body field,
 unknown query parameter, repeated query parameter, wrong type, missing required
@@ -340,7 +340,7 @@ AG-UI's [processing model][ag-ui-processing].
   2^53 − 1; `event` is an object with a string `type`; for a known type, every
   required field is present with the right JSON type (string, integer,
   boolean, object, array), recursively for nested known shapes; closed-set
-  values are known; a `chat-kit.*` CUSTOM `value` matches its typed shape
+  values are known; a `tack-kit.*` CUSTOM `value` matches its typed shape
   (§4.2). Readers do not check patterns and lengths. An optional field with
   the wrong JSON type is treated as absent; a nested shape that is present is
   checked like any other. `RunInfo.maxSeconds` is required of writers but
@@ -496,7 +496,7 @@ tool output, web pages). Every wire string is therefore untrusted.
    `messageId`, `toolCallId`, card id). It never takes an id from a handler's
    raw output, the model or the model provider.
 7. **Reserved names.** The server refuses app CUSTOM names and card kinds that
-   start with `chat-kit.`.
+   start with `tack-kit.`.
 8. **Card actions.** Action ids and roles are set by the app's card-kind code,
    never by model output. A card kind MAY derive labels and `data` from model
    output; `data` is validated against the kind's schema before the snapshot
@@ -513,7 +513,7 @@ tool output, web pages). Every wire string is therefore untrusted.
 
 ## 3. Event and record
 
-**The event has no chat-kit envelope.** Each event is a pure AG-UI event. The
+**The event has no tack-kit envelope.** Each event is a pure AG-UI event. The
 per-conversation `seq` travels **beside** the event, never inside it.
 
 ### 3.1 The event (AG-UI `BaseEvent`)
@@ -521,8 +521,8 @@ per-conversation `seq` travels **beside** the event, never inside it.
 | Field       | Type         | Required                                                             | Notes                                                                                                                  |
 | ----------- | ------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `type`      | string (§4)  | yes                                                                  | The discriminator. Always the first key.                                                                               |
-| `timestamp` | integer (ms) | yes in chat-kit                                                      | Optional in AG-UI; chat-kit always sends it.                                                                           |
-| `metadata`  | object       | required on `RUN_STARTED`, optional on `RUN_ERROR`, absent elsewhere | chat-kit writes only under the key **`"chat-kit"`**. The key `"ag-ui"` is never written. Apps do not write `metadata`. |
+| `timestamp` | integer (ms) | yes in tack-kit                                                      | Optional in AG-UI; tack-kit always sends it.                                                                           |
+| `metadata`  | object       | required on `RUN_STARTED`, optional on `RUN_ERROR`, absent elsewhere | tack-kit writes only under the key **`"tack-kit"`**. The key `"ag-ui"` is never written. Apps do not write `metadata`. |
 
 Nothing else goes at the top level apart from the fields of each type in §4
 (AG-UI events are closed). `rawEvent` and `subagentRunId` are not sent.
@@ -559,20 +559,20 @@ Nothing else goes at the top level apart from the fields of each type in §4
   lies inside exactly one run and runs never overlap, so a reader that applied
   the log from the start always knows it. Library notices about _another_ turn
   carry that turn's id in their `value`.
-- `clientTurnId` is echoed only in `RunInfo` and in `chat-kit.turn_queued`.
+- `clientTurnId` is echoed only in `RunInfo` and in `tack-kit.turn_queued`.
 
 ---
 
 ## 4. Event types
 
-chat-kit emits **11 AG-UI event types**. Fields are required unless marked `?`.
+tack-kit emits **11 AG-UI event types**. Fields are required unless marked `?`.
 Every event also has `type` and `timestamp`.
 
 | Type                   | Fields                                                                                                                                          | Emitted when                                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `RUN_STARTED`          | `threadId` (= conversationId), `runId` (= turnId), `metadata`: `{"chat-kit": RunInfo}`                                                          | A turn starts. First event of every turn.                                                           |
+| `RUN_STARTED`          | `threadId` (= conversationId), `runId` (= turnId), `metadata`: `{"tack-kit": RunInfo}`                                                          | A turn starts. First event of every turn.                                                           |
 | `RUN_FINISHED`         | `threadId`, `runId`, `outcome`: `{type: "success"}` or `{type: "cancelled"}`, always sent                                                       | A turn ends normally or after a cancel.                                                             |
-| `RUN_ERROR`            | `code` (required in chat-kit), `message` (safe to show users), `metadata?`: `{"chat-kit": {retryable: boolean}}`                                | A turn fails. Closes the open run. As in AG-UI, it carries no run id.                               |
+| `RUN_ERROR`            | `code` (required in tack-kit), `message` (safe to show users), `metadata?`: `{"tack-kit": {retryable: boolean}}`                                | A turn fails. Closes the open run. As in AG-UI, it carries no run id.                               |
 | `TEXT_MESSAGE_START`   | `messageId`, `role`: `"user"` or `"assistant"`, always sent                                                                                     | User text is recorded, or the assistant starts a reply.                                             |
 | `TEXT_MESSAGE_CONTENT` | `messageId`, `delta` (≥ 1 character)                                                                                                            | Text to append. A user message is exactly one delta with the full text.                             |
 | `TEXT_MESSAGE_END`     | `messageId`                                                                                                                                     | The message is closed.                                                                              |
@@ -582,7 +582,7 @@ Every event also has `type` and `timestamp`.
 | `ACTIVITY_SNAPSHOT`    | `messageId` (= card id), `activityType` (= card kind), `content`: `CardContent` (§6.2). `replace` is never sent (AG-UI default `true` applies). | A card opens, is answered or expires. Every change is a full snapshot.                              |
 | `CUSTOM`               | `name` (§2.3), `value`: any JSON                                                                                                                | An app event, or a library notice (§4.2).                                                           |
 
-### 4.1 `RunInfo`, in `RUN_STARTED.metadata["chat-kit"]`
+### 4.1 `RunInfo`, in `RUN_STARTED.metadata["tack-kit"]`
 
 ```ts
 type RunInfo =
@@ -620,20 +620,20 @@ type RunInfo =
   RFC 8785 canonical JSON (§7.4), an absent `args` counting as `{}`; otherwise
   the label of the first capability with the same `intent`; otherwise `label`
   is absent.
-- The `info` of a queued turn's `chat-kit.turn_queued` equals the `RunInfo` of
+- The `info` of a queued turn's `tack-kit.turn_queued` equals the `RunInfo` of
   that turn's later `RUN_STARTED`.
 - `cardId` and `action` tie a card turn to its answer.
 - `source: "server"` marks a server-initiated run (§5.1 rule 8).
 - `args` and `pageContext` are **never** written to the log.
 
-### 4.2 Library CUSTOM names (`chat-kit.*`)
+### 4.2 Library CUSTOM names (`tack-kit.*`)
 
 | `name`                           | `value`                                                                                                                                             | Emitted when                                                                                                                                                                                                           |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chat-kit.turn_queued`           | `TurnQueuedValue {turnId, info: RunInfo, text?}`. `text` is present exactly when `info.source = "text"` and holds the full typed text.              | A user turn is accepted while a run is open; written inside that open run in the acceptance append (§5.2). Not written for server-initiated turns.                                                                     |
-| `chat-kit.turn_dequeued`         | `TurnDequeuedValue {turnId, reason: "cancelled" \| "archived" \| "steered", messageId?}`. `messageId` is present exactly when `reason = "steered"`. | A queued turn is removed before it starts; written inside the open run. That turn never gets `RUN_STARTED`. With `steered`, the open run took the turn's text: `messageId` names the user message that follows (§5.2). |
-| `chat-kit.turn_sent_now`         | `TurnSentNowValue {turnId}`                                                                                                                         | A send now (§7.5): the text turn `turnId` and every queued text turn before it go out now, together. Written inside the open run, as the first record of its append. The queued user turns keep their order.           |
-| `chat-kit.conversation_archived` | `ConversationArchivedValue {}`                                                                                                                      | The conversation is archived (§5.4 rule 13). Only the terminal event of its run follows it; nothing is appended after that.                                                                                            |
+| `tack-kit.turn_queued`           | `TurnQueuedValue {turnId, info: RunInfo, text?}`. `text` is present exactly when `info.source = "text"` and holds the full typed text.              | A user turn is accepted while a run is open; written inside that open run in the acceptance append (§5.2). Not written for server-initiated turns.                                                                     |
+| `tack-kit.turn_dequeued`         | `TurnDequeuedValue {turnId, reason: "cancelled" \| "archived" \| "steered", messageId?}`. `messageId` is present exactly when `reason = "steered"`. | A queued turn is removed before it starts; written inside the open run. That turn never gets `RUN_STARTED`. With `steered`, the open run took the turn's text: `messageId` names the user message that follows (§5.2). |
+| `tack-kit.turn_sent_now`         | `TurnSentNowValue {turnId}`                                                                                                                         | A send now (§7.5): the text turn `turnId` and every queued text turn before it go out now, together. Written inside the open run, as the first record of its append. The queued user turns keep their order.           |
+| `tack-kit.conversation_archived` | `ConversationArchivedValue {}`                                                                                                                      | The conversation is archived (§5.4 rule 13). Only the terminal event of its run follows it; nothing is appended after that.                                                                                            |
 
 - A library notice whose `value` fails its typed shape is decoded as
   **invalid** (§2.6).
@@ -641,17 +641,17 @@ type RunInfo =
   record against it never reaches these value shapes. The models check them;
   `contract/fixtures/invalid/` covers the `turn_queued` rules (`text` present
   exactly for a text source; `info.source` never `"server"`).
-- A `chat-kit.*` name this version does not define is refused by the models
+- A `tack-kit.*` name this version does not define is refused by the models
   and by `contract.schema.json` alike. Readers still treat it as an unknown
   CUSTOM name (§1.4), because a later patch may add it.
 - The enclosing run is only a container; `turnId` inside `value` names the
   turn the notice is about.
 - App names use the app's own prefix, for example `acme.cart_updated`. Apps
-  MUST NOT use `chat-kit.` (§2.9).
+  MUST NOT use `tack-kit.` (§2.9).
 - CUSTOM events are stored and replayed. The client labels each record live or
   replayed (§8.6).
 
-### 4.3 AG-UI types chat-kit does not emit
+### 4.3 AG-UI types tack-kit does not emit
 
 `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_ARGS`, `TOOL_CALL_CHUNK`, `ACTIVITY_DELTA`,
 `STATE_SNAPSHOT`, `STATE_DELTA`, `MESSAGES_SNAPSHOT`, `RAW`, `STEP_*`,
@@ -758,11 +758,11 @@ input           = user_text                              ; text turn
 item            = assistant_text | tool_call | card_snapshot | app_custom | queue_notice
                 | steered_input
                 | archived_notice                        ; archived_notice is always the last item of the log
-queue_notice    = CUSTOM(chat-kit.turn_queued) answered_card?   ; one acceptance append (§5.2)
-                | CUSTOM(chat-kit.turn_dequeued)         ; reason cancelled or archived
-                | CUSTOM(chat-kit.turn_sent_now)         ; turns sent now (§7.5)
-steered_input   = CUSTOM(chat-kit.turn_dequeued) user_text      ; reason steered (§5.2)
-archived_notice = CUSTOM(chat-kit.conversation_archived)
+queue_notice    = CUSTOM(tack-kit.turn_queued) answered_card?   ; one acceptance append (§5.2)
+                | CUSTOM(tack-kit.turn_dequeued)         ; reason cancelled or archived
+                | CUSTOM(tack-kit.turn_sent_now)         ; turns sent now (§7.5)
+steered_input   = CUSTOM(tack-kit.turn_dequeued) user_text      ; reason steered (§5.2)
+archived_notice = CUSTOM(tack-kit.conversation_archived)
 user_text       = TEXT_MESSAGE_START(role=user) TEXT_MESSAGE_CONTENT TEXT_MESSAGE_END
 assistant_text  = TEXT_MESSAGE_START(role=assistant) (TEXT_MESSAGE_CONTENT | queue_notice)* TEXT_MESSAGE_END
 tool_call       = TOOL_CALL_START TOOL_CALL_END TOOL_CALL_RESULT
@@ -964,11 +964,11 @@ that run's status.
 13. **Archive** writes, in one atomic append:
     - **If a run is open:** (1) `turn_dequeued{reason:"archived"}` for every
       queued turn, oldest first; (2) closing records for the running turn's
-      open items; (3) `CUSTOM chat-kit.conversation_archived {}`;
+      open items; (3) `CUSTOM tack-kit.conversation_archived {}`;
       (4) `RUN_FINISHED{cancelled}`. The server stops the running turn's
       handler (rule 9). Held server runs are dropped without a notice.
     - **If no run is open:** `RUN_STARTED{source:"server"}`,
-      `CUSTOM chat-kit.conversation_archived {}`, `RUN_FINISHED{success}`.
+      `CUSTOM tack-kit.conversation_archived {}`, `RUN_FINISHED{success}`.
     - The conversation is then marked archived; nothing is appended afterwards.
       A second archive writes nothing.
     - A card answer dequeued by archive was never processed. Its card stays
@@ -1008,9 +1008,9 @@ that run's status.
     of a card has the `activityType` of its first one.
 22. **Placement inside a message.** Between a text message's `START` and
     `END`, the log holds only that message's `CONTENT`, tool call records
-    (rule 16), `chat-kit.turn_queued`, `chat-kit.turn_dequeued` (never a
+    (rule 16), `tack-kit.turn_queued`, `tack-kit.turn_dequeued` (never a
     `steered` one: its user message would overlap the open one, rule 14),
-    `chat-kit.turn_sent_now` and an acceptance's `answered` snapshot. App
+    `tack-kit.turn_sent_now` and an acceptance's `answered` snapshot. App
     CUSTOM events and `open` or `expired` card snapshots are never written
     there, although AG-UI allows CUSTOM and activity events anywhere in an
     open run (see [AG-UI passthrough events][ag-ui-passthrough]).
@@ -1022,7 +1022,7 @@ that run's status.
     - a snapshot whose `activityType` differs from its card's first snapshot;
     - an app CUSTOM event, or an `open` or `expired` card snapshot, while a
       text message is open (rule 22);
-    - app CUSTOM names and card kinds with the `chat-kit.` prefix.
+    - app CUSTOM names and card kinds with the `tack-kit.` prefix.
 
 ### 5.7 Reader rules
 
@@ -1057,16 +1057,16 @@ two open-set cases listed after the table.
 | `turn_sent_now` for a turn that is not queued                                                  | Skip it.                                                                                                                                        |
 | `turn_dequeued` `steered` while no run is open                                                 | Apply it as `cancelled`: the turn joined no run.                                                                                                |
 | `turn_dequeued` `steered` not followed at once by the `TEXT_MESSAGE_START` it names            | Apply it. Only the record right after the notice can be the steered turn's message; a message that starts later belongs to the open run.        |
-| `chat-kit.conversation_archived` while a message or tool call is open                          | Apply it. The run's terminal event closes the open items. With no run open, the notice closes them itself: no `RUN_STARTED` follows an archive. |
-| A second `chat-kit.conversation_archived`                                                      | Skip it. The first one decides which run's terminal event is expected.                                                                          |
-| An event after `chat-kit.conversation_archived`, other than its run's terminal event           | Apply it. An unknown `type` still goes to the app's event callback (§1.4).                                                                      |
+| `tack-kit.conversation_archived` while a message or tool call is open                          | Apply it. The run's terminal event closes the open items. With no run open, the notice closes them itself: no `RUN_STARTED` follows an archive. |
+| A second `tack-kit.conversation_archived`                                                      | Skip it. The first one decides which run's terminal event is expected.                                                                          |
+| An event after `tack-kit.conversation_archived`, other than its run's terminal event           | Apply it. An unknown `type` still goes to the app's event callback (§1.4).                                                                      |
 
 A card snapshot in an unknown state is applied without a report wherever it
 lands, unless another row of this table skips it: a snapshot after a final
 state, or one whose `activityType` differs. As the first snapshot of an
 unknown card, it creates the card item in that state. Card states are an open
 set (§1.4), so a reader cannot tell whether a newer writer allows that state
-there. For the same reason, a `chat-kit.*` name this version
+there. For the same reason, a `tack-kit.*` name this version
 does not define is applied without a report between a message's `START` and
 `END`: a later patch may add a notice that is written there (§4.2).
 
@@ -1089,7 +1089,7 @@ A client builds its timeline from the log with these rules:
   log position. `turn_dequeued` removes it. A `steered` one replaces it with
   the user message it names, at that message's position; that message item
   carries the steered turn's `turnId`.
-- After `chat-kit.conversation_archived`, the timeline is read-only.
+- After `tack-kit.conversation_archived`, the timeline is read-only.
 - The timeline does not try to tell truncated text from complete text. It
   exposes each item's `turnId` and each turn's status, so a UI can mark the
   last assistant message of a `cancelled` or `failed` turn.
@@ -1154,12 +1154,12 @@ interface Timeline {
 
 ```
 seq  event
- 1  RUN_STARTED {threadId:"c1", runId:"t1", metadata:{"chat-kit":{source:"text", clientTurnId:"k1"}}}
+ 1  RUN_STARTED {threadId:"c1", runId:"t1", metadata:{"tack-kit":{source:"text", clientTurnId:"k1"}}}
  2  TEXT_MESSAGE_START {messageId:"u1", role:"user"}
  3  TEXT_MESSAGE_CONTENT {messageId:"u1", delta:"Summarize this page"}
  4  TEXT_MESSAGE_END {messageId:"u1"}
  5  TOOL_CALL_START {toolCallId:"x1", toolCallName:"Reading the page…"}
- 6  CUSTOM {name:"chat-kit.turn_queued", value:{turnId:"t2", info:{source:"text", clientTurnId:"k2"}, text:"And translate it"}}
+ 6  CUSTOM {name:"tack-kit.turn_queued", value:{turnId:"t2", info:{source:"text", clientTurnId:"k2"}, text:"And translate it"}}
  7  TOOL_CALL_END {toolCallId:"x1"}
  8  TOOL_CALL_RESULT {messageId:"r1", toolCallId:"x1", content:""}
  9  TEXT_MESSAGE_START {messageId:"a1", role:"assistant"}
@@ -1167,17 +1167,17 @@ seq  event
 11  TEXT_MESSAGE_END {messageId:"a1"}
 12  ACTIVITY_SNAPSHOT {messageId:"card1", activityType:"confirm", content:{state:"open", actions:[{id:"no",label:"Not now",role:"dismiss"},{id:"yes",label:"Translate all",role:"primary"}], data:{pages:3}}}
 13  RUN_FINISHED {threadId:"c1", runId:"t1", outcome:{type:"success"}}
-14  RUN_STARTED {threadId:"c1", runId:"t2", metadata:{"chat-kit":{source:"text", clientTurnId:"k2"}}}
+14  RUN_STARTED {threadId:"c1", runId:"t2", metadata:{"tack-kit":{source:"text", clientTurnId:"k2"}}}
 15  TEXT_MESSAGE_START {messageId:"u2", role:"user"}
 16  TEXT_MESSAGE_CONTENT {messageId:"u2", delta:"And translate it"}
 17  TEXT_MESSAGE_END {messageId:"u2"}
 18  TEXT_MESSAGE_START {messageId:"a2", role:"assistant"}
-19  CUSTOM {name:"chat-kit.turn_queued", value:{turnId:"t3", info:{source:"card", clientTurnId:"k3", cardId:"card1", action:"yes"}}}
+19  CUSTOM {name:"tack-kit.turn_queued", value:{turnId:"t3", info:{source:"card", clientTurnId:"k3", cardId:"card1", action:"yes"}}}
 20  ACTIVITY_SNAPSHOT {messageId:"card1", activityType:"confirm", content:{state:"answered", actions:[…same…], data:{pages:3}, action:"yes", summary:"Translate all pages."}}
 21  TEXT_MESSAGE_CONTENT {messageId:"a2", delta:"Here is the translation…"}
 22  TEXT_MESSAGE_END {messageId:"a2"}
 23  RUN_FINISHED {threadId:"c1", runId:"t2", outcome:{type:"success"}}
-24  RUN_STARTED {threadId:"c1", runId:"t3", metadata:{"chat-kit":{source:"card", clientTurnId:"k3", cardId:"card1", action:"yes"}}}
+24  RUN_STARTED {threadId:"c1", runId:"t3", metadata:{"tack-kit":{source:"card", clientTurnId:"k3", cardId:"card1", action:"yes"}}}
 …
 ```
 
@@ -1231,7 +1231,7 @@ A card is the server asking the user to choose. It is an AG-UI **activity**:
   models' validators enforce them and `contract/fixtures/invalid/` covers each:
   action ids are unique within a card; `action` names one of `actions`.
 - The schema itself rejects a card with more than one `dismiss` action and a
-  card kind that starts with `chat-kit.`.
+  card kind that starts with `tack-kit.`.
 
 ### 6.3 Action roles
 
@@ -1326,7 +1326,7 @@ the first failure:
 
 1. Route: `404 not_found`, or `405 method_not_allowed`. A CORS preflight
    (§7.10) is answered at this step and goes no further.
-2. `Chat-Kit-Contract` (not on `/health`): `400 contract_unsupported`.
+2. `Tack-Kit-Contract` (not on `/health`): `400 contract_unsupported`.
 3. Readiness: `503 unavailable` while the server starts or shuts down.
 4. Authentication (not on `/health`): `401 unauthorized`; then the route's
    authorization: `403 forbidden`.
@@ -1378,10 +1378,10 @@ never `500`. A parameter the route does not take is unknown, so `scope` on
 Unknown or repeated query parameters answer `422 invalid_request`.
 
 Only `GET …/stream` reads `Last-Event-ID` (§8.4). Every other route ignores
-the header, whatever its value. The server reads `Chat-Kit-Contract` and
+the header, whatever its value. The server reads `Tack-Kit-Contract` and
 `Last-Event-ID` without the spaces and tabs at either end of the value. Either
 header sent on more than one line is malformed, even when the lines are equal.
-A malformed `Chat-Kit-Contract` answers as §1.5 says
+A malformed `Tack-Kit-Contract` answers as §1.5 says
 (`400 contract_unsupported`, except on `GET /health`). A malformed
 `Last-Event-ID` answers `422 invalid_request` on `GET …/stream`.
 
@@ -1568,7 +1568,7 @@ offers send now on the last of the text turns at the head of the queue.
   `409 turn_not_sendable`, and nothing is written. Held server runs ahead of
   it do not count: they have no record (§5.1 rule 8) and wait behind the
   turns sent now.
-- The request writes `chat-kit.turn_sent_now{turnId}` inside the open run,
+- The request writes `tack-kit.turn_sent_now{turnId}` inside the open run,
   as the first record of its append (§4.2). The turns it names are **sent**
   until they start, join a run or are dequeued. Then:
   - **The open run's handler steers, and no held server run waits among the
@@ -1652,15 +1652,15 @@ Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMa
 
 ### 7.9 Response headers
 
-- Every response: `Chat-Kit-Contract: <version>`.
+- Every response: `Tack-Kit-Contract: <version>`.
 - `429` and `503` carry `Retry-After` when the server knows a value. Servers
   send delta-seconds; clients accept delta-seconds and HTTP-date.
 
 ### 7.10 CORS and cross-site requests
 
 - Methods `GET`, `POST`. Allowed request headers: `Authorization`,
-  `Content-Type`, `Last-Event-ID`, `Chat-Kit-Contract`. Exposed response
-  headers: `Chat-Kit-Contract`, `Retry-After`.
+  `Content-Type`, `Last-Event-ID`, `Tack-Kit-Contract`. Exposed response
+  headers: `Tack-Kit-Contract`, `Retry-After`.
 - **Preflight.** `OPTIONS` on a known path (§7.0) is a preflight when CORS is
   on, `Origin` is an allowed origin and `Access-Control-Request-Method` names
   a method the path serves. A browser sends a preflight without credentials,
@@ -1668,7 +1668,7 @@ Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMa
   no body, `Access-Control-Allow-Origin` set to that origin,
   `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` with the
   lists above, comma-separated in that order, `Vary: Origin`,
-  `Chat-Kit-Contract` with the server's default version (§1.5),
+  `Tack-Kit-Contract` with the server's default version (§1.5),
   `Access-Control-Max-Age` when the server sets one, and
   `Access-Control-Allow-Credentials: true` when it allows credentials. Any
   other `OPTIONS` on a known path answers `405` (§7.0) without
@@ -1694,7 +1694,7 @@ Limits = { bodyMaxBytes, textMaxChars, jsonMaxBytes, jsonMaxDepth, queuedTurnsMa
 GET /conversations/{id}/stream?after=41
 Authorization: Bearer …
 Accept: text/event-stream
-Chat-Kit-Contract: 0.1.0
+Tack-Kit-Contract: 0.1.0
 ```
 
 `Last-Event-ID` is optional. A client that sends `Authorization`, as this one
@@ -1707,7 +1707,7 @@ HTTP/1.1 200 OK
 Content-Type: text/event-stream; charset=utf-8
 Cache-Control: no-cache, no-transform
 X-Accel-Buffering: no
-Chat-Kit-Contract: 0.1.0
+Tack-Kit-Contract: 0.1.0
 ```
 
 - The `200` response MUST carry `Content-Type: text/event-stream; charset=utf-8`
@@ -1724,7 +1724,7 @@ Chat-Kit-Contract: 0.1.0
 retry: 3000
 
 id: 41
-data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t9","metadata":{"chat-kit":{"source":"text","clientTurnId":"k9","maxSeconds":600}}}
+data: {"type":"RUN_STARTED","timestamp":1764000000000,"threadId":"c1","runId":"t9","metadata":{"tack-kit":{"source":"text","clientTurnId":"k9","maxSeconds":600}}}
 
 : keepalive
 
@@ -1833,7 +1833,7 @@ dropped as a duplicate, and it never moves the cursor.
 | `429`                                                                                      | Wait for `Retry-After` (or 10 s), but at least 1 s, then reconnect.                                                                                                                                                                                                                        |
 | `401`                                                                                      | Refresh the token and retry once; if it fails again, stop and report.                                                                                                                                                                                                                      |
 | `409 cursor_ahead`                                                                         | Reset as in §8.6.                                                                                                                                                                                                                                                                          |
-| Applied `chat-kit.conversation_archived`                                                   | Keep reading: the terminal event of its run follows it (§5.4 rule 13). When the stream ends or breaks, open no new stream. Read `GET …/events` from the cursor as a polling client does (§8.8), which **stops** once `EventsPage.archived` is true and it has caught up. **Not an error.** |
+| Applied `tack-kit.conversation_archived`                                                   | Keep reading: the terminal event of its run follows it (§5.4 rule 13). When the stream ends or breaks, open no new stream. Read `GET …/events` from the cursor as a polling client does (§8.8), which **stops** once `EventsPage.archived` is true and it has caught up. **Not an error.** |
 | `Conversation.archived` (or `EventsPage.archived`) is true and the cursor equals `lastSeq` | Do not open a stream.                                                                                                                                                                                                                                                                      |
 | Any other `4xx`, an error body with `retryable: false`, or a contract mismatch             | Stop and report. Permanent.                                                                                                                                                                                                                                                                |
 
@@ -1882,13 +1882,13 @@ dropped as a duplicate, and it never moves the cursor.
   retryable `429` on a turn, intent or answer `POST` is left to the user; the
   client does not repeat that request (§7.4).
 - `RUN_ERROR` uses the same `code`/`message` pair; its `retryable` travels as
-  `metadata["chat-kit"].retryable`.
+  `metadata["tack-kit"].retryable`.
 
 ### 9.2 HTTP error codes
 
 | Code                     | Status | Default `retryable`                      | When                                                                                              |
 | ------------------------ | ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Chat-Kit-Contract` request header                                      |
+| `contract_unsupported`   | 400    | false                                    | Malformed or incompatible `Tack-Kit-Contract` request header                                      |
 | `unauthorized`           | 401    | false (retry once after a token refresh) | Missing, invalid or expired credentials                                                           |
 | `forbidden`              | 403    | false                                    | Authenticated, but the route is not allowed. Never used to hide a conversation or scope.          |
 | `not_found`              | 404    | false                                    | Unknown route                                                                                     |
@@ -1926,7 +1926,7 @@ dropped as a duplicate, and it never moves the cursor.
 
 `turn_failed`, `turn_lost` and `turn_timeout` belong to the library. A server
 writes them only for the endings §5.3 gives them, always with
-`metadata["chat-kit"].retryable: true`, and never passes one of them through
+`metadata["tack-kit"].retryable: true`, and never passes one of them through
 as an app's code. When `RUN_ERROR` carries no `retryable`, a reader uses the
 default above.
 
@@ -1946,7 +1946,7 @@ re-runs a turn by itself.
 ## 10. Conformance
 
 Golden fixtures live in `contract/fixtures/`. `python -m
-chat_kit.contract.fixtures` records them from the models; `pnpm
+tack_kit.contract.fixtures` records them from the models; `pnpm
 contract:generate` runs it and `pnpm contract:check` fails when a committed
 fixture differs from its output. [`contract/fixtures/README.md`](fixtures/README.md)
 lists every fixture and the rule it shows.
@@ -2065,7 +2065,7 @@ lists every fixture and the rule it shows.
     is broken breaks the model or a rule of §2.5; every success body matches
     its model, every `error` is a code of §9.2 with its status, an error
     response without one answers a `HEAD`, every `405` carries the `Allow`
-    its path's routes give and every response `Chat-Kit-Contract`;
+    its path's routes give and every response `Tack-Kit-Contract`;
     every `OPTIONS` answers as a preflight with the headers of §7.10 exactly
     when it is one; every stream body splits into
     frames (§8.3) that carry events; the appended records continue the
@@ -2093,7 +2093,7 @@ lists every fixture and the rule it shows.
     checks, are checked by reviewing the fixture's diff.
 
 The expected timelines are written by hand in
-`python/src/chat_kit/contract/reader_fixtures.py`, the expected frames in
+`python/src/tack_kit/contract/reader_fixtures.py`, the expected frames in
 `stream_fixtures.py` and the expected exchanges in `http_fixtures.py` next to
 them; no reader or server produces any of them. The tests that replay the
 fixtures are in `python/tests/contract/`, `typescript/core/tests/contract/`
@@ -2103,7 +2103,7 @@ and `typescript/client/tests/contract/`.
 
 ## 11. Departures from AG-UI
 
-| Topic                      | AG-UI                                                          | chat-kit                                                                                                                      |
+| Topic                      | AG-UI                                                          | tack-kit                                                                                                                      |
 | -------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Transport                  | One `POST RunAgentInput` → one SSE stream per run, no resume   | Turn routes (typed text, intent, card answer) answer `202` for a new turn; one resumable per-conversation stream plus polling |
 | Run input                  | `RunAgentInput` with messages, tools, state                    | Turn routes with `text`, `intent` or card answer; history lives on the server                                                 |
@@ -2135,7 +2135,7 @@ The log of
 a typed turn and a reply streamed in three deltas.
 
 ```jsonl
-{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"tack-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
 {"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
 {"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"What does this page cover?"}}
 {"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
@@ -2152,7 +2152,7 @@ HTTP exchanges:
 ```http
 POST /conversations/c1/intents
 Content-Type: application/json
-Chat-Kit-Contract: 0.1.0
+Tack-Kit-Contract: 0.1.0
 
 {"clientTurnId":"k1","intent":"summarize_page","pageContext":{"url":"https://example.com/a"}}
 

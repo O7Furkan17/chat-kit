@@ -12,8 +12,8 @@ from pydantic import AfterValidator, ConfigDict, Field
 from pydantic.dataclasses import dataclass
 from pydantic_core import Url
 
-from chat_kit.contract import Limits
-from chat_kit.contract.wire import MAX_SAFE_INTEGER, TURN_SECONDS_MAX
+from tack_kit.contract import Limits
+from tack_kit.contract.wire import MAX_SAFE_INTEGER, TURN_SECONDS_MAX
 
 EVENTS_PAGE_DEFAULT: Final = 100
 """The `limit` the events route uses when a request sends none (§2.7)."""

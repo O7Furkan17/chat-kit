@@ -15,7 +15,7 @@ function textTurnRecords(): unknown[] {
       type: 'RUN_STARTED',
       threadId: 'c1',
       runId: 't1',
-      metadata: { 'chat-kit': { source: 'text', clientTurnId: 'k1' } },
+      metadata: { 'tack-kit': { source: 'text', clientTurnId: 'k1' } },
     },
     { type: 'TEXT_MESSAGE_START', messageId: 'u1', role: 'user' },
     { type: 'TEXT_MESSAGE_CONTENT', messageId: 'u1', delta: 'Hi' },
@@ -143,7 +143,7 @@ describe('withOptimisticTurns', () => {
       event: {
         type: 'CUSTOM',
         timestamp: TIME,
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: {
           turnId: 't2',
           info: { source: 'text', clientTurnId: 'k2' },
@@ -180,7 +180,7 @@ describe('turn lookups', () => {
         threadId: 'c1',
         runId: 't1',
         metadata: {
-          'chat-kit': { source: 'intent', clientTurnId: 'k1', intent: 'go' },
+          'tack-kit': { source: 'intent', clientTurnId: 'k1', intent: 'go' },
         },
       },
       {
@@ -194,7 +194,7 @@ describe('turn lookups', () => {
         threadId: 'c1',
         runId: 't2',
         metadata: {
-          'chat-kit': {
+          'tack-kit': {
             source: 'card',
             clientTurnId: 'k2',
             cardId: 'card1',
@@ -204,7 +204,7 @@ describe('turn lookups', () => {
       },
       {
         type: 'CUSTOM',
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: {
           turnId: 't3',
           // An unknown source is read as a server turn, but its
@@ -249,21 +249,21 @@ describe('steered turns', () => {
         type: 'RUN_STARTED',
         threadId: 'c1',
         runId: 't1',
-        metadata: { 'chat-kit': text('k1') },
+        metadata: { 'tack-kit': text('k1') },
       },
       {
         type: 'CUSTOM',
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: { turnId: 't2', info: text('k2'), text: 'Shorter.' },
       },
       {
         type: 'CUSTOM',
-        name: 'chat-kit.turn_queued',
+        name: 'tack-kit.turn_queued',
         value: { turnId: 't3', info: text('k3'), text: 'Next.' },
       },
       {
         type: 'CUSTOM',
-        name: 'chat-kit.turn_dequeued',
+        name: 'tack-kit.turn_dequeued',
         value: { turnId: 't2', reason: 'steered', messageId: 'u2' },
       },
       { type: 'TEXT_MESSAGE_START', messageId: 'u2', role: 'user' },
@@ -271,13 +271,13 @@ describe('steered turns', () => {
         type: 'RUN_ERROR',
         code: 'turn_lost',
         message: 'Lost.',
-        metadata: { 'chat-kit': { retryable: true } },
+        metadata: { 'tack-kit': { retryable: true } },
       },
       {
         type: 'RUN_STARTED',
         threadId: 'c1',
         runId: 't3',
-        metadata: { 'chat-kit': text('k3') },
+        metadata: { 'tack-kit': text('k3') },
       },
       {
         type: 'RUN_FINISHED',

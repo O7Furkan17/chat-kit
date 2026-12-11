@@ -12,8 +12,8 @@ from typing import Final, Literal
 
 from pydantic import TypeAdapter
 
-from chat_kit.contract import OpenCard, RunInfo, TurnStatus
-from chat_kit.contract.wire import JsonObject
+from tack_kit.contract import OpenCard, RunInfo, TurnStatus
+from tack_kit.contract.wire import JsonObject
 
 Source = Literal["text", "intent", "card", "server"]
 """What started a turn (CONTRACT.md §4.1)."""

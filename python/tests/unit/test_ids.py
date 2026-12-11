@@ -3,9 +3,9 @@ import uuid
 import pytest
 from pydantic import TypeAdapter
 
-from chat_kit.clock import ManualClock
-from chat_kit.contract.wire import Id
-from chat_kit.ids import Uuid7Ids
+from tack_kit.clock import ManualClock
+from tack_kit.contract.wire import Id
+from tack_kit.ids import Uuid7Ids
 
 # CONTRACT.md §2.3: the form of every server-minted id.
 ID: TypeAdapter[str] = TypeAdapter(Id)

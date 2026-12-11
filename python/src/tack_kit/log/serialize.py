@@ -1,7 +1,7 @@
 """The bytes the server writes for events, records and event pages.
 
 An event is serialized once, when it is appended. A record, a page of the
-events route and a stream frame (`chat_kit.api.sse`) all reuse those bytes,
+events route and a stream frame (`tack_kit.api.sse`) all reuse those bytes,
 so every route carries the same bytes for a record (CONTRACT.md §8.8).
 """
 
@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pydantic import JsonValue
 from pydantic_core import to_json
 
-from chat_kit.contract import ChatEvent
+from tack_kit.contract import ChatEvent
 
 
 def event_json(event: ChatEvent) -> bytes:

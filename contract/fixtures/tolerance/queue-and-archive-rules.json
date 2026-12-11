@@ -1,5 +1,5 @@
 {
-  "description": "An app CUSTOM inside an open message is applied and reported; a chat-kit name this version does not define is applied there without a report, because a later patch may write it there; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7).",
+  "description": "An app CUSTOM inside an open message is applied and reported; a tack-kit name this version does not define is applied there without a report, because a later patch may write it there; turn_queued for a known turn and turn_dequeued for a turn that is not queued are skipped; after conversation_archived, every event except its run's terminal event is applied and reported (§5.7).",
   "steps": [
     {
       "record": {
@@ -10,7 +10,7 @@
           "threadId": "c1",
           "runId": "t1",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "text",
               "clientTurnId": "k1",
               "maxSeconds": 600
@@ -72,7 +72,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.future",
+          "name": "tack-kit.future",
           "value": {
             "turnId": "t1"
           }
@@ -88,7 +88,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_queued",
+          "name": "tack-kit.turn_queued",
           "value": {
             "turnId": "t2",
             "info": {
@@ -110,7 +110,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_queued",
+          "name": "tack-kit.turn_queued",
           "value": {
             "turnId": "t2",
             "info": {
@@ -132,7 +132,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_dequeued",
+          "name": "tack-kit.turn_dequeued",
           "value": {
             "turnId": "t1",
             "reason": "cancelled"
@@ -149,7 +149,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.turn_dequeued",
+          "name": "tack-kit.turn_dequeued",
           "value": {
             "turnId": "t5",
             "reason": "cancelled"
@@ -199,7 +199,7 @@
           "threadId": "c1",
           "runId": "t2",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "text",
               "clientTurnId": "k2",
               "maxSeconds": 600
@@ -258,7 +258,7 @@
         "event": {
           "type": "CUSTOM",
           "timestamp": 1764000000000,
-          "name": "chat-kit.conversation_archived",
+          "name": "tack-kit.conversation_archived",
           "value": {}
         }
       },
@@ -306,7 +306,7 @@
           "threadId": "c1",
           "runId": "t3",
           "metadata": {
-            "chat-kit": {
+            "tack-kit": {
               "source": "server"
             }
           }

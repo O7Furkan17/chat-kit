@@ -1,7 +1,7 @@
-import { type ClientErrorCode } from '@chat-kit/core';
+import { type ClientErrorCode } from '@tack-kit/core';
 
-/** The fields of a {@link ChatKitError}. */
-export interface ChatKitErrorInit {
+/** The fields of a {@link TackKitError}. */
+export interface TackKitErrorInit {
   /** A wire error code (CONTRACT.md §9.2) or a client-only code (§9.4). */
   readonly code: string;
   /** Text that is safe to show to the user. */
@@ -26,7 +26,7 @@ export interface ChatKitErrorInit {
  * server, or one of the client-only codes `network`, `contract_mismatch` and
  * `invalid_event`.
  */
-export class ChatKitError extends Error {
+export class TackKitError extends Error {
   /** A wire error code (CONTRACT.md §9.2) or a client-only code (§9.4). */
   readonly code: string;
   /**
@@ -46,12 +46,12 @@ export class ChatKitError extends Error {
    *
    * @param init - The error's fields.
    */
-  constructor(init: ChatKitErrorInit) {
+  constructor(init: TackKitErrorInit) {
     super(
       init.message,
       init.cause === undefined ? undefined : { cause: init.cause },
     );
-    this.name = 'ChatKitError';
+    this.name = 'TackKitError';
     this.code = init.code;
     this.status = init.status;
     this.retryable = init.retryable;
@@ -71,8 +71,8 @@ export function clientError(
   code: ClientErrorCode,
   message: string,
   cause?: unknown,
-): ChatKitError {
-  return new ChatKitError({
+): TackKitError {
+  return new TackKitError({
     code,
     message,
     status: 0,

@@ -3,10 +3,10 @@ import itertools
 import pytest
 from pydantic_core import to_json
 
-from chat_kit.contract import TextMessageContent
-from chat_kit.contract.wire import MAX_SAFE_INTEGER
-from chat_kit.log.sanitize import sanitize, split_text
-from chat_kit.log.serialize import event_json, record_json
+from tack_kit.contract import TextMessageContent
+from tack_kit.contract.wire import MAX_SAFE_INTEGER
+from tack_kit.log.sanitize import sanitize, split_text
+from tack_kit.log.serialize import event_json, record_json
 
 RECORD_MAX_BYTES = 65_536  # CONTRACT.md §2.7: one serialized record
 

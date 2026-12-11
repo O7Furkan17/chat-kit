@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 from pydantic.config import JsonDict
 from typing_extensions import TypeAliasType
 
-from chat_kit.contract.wire import ActionId, JsonObject, Opt, WireModel
+from tack_kit.contract.wire import ActionId, JsonObject, Opt, WireModel
 
 CardActionRole = TypeAliasType(
     "CardActionRole",

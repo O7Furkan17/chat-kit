@@ -1,10 +1,10 @@
-"""The chat-kit wire contract: every type that travels between server and client.
+"""The tack-kit wire contract: every type that travels between server and client.
 
 The models here are the source of truth. `contract/schema/contract.schema.json`
-is generated from them by `python -m chat_kit.contract.export`.
+is generated from them by `python -m tack_kit.contract.export`.
 """
 
-from chat_kit.contract.cards import (
+from tack_kit.contract.cards import (
     AnsweredCard,
     CardAction,
     CardActionRole,
@@ -12,7 +12,7 @@ from chat_kit.contract.cards import (
     ExpiredCard,
     OpenCard,
 )
-from chat_kit.contract.custom import (
+from tack_kit.contract.custom import (
     CONVERSATION_ARCHIVED,
     LIBRARY_CUSTOM_VALUES,
     RESERVED_CUSTOM_PREFIX,
@@ -24,7 +24,7 @@ from chat_kit.contract.custom import (
     TurnQueuedValue,
     TurnSentNowValue,
 )
-from chat_kit.contract.events import (
+from tack_kit.contract.events import (
     ActivitySnapshot,
     BaseEvent,
     ChatEvent,
@@ -45,7 +45,7 @@ from chat_kit.contract.events import (
     ToolCallResult,
     ToolCallStart,
 )
-from chat_kit.contract.rest import (
+from tack_kit.contract.rest import (
     AnswerCard,
     CancelResult,
     Capability,
@@ -65,14 +65,14 @@ from chat_kit.contract.rest import (
     TurnAccepted,
     TurnStatus,
 )
-from chat_kit.contract.runs import (
+from tack_kit.contract.runs import (
     CardSource,
     IntentSource,
     RunInfo,
     ServerSource,
     TextSource,
 )
-from chat_kit.contract.wire import CONTRACT_VERSION, WireModel
+from tack_kit.contract.wire import CONTRACT_VERSION, WireModel
 
 __all__ = [
     "CONTRACT_VERSION",

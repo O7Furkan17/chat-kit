@@ -1301,7 +1301,7 @@ def _event(event_type: str, **fields: Json) -> dict[str, Json]:
 
 
 def _run_started(turn: str, info: dict[str, Json]) -> dict[str, Json]:
-    return _event("RUN_STARTED", threadId="c1", runId=turn, metadata={"chat-kit": info})
+    return _event("RUN_STARTED", threadId="c1", runId=turn, metadata={"tack-kit": info})
 
 
 def _text_info(client_turn_id: str) -> dict[str, Json]:
@@ -1321,7 +1321,7 @@ def _run_error(
         "RUN_ERROR",
         code=code,
         message=message,
-        metadata={"chat-kit": {"retryable": retryable}},
+        metadata={"tack-kit": {"retryable": retryable}},
     )
 
 
@@ -1367,20 +1367,20 @@ def _queued(
     value: dict[str, Json] = {"turnId": turn, "info": info}
     if text is not None:
         value["text"] = text
-    return _custom("chat-kit.turn_queued", value)
+    return _custom("tack-kit.turn_queued", value)
 
 
 def _dequeued(turn: str, reason: str) -> dict[str, Json]:
-    return _custom("chat-kit.turn_dequeued", {"turnId": turn, "reason": reason})
+    return _custom("tack-kit.turn_dequeued", {"turnId": turn, "reason": reason})
 
 
 def _sent_now(turn: str) -> dict[str, Json]:
-    return _custom("chat-kit.turn_sent_now", {"turnId": turn})
+    return _custom("tack-kit.turn_sent_now", {"turnId": turn})
 
 
 def _steered(turn: str, message_id: str) -> dict[str, Json]:
     value = {"turnId": turn, "reason": "steered", "messageId": message_id}
-    return _custom("chat-kit.turn_dequeued", value)
+    return _custom("tack-kit.turn_dequeued", value)
 
 
 @dataclass(frozen=True)
@@ -1566,7 +1566,7 @@ def _() -> Tolerance:
         _event("STATE_DELTA", delta=[{"op": "add", "path": "/a", "value": 1}]),
         Outcome("unknown", app=True),
     )
-    s.add(_custom("chat-kit.future", {"a": 1}), Outcome("applied", app=True))
+    s.add(_custom("tack-kit.future", {"a": 1}), Outcome("applied", app=True))
     s.add(_custom("acme.cart_updated", {"items": 2}), Outcome("applied", app=True))
     s.add(_start("a1"))
     s.add(_delta("a1", "Done."))
@@ -1574,7 +1574,7 @@ def _() -> Tolerance:
     s.add(_run_finished("t1"))
     return Tolerance(
         "Unknown event types advance the cursor, draw nothing and reach the app;"
-        " so do CUSTOM events with an unknown chat-kit name or an app name (§1.4).",
+        " so do CUSTOM events with an unknown tack-kit name or an app name (§1.4).",
         s.steps,
         _timeline(9, [_bot("a1", "Done.", "t1")], {"t1": "succeeded"}),
     )
@@ -1649,7 +1649,7 @@ def _() -> Tolerance:
     s.add(_start("m2", "system"), INVALID)
     s.add(_event("TOOL_CALL_START", toolCallId="x1"), INVALID)
     s.add(
-        _custom("chat-kit.turn_queued", {"info": _text_info("k2"), "text": "x"}),
+        _custom("tack-kit.turn_queued", {"info": _text_info("k2"), "text": "x"}),
         INVALID,
     )
     s.add(_queued("t2", _text_info("k2")), INVALID)
@@ -1661,7 +1661,7 @@ def _() -> Tolerance:
             "RUN_ERROR",
             code="turn_failed",
             message="Bad flag.",
-            metadata={"chat-kit": {"retryable": "yes"}},
+            metadata={"tack-kit": {"retryable": "yes"}},
         ),
         INVALID,
     )
@@ -2131,7 +2131,7 @@ def _() -> Tolerance:
         _custom("acme.progress", {"pct": 50}),
         Outcome("applied", reported=True, app=True),
     )
-    s.add(_custom("chat-kit.future", {"turnId": "t1"}), Outcome("applied", app=True))
+    s.add(_custom("tack-kit.future", {"turnId": "t1"}), Outcome("applied", app=True))
     s.add(_queued("t2", _text_info("k2"), "Next"))
     s.add(_queued("t2", _text_info("k2"), "Next"), SKIPPED)
     s.add(_dequeued("t1", "cancelled"), SKIPPED)
@@ -2142,14 +2142,14 @@ def _() -> Tolerance:
     s.add(_start("u2", "user"))
     s.add(_delta("u2", "Next"))
     s.add(_end("u2"))
-    s.add(_custom("chat-kit.conversation_archived", {}))
+    s.add(_custom("tack-kit.conversation_archived", {}))
     s.add(_custom("acme.late", {}), Outcome("applied", reported=True, app=True))
     s.add(_run_finished("t2"))
     s.add(_run_started("t3", {"source": "server"}), Outcome("applied", reported=True))
     s.add(_run_finished("t3"), Outcome("applied", reported=True))
     return Tolerance(
         "An app CUSTOM inside an open message is applied and reported; a"
-        " chat-kit name this version does not define is applied there without a"
+        " tack-kit name this version does not define is applied there without a"
         " report, because a later patch may write it there; turn_queued for a"
         " known turn and turn_dequeued for a turn that is not"
         " queued are skipped; after conversation_archived, every event except its"
@@ -2171,17 +2171,17 @@ def _() -> Tolerance:
     s.add(_start("a1"))
     s.add(_delta("a1", "Partial"))
     s.add(
-        _custom("chat-kit.conversation_archived", {}),
+        _custom("tack-kit.conversation_archived", {}),
         Outcome("applied", reported=True),
     )
-    s.add(_custom("chat-kit.conversation_archived", {}), SKIPPED)
+    s.add(_custom("tack-kit.conversation_archived", {}), SKIPPED)
     s.add(_run_finished("t1", "cancelled"), Outcome("applied", reported=True))
     s.add(
         _event("STATE_SNAPSHOT", snapshot={}),
         Outcome("unknown", reported=True, app=True),
     )
     s.add(_run_started("t9", {"source": "server"}), Outcome("applied", reported=True))
-    s.add(_custom("chat-kit.conversation_archived", {}), SKIPPED)
+    s.add(_custom("tack-kit.conversation_archived", {}), SKIPPED)
     s.add(_run_finished("t9"), Outcome("applied", reported=True))
     return Tolerance(
         "conversation_archived inside an open message is applied and reported;"
@@ -2205,7 +2205,7 @@ def _() -> Tolerance:
     s = _Steps()
     s.add(_tool_start("x1", "Checking…"))
     s.add(
-        _custom("chat-kit.conversation_archived", {}),
+        _custom("tack-kit.conversation_archived", {}),
         Outcome("applied", reported=True),
     )
     s.add(_run_finished("t1", "cancelled"), SKIPPED)

@@ -15,7 +15,7 @@ import {
   type TurnStatus,
   isCompatibleContract,
   parseContractVersion,
-} from '@chat-kit/core';
+} from '@tack-kit/core';
 
 import { clientError } from './errors.js';
 import {
@@ -63,8 +63,8 @@ export interface EventsQuery {
 }
 
 /**
- * The routes of a chat-kit server (CONTRACT.md §7). Every request method
- * rejects with a `ChatKitError`; an aborted request rejects with its abort
+ * The routes of a tack-kit server (CONTRACT.md §7). Every request method
+ * rejects with a `TackKitError`; an aborted request rejects with its abort
  * reason.
  */
 export interface ChatClient {
@@ -313,7 +313,7 @@ function segment(id: string): string {
 }
 
 /**
- * Creates a client for one chat-kit server.
+ * Creates a client for one tack-kit server.
  *
  * @param options - The base URL, the token provider and the `fetch` to use.
  * @returns The client. It sends nothing until a method is called.

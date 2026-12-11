@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 from pydantic import ValidationError
 
-from chat_kit.contract import Health
+from tack_kit.contract import Health
 
 _SCHEMA = json.loads(
     (

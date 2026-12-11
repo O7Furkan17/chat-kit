@@ -1,21 +1,21 @@
-{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"chat-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
+{"seq":1,"event":{"type":"RUN_STARTED","timestamp":1764000000100,"threadId":"c1","runId":"t1","metadata":{"tack-kit":{"source":"text","clientTurnId":"k1","maxSeconds":600}}}}
 {"seq":2,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000100,"messageId":"u1","role":"user"}}
 {"seq":3,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000100,"messageId":"u1","delta":"Summarise the March invoices."}}
 {"seq":4,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000100,"messageId":"u1"}}
 {"seq":5,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000200,"messageId":"a1","role":"assistant"}}
 {"seq":6,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000300,"messageId":"a1","delta":"March had 14 invoices. "}}
-{"seq":7,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"chat-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2","maxSeconds":600},"text":"Also list the unpaid ones."}}}
-{"seq":8,"event":{"type":"CUSTOM","timestamp":1764000000500,"name":"chat-kit.turn_queued","value":{"turnId":"t3","info":{"source":"text","clientTurnId":"k3","maxSeconds":600},"text":"And give me the total."}}}
-{"seq":9,"event":{"type":"CUSTOM","timestamp":1764000000600,"name":"chat-kit.turn_queued","value":{"turnId":"t4","info":{"source":"intent","clientTurnId":"k4","intent":"refresh_context","maxSeconds":600}}}}
-{"seq":10,"event":{"type":"CUSTOM","timestamp":1764000000700,"name":"chat-kit.turn_queued","value":{"turnId":"t5","info":{"source":"text","clientTurnId":"k5","maxSeconds":600},"text":"Then export them."}}}
-{"seq":11,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"chat-kit.turn_sent_now","value":{"turnId":"t3"}}}
+{"seq":7,"event":{"type":"CUSTOM","timestamp":1764000000400,"name":"tack-kit.turn_queued","value":{"turnId":"t2","info":{"source":"text","clientTurnId":"k2","maxSeconds":600},"text":"Also list the unpaid ones."}}}
+{"seq":8,"event":{"type":"CUSTOM","timestamp":1764000000500,"name":"tack-kit.turn_queued","value":{"turnId":"t3","info":{"source":"text","clientTurnId":"k3","maxSeconds":600},"text":"And give me the total."}}}
+{"seq":9,"event":{"type":"CUSTOM","timestamp":1764000000600,"name":"tack-kit.turn_queued","value":{"turnId":"t4","info":{"source":"intent","clientTurnId":"k4","intent":"refresh_context","maxSeconds":600}}}}
+{"seq":10,"event":{"type":"CUSTOM","timestamp":1764000000700,"name":"tack-kit.turn_queued","value":{"turnId":"t5","info":{"source":"text","clientTurnId":"k5","maxSeconds":600},"text":"Then export them."}}}
+{"seq":11,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"tack-kit.turn_sent_now","value":{"turnId":"t3"}}}
 {"seq":12,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"a1"}}
 {"seq":13,"event":{"type":"RUN_FINISHED","timestamp":1764000000800,"threadId":"c1","runId":"t1","outcome":{"type":"cancelled"}}}
-{"seq":14,"event":{"type":"RUN_STARTED","timestamp":1764000000800,"threadId":"c1","runId":"t2","metadata":{"chat-kit":{"source":"text","clientTurnId":"k2","maxSeconds":600}}}}
+{"seq":14,"event":{"type":"RUN_STARTED","timestamp":1764000000800,"threadId":"c1","runId":"t2","metadata":{"tack-kit":{"source":"text","clientTurnId":"k2","maxSeconds":600}}}}
 {"seq":15,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"u2","role":"user"}}
 {"seq":16,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000800,"messageId":"u2","delta":"Also list the unpaid ones."}}
 {"seq":17,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"u2"}}
-{"seq":18,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"chat-kit.turn_dequeued","value":{"turnId":"t3","reason":"steered","messageId":"u3"}}}
+{"seq":18,"event":{"type":"CUSTOM","timestamp":1764000000800,"name":"tack-kit.turn_dequeued","value":{"turnId":"t3","reason":"steered","messageId":"u3"}}}
 {"seq":19,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000000800,"messageId":"u3","role":"user"}}
 {"seq":20,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000000800,"messageId":"u3","delta":"And give me the total."}}
 {"seq":21,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000000800,"messageId":"u3"}}
@@ -23,12 +23,12 @@
 {"seq":23,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001000,"messageId":"a2","delta":"Two are unpaid: 7 and 12. The total is 4 120 EUR."}}
 {"seq":24,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001100,"messageId":"a2"}}
 {"seq":25,"event":{"type":"RUN_FINISHED","timestamp":1764000001200,"threadId":"c1","runId":"t2","outcome":{"type":"success"}}}
-{"seq":26,"event":{"type":"RUN_STARTED","timestamp":1764000001200,"threadId":"c1","runId":"t4","metadata":{"chat-kit":{"source":"intent","clientTurnId":"k4","intent":"refresh_context","maxSeconds":600}}}}
+{"seq":26,"event":{"type":"RUN_STARTED","timestamp":1764000001200,"threadId":"c1","runId":"t4","metadata":{"tack-kit":{"source":"intent","clientTurnId":"k4","intent":"refresh_context","maxSeconds":600}}}}
 {"seq":27,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001300,"messageId":"a4","role":"assistant"}}
 {"seq":28,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001400,"messageId":"a4","delta":"Done. I read the page again."}}
 {"seq":29,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001500,"messageId":"a4"}}
 {"seq":30,"event":{"type":"RUN_FINISHED","timestamp":1764000001600,"threadId":"c1","runId":"t4","outcome":{"type":"success"}}}
-{"seq":31,"event":{"type":"RUN_STARTED","timestamp":1764000001600,"threadId":"c1","runId":"t5","metadata":{"chat-kit":{"source":"text","clientTurnId":"k5","maxSeconds":600}}}}
+{"seq":31,"event":{"type":"RUN_STARTED","timestamp":1764000001600,"threadId":"c1","runId":"t5","metadata":{"tack-kit":{"source":"text","clientTurnId":"k5","maxSeconds":600}}}}
 {"seq":32,"event":{"type":"TEXT_MESSAGE_START","timestamp":1764000001600,"messageId":"u5","role":"user"}}
 {"seq":33,"event":{"type":"TEXT_MESSAGE_CONTENT","timestamp":1764000001600,"messageId":"u5","delta":"Then export them."}}
 {"seq":34,"event":{"type":"TEXT_MESSAGE_END","timestamp":1764000001600,"messageId":"u5"}}

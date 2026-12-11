@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 from pydantic import ValidationError
 
-from chat_kit.contract import (
+from tack_kit.contract import (
     CONVERSATION_ARCHIVED,
     TURN_DEQUEUED,
     TURN_QUEUED,
@@ -39,7 +39,7 @@ from chat_kit.contract import (
     TurnQueuedValue,
     TurnSentNowValue,
 )
-from chat_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
+from tack_kit.contract.fixtures import INVALID_SUFFIX, VALID_SUFFIX
 
 FIXTURES_DIR = CONTRACT_DIR / "fixtures"
 VALID_FILES = sorted((FIXTURES_DIR / "valid").glob(f"*{VALID_SUFFIX}"))
@@ -219,14 +219,14 @@ def _retryable(seq: int, value: bool | None) -> Callable[[_Log], None]:
         if value is None:
             del event["metadata"]
         else:
-            event["metadata"]["chat-kit"]["retryable"] = value
+            event["metadata"]["tack-kit"]["retryable"] = value
 
     return edit
 
 
 def _drop_label(seq: int) -> Callable[[_Log], None]:
     def edit(log: _Log) -> None:
-        del log[seq - 1]["event"]["metadata"]["chat-kit"]["label"]
+        del log[seq - 1]["event"]["metadata"]["tack-kit"]["label"]
 
     return edit
 
@@ -376,7 +376,7 @@ BROKEN_STREAMS = {
             10,
             {
                 "type": "CUSTOM",
-                "name": "chat-kit.turn_sent_now",
+                "name": "tack-kit.turn_sent_now",
                 "value": {"turnId": "t3"},
             },
         ),
@@ -390,7 +390,7 @@ BROKEN_STREAMS = {
                 "type": "RUN_STARTED",
                 "threadId": "c1",
                 "runId": "s9",
-                "metadata": {"chat-kit": {"source": "server", "maxSeconds": 600}},
+                "metadata": {"tack-kit": {"source": "server", "maxSeconds": 600}},
             },
         ),
         "the next run is the sent turns'",
@@ -703,7 +703,7 @@ def _check_event(stream: _Stream, index: int) -> None:
 
 def _check_run_started(stream: _Stream, index: int, event: RunStarted) -> None:
     record = stream.records[index]
-    info = event.metadata.chat_kit
+    info = event.metadata.tack_kit
     # Rule 5: runs never nest or overlap.
     _require(stream.open_run is None, record, "a run is already open")
     _require(
@@ -778,7 +778,7 @@ def _check_user_text(stream: _Stream, index: int, text: str | None = None) -> No
     _require(
         (
             isinstance(anchor, RunStarted)
-            and isinstance(anchor.metadata.chat_kit, TextSource)
+            and isinstance(anchor.metadata.tack_kit, TextSource)
         )
         or (
             first is not None
@@ -918,7 +918,7 @@ def _check_terminal(stream: _Stream, index: int, event: RunFinished | RunError) 
         if event.code in _LIBRARY_ERRORS:
             # §9.3: the library's codes are always written retryable.
             _require(
-                event.metadata is not None and event.metadata.chat_kit.retryable,
+                event.metadata is not None and event.metadata.tack_kit.retryable,
                 record,
                 "a library RUN_ERROR code is always retryable",
             )
@@ -994,7 +994,7 @@ def _check_card(stream: _Stream, index: int, event: ActivitySnapshot) -> None:
     previous = stream.records[index - 1]
     info: RunInfo | None = None
     if isinstance(previous.event, RunStarted):
-        info = previous.event.metadata.chat_kit
+        info = previous.event.metadata.tack_kit
     elif isinstance(previous.event, Custom) and previous.event.name == TURN_QUEUED:
         info = _queued(previous.event).info
     _require(
@@ -1137,7 +1137,7 @@ def _check_custom(stream: _Stream, index: int, event: Custom) -> None:
             previous is not None
             and _same_append(stream, previous, record)
             and isinstance(previous.event, RunStarted)
-            and isinstance(previous.event.metadata.chat_kit, ServerSource)
+            and isinstance(previous.event.metadata.tack_kit, ServerSource)
         )
         assert following is not None
         assert isinstance(following.event, RunFinished)

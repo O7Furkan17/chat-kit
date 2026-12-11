@@ -92,7 +92,7 @@ export interface Timeline {
   readonly clientTurns: Readonly<Record<string, string>>;
   /** The open run, if any. */
   readonly openRunId?: string;
-  /** Whether `chat-kit.conversation_archived` was applied. */
+  /** Whether `tack-kit.conversation_archived` was applied. */
   readonly archived: boolean;
   /** The `seq` of the last record taken, 0 at the start. */
   readonly cursor: number;
@@ -448,7 +448,7 @@ export class TimelineBuilder {
     // Items opened while no run was open belong to no run, so no terminal
     // event closes them; a new run does (CONTRACT.md §5.7).
     this.closeOpenItems(() => true);
-    const info = event.metadata['chat-kit'];
+    const info = event.metadata['tack-kit'];
     this.openRunId = event.runId;
     this.started.add(event.runId);
     this.setTurn(event.runId, 'running');
@@ -476,7 +476,7 @@ export class TimelineBuilder {
     if (turnId === undefined) return skipped('no run is open');
     const leftOpen = this.closeRun('failed');
     const retryable =
-      event.metadata?.['chat-kit']?.retryable ??
+      event.metadata?.['tack-kit']?.retryable ??
       defaultRunErrorRetryable(event.code);
     this.add(
       `error:${turnId}`,
@@ -536,7 +536,7 @@ export class TimelineBuilder {
 
   private custom(name: string, notice: LibraryNotice | undefined): Effect {
     switch (notice?.name) {
-      case 'chat-kit.turn_queued': {
+      case 'tack-kit.turn_queued': {
         const { turnId, info, text } = notice.value;
         if (this.turns.has(turnId)) return skipped('turn already known');
         this.setTurn(turnId, 'queued');
@@ -547,7 +547,7 @@ export class TimelineBuilder {
         this.keysChanged = true;
         return APPLIED;
       }
-      case 'chat-kit.turn_dequeued': {
+      case 'tack-kit.turn_dequeued': {
         const { turnId, reason, messageId } = notice.value;
         if (this.turns.get(turnId) !== 'queued')
           return skipped('turn is not queued');
@@ -568,7 +568,7 @@ export class TimelineBuilder {
         this.announced = { messageId, turnId };
         return APPLIED;
       }
-      case 'chat-kit.turn_sent_now': {
+      case 'tack-kit.turn_sent_now': {
         const { turnId } = notice.value;
         if (this.turns.get(turnId) !== 'queued')
           return skipped('turn is not queued');
@@ -576,7 +576,7 @@ export class TimelineBuilder {
         // they join one (§7.5).
         return APPLIED;
       }
-      case 'chat-kit.conversation_archived':
+      case 'tack-kit.conversation_archived':
         // The first notice fixes which run's terminal event is expected; a
         // later one must not move it (§5.7).
         if (this.archived) return skipped('conversation already archived');
@@ -592,7 +592,7 @@ export class TimelineBuilder {
         // CONTRACT.md §5.6 rule 22: app events stay outside open messages. A
         // library name this version lacks may be one a later patch writes
         // there (§5.7), so only an app name is reported.
-        return this.openMessages > 0 && !name.startsWith('chat-kit.')
+        return this.openMessages > 0 && !name.startsWith('tack-kit.')
           ? reportedApply('CUSTOM inside an open message')
           : APPLIED;
     }

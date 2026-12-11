@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:chat-kit:contract:0.1.0",
-  "title": "ChatKitContract",
+  "$id": "urn:tack-kit:contract:0.1.0",
+  "title": "TackKitContract",
   "description": "A container for the contract's definitions; it describes no wire value itself. Validate a record or body against the definition of its type, for example #/$defs/EventRecord resolved against $id.",
   "type": "object",
   "additionalProperties": false,
@@ -25,7 +25,7 @@
         },
         "activityType": {
           "not": {
-            "pattern": "^chat-kit\\."
+            "pattern": "^tack-kit\\."
           },
           "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
           "type": "string"
@@ -303,7 +303,7 @@
       "type": "object"
     },
     "ChatEvent": {
-      "description": "Every event type chat-kit emits, tagged by `type`.",
+      "description": "Every event type tack-kit emits, tagged by `type`.",
       "discriminator": {
         "propertyName": "type"
       },
@@ -404,7 +404,7 @@
     },
     "ConversationArchivedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.conversation_archived`: always an empty object.",
+      "description": "The value of `tack-kit.conversation_archived`: always an empty object.",
       "properties": {},
       "title": "ConversationArchivedValue",
       "type": "object"
@@ -454,7 +454,7 @@
     },
     "Custom": {
       "additionalProperties": false,
-      "description": "An app event, or a `chat-kit.*` library notice.",
+      "description": "An app event, or a `tack-kit.*` library notice.",
       "properties": {
         "type": {
           "const": "CUSTOM",
@@ -470,13 +470,13 @@
           "not": {
             "not": {
               "enum": [
-                "chat-kit.conversation_archived",
-                "chat-kit.turn_dequeued",
-                "chat-kit.turn_queued",
-                "chat-kit.turn_sent_now"
+                "tack-kit.conversation_archived",
+                "tack-kit.turn_dequeued",
+                "tack-kit.turn_queued",
+                "tack-kit.turn_sent_now"
               ]
             },
-            "pattern": "^chat-kit\\."
+            "pattern": "^tack-kit\\."
           },
           "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
           "type": "string"
@@ -907,7 +907,7 @@
     },
     "RunErrorInfo": {
       "additionalProperties": false,
-      "description": "The chat-kit part of a `RUN_ERROR`'s metadata.",
+      "description": "The tack-kit part of a `RUN_ERROR`'s metadata.",
       "properties": {
         "retryable": {
           "type": "boolean"
@@ -923,12 +923,12 @@
       "additionalProperties": false,
       "description": "The `metadata` of `RUN_ERROR`.",
       "properties": {
-        "chat-kit": {
+        "tack-kit": {
           "$ref": "#/$defs/RunErrorInfo"
         }
       },
       "required": [
-        "chat-kit"
+        "tack-kit"
       ],
       "title": "RunErrorMeta",
       "type": "object"
@@ -1046,12 +1046,12 @@
       "additionalProperties": false,
       "description": "The `metadata` of `RUN_STARTED`.",
       "properties": {
-        "chat-kit": {
+        "tack-kit": {
           "$ref": "#/$defs/RunInfo"
         }
       },
       "required": [
-        "chat-kit"
+        "tack-kit"
       ],
       "title": "RunStartedMeta",
       "type": "object"
@@ -1422,7 +1422,7 @@
     },
     "TurnDequeuedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.turn_dequeued`.",
+      "description": "The value of `tack-kit.turn_dequeued`.",
       "properties": {
         "turnId": {
           "pattern": "^[A-Za-z0-9_-]{1,128}$",
@@ -1450,7 +1450,7 @@
     },
     "TurnQueuedValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.turn_queued`.",
+      "description": "The value of `tack-kit.turn_queued`.",
       "properties": {
         "turnId": {
           "pattern": "^[A-Za-z0-9_-]{1,128}$",
@@ -1475,7 +1475,7 @@
     },
     "TurnSentNowValue": {
       "additionalProperties": false,
-      "description": "The value of `chat-kit.turn_sent_now`.",
+      "description": "The value of `tack-kit.turn_sent_now`.",
       "properties": {
         "turnId": {
           "pattern": "^[A-Za-z0-9_-]{1,128}$",
