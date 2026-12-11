@@ -17,10 +17,12 @@ writes what makes it different: its prompts, its tools and its UI cards.
 
 ## Status
 
-tack-kit is in early development, and nothing is published yet. The wire
-contract (`contract/`), `@tack-kit/core` and `@tack-kit/client` are written and
-tested. The Python server and `@tack-kit/react` come next; for now the Python
-package holds only the contract models.
+tack-kit is in early development and not ready for use. The wire contract
+(`contract/`), `@tack-kit/core` and `@tack-kit/client` are written and tested.
+The Python server and `@tack-kit/react` come next. For now the Python package
+holds the contract models and the rules that decide what a command writes to a
+conversation log, with no server and no storage. Its releases are early
+alphas, not ready for use. Nothing is on npm yet.
 
 ## Contributing
 

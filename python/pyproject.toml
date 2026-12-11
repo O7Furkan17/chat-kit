@@ -1,8 +1,10 @@
 [project]
 name = "tack-kit"
-version = "0.0.0"
+version = "0.0.1a1"
 description = "Server core for streaming chat applications."
+readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.14,<3",
